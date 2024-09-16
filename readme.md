@@ -38,6 +38,9 @@ git submodule update --init
 
 ```bash
 echo 'export PICO_SDK_PATH=$(pwd)' >> ~/.bashrc
+```
+
+```bash
 echo 'export PICO_SDK_PATH=$(pwd)' >> ~/.zshrc
 ```
 
@@ -45,6 +48,9 @@ echo 'export PICO_SDK_PATH=$(pwd)' >> ~/.zshrc
 
 ```bash
 source ~/.bashrc
+```
+
+```bash
 source ~/.zshrc
 ```
 
