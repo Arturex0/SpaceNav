@@ -5,7 +5,7 @@
 ## Features
 
 - **Inertial Mesurement Unit (IMU)**
-- **1GB NAND Flash Memmory** for data logging
+- **512MB NAND Flash Memmory** for data logging
 - **Barometric Pressure Sensor** for altitude tracking
 - **LoRa RM96 Radio** for long range communication
 - **Skytraq GPS Module** for precise location tracking
@@ -66,3 +66,75 @@ make
 - `src/`: Contains all source files
 - `include/`: Contains header files
 - `build/`: Build artifacts (ignored by git)
+
+## Todo:
+
+1. []Implement RadioLib
+2. []Implement BNO055 API
+3. []Find a GPS parse
+4. []Find a library for MS5611
+5. []Implement USB MSC device for the 1GB Flash SPI
+6. []Find a use case for the extra button
+7. []Find a use for the RGB LED
+8. []Implement minimum GPS software to test groundStation
+9. []Select a frequency on which everything should update
+10. [] Implement dead reckoning when GPS is lost
+11. [] Remember to log battery percantage
+12. [] Make a hand heald radio transreciever with a phone app (arduino, LoRa, bluetooth module, battery)
+
+GPS: 1-20Hz
+BARO: 111-1667Hz
+IMU: 1-100Hz
+
+60 MINUTES ROCKETRY
+
+# Modes of operation
+
+## Config mode - entered by pressing a button on boot
+
+1. Access to the saved fligh logs
+2. Can modify any configuration
+
+## Standby mode
+
+1. Half duplex communication
+2. Can change settings over Radio
+3. Transmitts non fligh critical info like battery percantage and system health
+4. turn on / off camera
+
+## Armed Mode
+
+1. Half duplex communication
+2. Runs launch detecton
+3. Loggs data to FLASH
+4. Unable to modify any settings
+5. Can revert to standby mode
+
+## In flight (Ascent) Mode
+
+1. Simplex communication
+2. Runs appogee detection
+3. Runs optional seconds stage ignition monotoring.
+
+## In flight (Descent) Mode
+
+1. Simplex communication
+2. Runs recovery detection
+3. Recovery system monitoring parashutes, drouge
+
+## Recovery mode
+
+1. Simplex communication
+2. Limits power usadge to minimum
+3. Poweres off the GPS module
+4. Disables data logging to minimum
+5. Disables all sensors
+6. Puts LoRa in sleep mode
+7. Transmits a packet with current GPS cords every 10s
+
+## Program flow (in flight)
+
+1. Gather raw data (GPS, TIME, IMU, BARO, TEMP)
+2. Compute calculations
+3. Log data to FLASH
+4. Check if 2 seconds have past from the last sent LoRa packet, if so transmit the data
