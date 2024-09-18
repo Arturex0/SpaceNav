@@ -69,37 +69,38 @@ make
 
 ## Todo:
 
-1. []Implement RadioLib
-2. []Implement BNO055 API
-3. []Find a GPS parse
-4. []Find a library for MS5611
-5. []Implement USB MSC device for the 1GB Flash SPI
-6. []Find a use case for the extra button
-7. []Find a use for the RGB LED
-8. []Implement minimum GPS software to test groundStation
-9. []Select a frequency on which everything should update
-10. [] Implement dead reckoning when GPS is lost
-11. [] Remember to log battery percantage
-12. [] Make a hand heald radio transreciever with a phone app (arduino, LoRa, bluetooth module, battery)
+1. [ ]Implement RadioLib
+2. [ ]Implement BNO055 API
+3. [ ]Find a GPS parse
+4. [ ]Find a library for MS5611
+5. [ ]Implement USB MSC device for the 1GB Flash SPI
+6. [ ]Find a use case for the extra button
+7. [ ]Find a use for the RGB LED
+8. [ ]Implement minimum GPS software to test groundStation
+9. [ ]Select a frequency on which everything should update
+10. [ ] Implement dead reckoning when GPS is lost
+11. [ ] Remember to log battery percantage
+12. [ ] Make a hand heald radio transreciever with a phone app (arduino, LoRa, bluetooth module, battery)
+13. [ ] Check how tinyUSB MSC gets implemented. Make a general class for accessing the drive and another one for MSC
 
-GPS: 1-20Hz
-BARO: 111-1667Hz
-IMU: 1-100Hz
+# Module update rates:
 
-60 MINUTES ROCKETRY
+- GPS: 1-20Hz
+- BARO: 111-1667Hz
+- IMU: 1-100Hz
 
 # Modes of operation
 
 ## Config mode - entered by pressing a button on boot
 
-1. Access to the saved fligh logs
+1. Crates a Mass Storade Device with flight data
 2. Can modify any configuration
 
 ## Standby mode
 
 1. Half duplex communication
 2. Can change settings over Radio
-3. Transmitts non fligh critical info like battery percantage and system health
+3. Transmitts non flight critical info like battery percantage and system health
 4. turn on / off camera
 
 ## Armed Mode
