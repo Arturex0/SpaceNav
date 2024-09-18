@@ -69,15 +69,15 @@ make
 
 ## Todo:
 
-1. [ ]Implement RadioLib
-2. [ ]Implement BNO055 API
-3. [ ]Find a GPS parse
-4. [ ]Find a library for MS5611
-5. [ ]Implement USB MSC device for the 1GB Flash SPI
-6. [ ]Find a use case for the extra button
-7. [ ]Find a use for the RGB LED
-8. [ ]Implement minimum GPS software to test groundStation
-9. [ ]Select a frequency on which everything should update
+1. [ ] Implement RadioLib
+2. [ ] Implement BNO055 API
+3. [ ] Find a GPS parse
+4. [ ] Find a library for MS5611
+5. [ ] Implement USB MSC device for the 1GB Flash SPI
+6. [ ] Find a use case for the extra button
+7. [ ] Find a use for the RGB LED
+8. [ ] Implement minimum GPS software to test groundStation
+9. [ ] Select a frequency on which everything should update
 10. [ ] Implement dead reckoning when GPS is lost
 11. [ ] Remember to log battery percantage
 12. [ ] Make a hand heald radio transreciever with a phone app (arduino, LoRa, bluetooth module, battery)
@@ -133,7 +133,7 @@ make
 6. Puts LoRa in sleep mode
 7. Transmits a packet with current GPS cords every 10s
 
-## Program flow (in flight)
+# Program flow (in flight)
 
 1. Gather raw data (GPS, TIME, IMU, BARO, TEMP)
 2. Compute calculations
