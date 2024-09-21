@@ -15,7 +15,7 @@ enum FlightMode {
     RECOVERY_MODE
 };
 
-FlightMode current_mode = STANDBY_MODE;
+enum FlightMode current_mode = STANDBY_MODE;
 
 
 
@@ -38,9 +38,24 @@ int main(){
 
     // // If config button is presses jump to CONFIG MODE
 
+
+    while(true){
+        //  1. Read sensors 
+        //  2. Navigate - calculates rocket position 
+        //  3. transmit - transmits the data
+        //  4. updates flght mode 
+        //  5. logs the data to the flash memmory 
+        //  6. possible time frame constraints 
+    }
+
     return 0;
 
 }
+
+
+
+void setFlightMode(enum )
+void updateFlightMode() // This function will check if a condition is met to switch to other flight mode
 
 
 
