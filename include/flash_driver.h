@@ -4,6 +4,7 @@
 #include "pico/stdlib.h"
 #include "hardware/spi.h"
 #include "lfs.h"  // Include LittleFS if it's needed in the driver
+#include <stdbool.h>
 
 
 #define SPI_CLK_FREQ    1000000  // 50 MHz
@@ -28,27 +29,32 @@
 #define W25N_STATUS_REG         0xC0
 
 
+
 // SPI Flash configuration for W25N04KV
 #define W25N_PAGE_SIZE      2048 
+#define W25N_PAGE_COUNT     262144
+#define W25N_PAGE_OOB_SIZE  2112
 #define W25N_BUFFER_SIZE    2176  
 #define W25N_BLOCK_SIZE     131072 
 #define W25N_BLOCK_COUNT    2048   
-#define W25N_SECTOR_SIZE    512   
+#define W25N_SECTOR_SIZE    512  
+#define W25N_SECTOR_COUNT   W25N_PAGE_COUNT * (W25N_PAGE_SIZE / W25N_SECTOR_SIZE)
 
 
 // SPI and GPIO pin configurations 
-#define SPI_PORT    spi1      
-#define CS_PIN      25         
-#define CLK_PIN     26
-#define MISO_PIN    24
-#define MOSI_PIN    27
+#define FLASH_SPI_PORT    spi1      
+#define FLASH_CS_PIN      25         
+#define FLASH_CLK_PIN     26
+#define FLASH_MISO_PIN    24
+#define FLASH_MOSI_PIN    27
 
 // Function declarations
 void flash_init();
-int flash_read(const struct lfs_config *c, lfs_block_t block, lfs_off_t offset, void *buffer, lfs_size_t size);
-int flash_write(const struct lfs_config *c, lfs_block_t block, lfs_off_t offset, const void *buffer, lfs_size_t size);
-int flash_erase(const struct lfs_config *c, lfs_block_t block);
-int flash_sync(const struct lfs_config *c);
+bool flash_is_initialized();
+int flash_read_lfs(const struct lfs_config *c, lfs_block_t block, lfs_off_t offset, void *buffer, lfs_size_t size);
+int flash_write_lfs(const struct lfs_config *c, lfs_block_t block, lfs_off_t offset, const void *buffer, lfs_size_t size);
+int flash_erase_lfs(const struct lfs_config *c, lfs_block_t block);
+int flash_sync_lfs(const struct lfs_config *c);
 void read_flash_id();
 uint8_t flash_read_register(uint8_t reg_cmd);
 void flash_write_register(uint8_t reg_addr, uint8_t value);
@@ -59,13 +65,13 @@ static inline void flash_deselect();
 static inline void flash_wait_for_completion();
 
 
+int flash_read_first_20_pages(int page_number);
+int flash_read(uint32_t page_address, uint32_t offset, void *buffer, uint32_t size);
+void print_hex_data(uint8_t *data, uint32_t size);
+int flash_write_test(uint32_t page_number);
+int flash_write(uint32_t page_address, uint32_t offset, const void *buffer, uint32_t size);
 
-
-// TEST FUNCTIONS - shall be removed 
-
-int flash_erase_test(uint32_t block);
-int flash_read_test(uint32_t block, uint32_t offset, void *buffer, uint32_t size);
-int flash_write_test(uint32_t block, uint32_t offset, const void *buffer, uint32_t size);
+int flash_erase(uint32_t page_address);
 
 
 #endif // FLASH_DRIVER_H

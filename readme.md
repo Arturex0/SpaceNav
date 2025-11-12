@@ -82,6 +82,7 @@ make
 11. [ ] Remember to log battery percantage
 12. [ ] Make a hand heald radio transreciever with a phone app (arduino, LoRa, bluetooth module, battery)
 13. [ ] Check how tinyUSB MSC gets implemented. Make a general class for accessing the drive and another one for MSC
+14. [ ] Replece littleFS with a custom file system to improve perofrmace. Other option is to use FAT32
 
 # Module update rates:
 

@@ -1,1 +1,0 @@
-// use this library: https://github.com/kosma/minmea/tree/master

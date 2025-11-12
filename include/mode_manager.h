@@ -14,10 +14,10 @@ enum FlightMode {
 };
 
 
-enum FlightMode currentFlightMode = STANDBY_MODE;
 
 
-void setFlightMode(enum FlightMode mode);
-void updateFlightMode();
+
+void set_flight_mode(enum FlightMode mode);
+void update_flight_mode();
 
 #endif
