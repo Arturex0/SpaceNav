@@ -73,7 +73,7 @@ make
 2. [ ] Implement BNO055 API
 3. [ ] Find a GPS parse
 4. [ ] Find a library for MS5611
-5. [ ] Implement USB MSC device for the 1GB Flash SPI
+5. [x] Implement USB MSC device for the 1GB Flash SPI
 6. [ ] Find a use case for the extra button
 7. [ ] Find a use for the RGB LED
 8. [ ] Implement minimum GPS software to test groundStation
@@ -81,8 +81,8 @@ make
 10. [ ] Implement dead reckoning when GPS is lost
 11. [ ] Remember to log battery percantage
 12. [ ] Make a hand heald radio transreciever with a phone app (arduino, LoRa, bluetooth module, battery)
-13. [ ] Check how tinyUSB MSC gets implemented. Make a general class for accessing the drive and another one for MSC
-14. [ ] Replece littleFS with a custom file system to improve perofrmace. Other option is to use FAT32
+13. [x] Check how tinyUSB MSC gets implemented. Make a general class for accessing the drive and another one for MSC
+14. [x] Replece littleFS with a custom file system to improve perofrmace. Other option is to use FAT32
 
 # Module update rates:
 
