@@ -1,4 +1,5 @@
 #include "utils.h"
+#include "main.h"
 
 sensor_data_t sensor_data;
 
@@ -10,17 +11,16 @@ void read_sensor_data(){
     get_gps_data();
     get_imu_data();
 
-    printf("Reading GPS!\n");
-    printf("Lat: %f\n", sensor_data.gps.lat);
-    printf("Lon: %f\n", sensor_data.gps.lon);
-    printf("Altitude: %f\n", sensor_data.gps.alt);
-    printf("Fix: %d\n", sensor_data.gps.fix);
-    printf("Satelites tracked: %d\n", sensor_data.gps.num_satellites);
-    printf("Hours: %d\n", sensor_data.gps.hours);
-    printf("Minutes: %d\n", sensor_data.gps.minutes);
-    printf("Seconds: %d\n", sensor_data.gps.seconds);
-    printf("Microseconds %d\n", sensor_data.gps.microseconds);
-
+    cdc_printf("Reading GPS!\n");
+    cdc_printf("Lat: %f\n", sensor_data.gps.lat);
+    cdc_printf("Lon: %f\n", sensor_data.gps.lon);
+    cdc_printf("Altitude: %f\n", sensor_data.gps.alt);
+    cdc_printf("Fix: %d\n", sensor_data.gps.fix);
+    cdc_printf("Satelites tracked: %d\n", sensor_data.gps.num_satellites);
+    cdc_printf("Hours: %d\n", sensor_data.gps.hours);
+    cdc_printf("Minutes: %d\n", sensor_data.gps.minutes);
+    cdc_printf("Seconds: %d\n", sensor_data.gps.seconds);
+    cdc_printf("Microseconds %d\n", sensor_data.gps.microseconds);
 
 }
 

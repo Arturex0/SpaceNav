@@ -1,6 +1,7 @@
 #include "pico/stdlib.h"
 #include "imu.h"
 #include "utils.h"
+#include "main.h"
 
 #include <stdio.h>
 #include <stdint.h>
@@ -9,6 +10,52 @@ bno055_t bno;
 bno055_accel_double_t raw_accel_data;
 bno055_mag_double_t raw_mag_data;
 bno055_gyro_double_t raw_gyro_data;
+
+
+void i2c_scan(i2c_inst_t *i2c)
+{
+    cdc_printf("Scanning I2C bus...\r\n");
+
+    for (uint8_t addr = 0x08; addr <= 0x77; addr++) {
+        uint8_t dummy;
+        int ret = i2c_read_blocking(
+            i2c,
+            addr,
+            &dummy,
+            1,
+            false
+        );
+
+        if (ret == 1) {
+            cdc_printf("I2C device found at 0x%02X\r\n", addr);
+        }
+    }
+
+    printf("Scan done\r\n");
+}
+
+#define BNO055_CHIP_ID    0xA0
+
+bool bno055_is_alive(i2c_inst_t *i2c, uint8_t addr)
+{
+    uint8_t reg = BNO055_CHIP_ID_REG;
+    uint8_t id  = 0;
+
+    // Write register address
+    int ret = i2c_write_blocking(i2c, addr, &reg, 1, true);
+    if (ret != 1) {
+        return false;
+    }
+
+    // Read chip ID
+    ret = i2c_read_blocking(i2c, addr, &id, 1, false);
+    if (ret != 1) {
+        return false;
+    }
+
+    return (id == BNO055_CHIP_ID);
+}
+
 
 
 int imu_init() {
@@ -27,19 +74,37 @@ int imu_init() {
     gpio_pull_up(scl_pin);
     i2c_init(i2c_default, 400 * 1000);
 
+    cdc_printf("Checking BNO055...\n");
+
+    uint8_t imu_addr = 0;
+
+    if (bno055_is_alive(i2c_default, BNO055_I2C_ADDR1)) {
+        imu_addr = BNO055_I2C_ADDR1;
+        cdc_printf("BNO055 found at 0x%02X\n", imu_addr);
+    }
+    else if (bno055_is_alive(i2c_default, BNO055_I2C_ADDR2)) {
+        imu_addr = BNO055_I2C_ADDR2;
+        printf("BNO055 found at 0x%02X\n", imu_addr);
+    }
+    else {
+        cdc_printf("BNO055 not responding!\n");
+        return -1;
+    }
+
+
    
     int8_t res = bno055_pico_init(&bno, i2c_default, BNO055_I2C_ADDR1);
     if (res) {
         res = bno055_pico_init(&bno, i2c_default, BNO055_I2C_ADDR2);
     }
     if (res) {
-        printf("BNO055 inilization failed!\n");
+        cdc_printf("BNO055 inilization failed!\n");
     }
     sleep_ms(100);
 
     res = bno055_set_power_mode(BNO055_POWER_MODE_NORMAL);
     if (res) {
-        printf("BNO055 power mode set failed!\n");
+        cdc_printf("BNO055 power mode set failed!\n");
     }
     sleep_ms(100);
 
@@ -49,7 +114,7 @@ int imu_init() {
     }
     sleep_ms(100);
 
-    printf("BNO055 initialized succefuly\n");
+    cdc_printf("BNO055 initialized succefuly\n");
 
 
     //TODO: Set config for 50 other things 

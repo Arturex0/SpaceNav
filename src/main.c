@@ -16,8 +16,43 @@
 #include "log.h"
 #include "bsp/board.h"
 #include "tusb.h"
+// #include "buzzer.h"
+// #include "buzzer_music.h"
+// #include "notes.h"
+#include "hardware/pwm.h"
+#include "hardware/clocks.h"
+#include <stdarg.h>
+
+
 // Handle mode switching
 // Init everything
+
+
+void cdc_printf(const char *fmt, ...){
+    char buf[256];
+    char out[512];
+
+    va_list args;
+    va_start(args, fmt);
+    int len = vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+
+    if (len <= 0) return;
+
+    // Convert \n -> \r\n
+    int j = 0;
+    for (int i = 0; i < len && j < (int)sizeof(out) - 2; i++) {
+        if (buf[i] == '\n') {
+            out[j++] = '\r';
+            out[j++] = '\n';
+        } else {
+            out[j++] = buf[i];
+        }
+    }
+w
+    tud_cdc_write(out, j);
+    tud_cdc_write_flush();
+}
 
 
 
@@ -34,36 +69,77 @@ void core1_task(){
 }
 
 
+void tud_task_core1(){
+
+    tud_init(0);
+
+    while (true) {
+        tud_task();
+    }
+}
+
+
 
 int main(){
 
     stdio_init_all();
-    sleep_ms(1000);
 
-    // TODO: detect pc conection and enter MSC mode
+
+    multicore_launch_core1(tud_task_core1);
+
+
+    while (!tud_cdc_connected()) {
+        sleep_ms(10);
+    }
+
+
+
 
     init();
-    log_init();
 
-    tusb_init();
 
-    while (1) {
-        tud_task(); // handle USB
-    }
+
 
     // flash_erase(0);
     // flash_erase(64);
+
+
+    log_init();
+    
+
+    sleep_ms(1000);
+
+    
+
+    // while (true)
+    // {
+    //     sleep_ms(1000);
+    // }
+    
+
+    // Wait for the terminal to be ready 
+    sleep_ms(2000);
+
+
+    // TODO: detect pc conection and enter MSC mode
+
+
+
+    
 
 
     // uint8_t buffer1[2112];
 
     // int result = flash_read(0, 0, buffer1, 2112);
     // if (result != 0) {
-    //     printf("Error reading flash: %d\n", result);
+    //     cdc_printf("Error reading flash: %d\n", result);
     // } else {
-    //     printf("Flash Data (first 2112 bytes):\n");
+    //     cdc_printf("Flash Data (first 2112 bytes):\n");
     //     print_hex_data(buffer1, 2112);
     // }
+
+
+ 
 
 
     // log_init();
@@ -145,24 +221,18 @@ int main(){
 
 
 
-    multicore_launch_core1(core1_task);
-
-    while(true){
-        sleep_ms(1000);
-    }
-
-    sleep_ms(5000);
+    // multicore_launch_core1(core1_task);
 
 
     
 
     if(gpio_get(BUTTON_PIN) == 0){
         set_flight_mode(CONFIG_MODE);
-        printf("Entered config mode\n");
+        cdc_printf("Entered config mode\n");
 
-        lfs_ls("/");
-        file_read();
-        file_read_buff();
+        // lfs_ls("/");
+        // file_read();
+        // file_read_buff();
         // flash_read_first_20_pages();
         // // flash_write_page(0);
         // file_append(1024);
@@ -178,35 +248,74 @@ int main(){
         // file_append(1024);
         // lfs_ls("/");
         // flash_read_first_20_pages();
-        while(1);
+
+
+        // uint8_t buffer1[2112];
+
+        // for (int page = 0; page < 128; page++) {
+
+        //     int result = flash_read(page, 0, buffer1, 2112);
+        //     if (result != 0) {
+        //         cdc_printf("Error reading flash page %d: %d\n", page, result);
+        //         continue;
+        //     }
+
+        //     cdc_printf("Flash page %d \n", page);
+        //     print_hex_data(buffer1, 2112);
+        // }
+
+        while(1){
+            sleep_ms(1000);
+        }
 
 
 
     }else{
         set_flight_mode(STANDBY_MODE);
-        printf("Entered standby mode\n");
+        cdc_printf("Entered standby mode\n");
 
-        log_init();
+        log_start_new_session();
+
+        // log_init();
     }
 
 
-    setup_lora();
+    // setup_lora();
+
+
+    setup_gnss();
 
 
 
     while(true){
         //  1. Read sensors 
+        read_gnss_data();
         read_sensor_data();
         //  2. Navigate - calculates rocket position 
         //  3. transmit - transmits the data
-        radioController();
+        // radioController();
         //  4. updates flght mode 
         // update_flight_mode();
         //  5. logs the data to the flash memmory
-        // log_sensor_data();
+        char buffer[512];
+        sensor_data_to_csv(&sensor_data, buffer);
+        log_append((const uint8_t*)buffer, strlen(buffer));
         //  6. possible time frame constraints 
 
-        // sleep_ms(50);
+        sleep_ms(500);
+
+
+
+        if(gpio_get(BUTTON_PIN) == 0){
+
+            log_flush();
+            while (true)
+            {
+                sleep_ms(1000);
+            }
+            
+
+        }
 
     }
 
@@ -260,21 +369,20 @@ void init (){
 
    
     flash_init();
-    printf("Flash initalized");
+    cdc_printf("Flash initalized");
 
     read_flash_id();
 
 
     uint8_t protection_reg = flash_read_register(W25N_STATUS_REG);
-    printf("Protection Register: 0x%02X\n", protection_reg);
+    cdc_printf("Protection Register: 0x%02X\n", protection_reg);
 
     // Read Protection Register
     uint8_t config_reg = flash_read_register(W25N_CONFIG_REG);
-    printf("Configuration Register: 0x%02X\n", config_reg);
-
+    cdc_printf("Configuration Register: 0x%02X\n", config_reg);
     // Read Configuration Register
     uint8_t status_reg = flash_read_register(W25N_STATUS_REG);
-    printf("Status Register: 0x%02X\n", status_reg);
+    cdc_printf("Status Register: 0x%02X\n", status_reg);
 
 
 
@@ -283,8 +391,11 @@ void init (){
     // printf("FS mounted");
 
 
-    imu_init();
+    // imu_init();
 
     
 
 }
+
+
+

@@ -1,4 +1,5 @@
 #include "flash_driver.h"
+#include "main.h"
 #include <stdio.h>
 // #include <stdbool.h>
 
@@ -276,12 +277,12 @@ void flash_write_register(uint8_t reg_addr, uint8_t value) {
 
 void print_hex_data(uint8_t *data, uint32_t size) {
     for (uint32_t i = 0; i < size; i++) {
-        printf("%02X ", data[i]);  // Print each byte as two hex digits
+        cdc_printf("%02X ", data[i]);  // Print each byte as two hex digits
         if ((i + 1) % 16 == 0) {
-            printf("\n");  // Newline after 16 bytes for better readability
+            cdc_printf("\n");  // Newline after 16 bytes for better readability
         }
     }
-    printf("\n");
+    cdc_printf("\n");
 }
 
 
@@ -314,6 +315,9 @@ int flash_read_first_20_pages(int page_number) {
 
 
 int flash_read(uint32_t page_address, uint32_t column_address, void *buffer, uint32_t size) {
+
+    // cdc_printf("Reading page_address: %lu, column_address: %lu, size: %lu\n", 
+    //     (unsigned long)page_address, (unsigned long)column_address, (unsigned long)size);
 
 
     flash_select();

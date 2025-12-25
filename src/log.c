@@ -1,6 +1,7 @@
 #include "log.h"
 #include "crc32.h"
 #include "flash_driver.h"
+#include "main.h"
 
 
 // 
@@ -54,16 +55,16 @@ void init_session_map(){
 void log_init(){
 
     if (log_read_metadata(&g_log.meta) != 0) {
-        printf("Metadata not found or corrupted. Creating new metadata.\n");
+        cdc_printf("Metadata not found or corrupted. Creating new metadata.\n");
 
         // TODO: add verification for metadata overwrite by btn1 presss
 
         log_init_metadata(&g_log.meta);
         log_write_metadata(&g_log.meta);
     } else {
-        printf("Metadata valid. Found %u previous sections.\n", g_log.meta.total_sessions);
+        cdc_printf("Metadata valid. Found %u previous sections.\n", g_log.meta.total_sessions);
 
-        // Verify and recover incomplete sessions
+        // TODO: Verify and recover incomplete sessions
     }
 
     init_session_map();
@@ -95,21 +96,21 @@ int log_read_metadata(log_metadata_t *meta){
     // Verify magic and CRC
 
     // Print the magic 
-    printf("Metadata Magic: 0x%08X\n", meta->magic);
+    cdc_printf("Metadata Magic: 0x%08X\n", meta->magic);
 
     if (meta->magic != LOG_MAGIC)
         return -2; // Invalid magic number
 
-    printf("Passed magic check\n");
+    cdc_printf("Passed magic check\n");
 
     uint32_t crc = crc32_slicing8(0xFFFFFFFF, (uint8_t*)meta, LOG_METADATA_CRC_LEN);
 
-    printf("Computed CRC: 0x%08X, Stored CRC: 0x%08X\n", crc, meta->crc);
+    cdc_printf("Computed CRC: 0x%08X, Stored CRC: 0x%08X\n", crc, meta->crc);
 
     if (crc != meta->crc)
         return -3; // CRC mismatch
 
-    printf("next free page: %u\n", meta->next_free_page);
+    cdc_printf("next free page: %u\n", meta->next_free_page);
 
     return 0; // Success
 
@@ -177,7 +178,7 @@ void log_start_new_session(){
 
 int log_append(const uint8_t *data, size_t len){
 
-    printf("Appending %zu bytes to log\n", len);
+    cdc_printf("Appending %zu bytes to log\n", len);
 
 
     // Store data in RAM buffer until a full page is ready. 
@@ -196,7 +197,7 @@ int log_append(const uint8_t *data, size_t len){
         // if buffer full → flush to NAND
         if (g_log.buf_offset == W25N_PAGE_SIZE){
 
-            printf("Flushing full page %lu to NAND\n", (unsigned long)g_log.current_page);
+            cdc_printf("Flushing full page %lu to NAND\n", (unsigned long)g_log.current_page);
 
             if(log_write_page(g_log.current_session->session_id, g_log.current_page, g_log.current_page_index, g_log.page_buf, W25N_PAGE_SIZE) != 0){
                 printf("ERROR: failed to write log page %lu\n",
@@ -231,7 +232,7 @@ int log_append(const uint8_t *data, size_t len){
 
 int log_flush(){
 
-    printf("Flushing log buffer to NAND\n");
+    cdc_printf("Flushing log buffer to NAND\n");
 
     // Assumes end of logging session
     
@@ -243,7 +244,7 @@ int log_flush(){
         memset(&g_log.page_buf[g_log.buf_offset], 0xFF, W25N_PAGE_SIZE - g_log.buf_offset);
 
         if(log_write_page(g_log.current_session->session_id, g_log.current_page, g_log.current_page_index, g_log.page_buf, g_log.buf_offset) != 0){
-            printf("ERROR: failed to write log page %lu\n",
+            cdc_printf("ERROR: failed to write log page %lu\n",
                    (unsigned long)g_log.current_page);
             return -1;
         }      

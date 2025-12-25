@@ -10,6 +10,8 @@
 
 void init();
 
+void cdc_printf(const char *fmt, ...);
+
 
 
 #endif

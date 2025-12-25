@@ -5,6 +5,7 @@
 #include "log.h"
 #include <stdint.h>
 #include <stdio.h>
+#include "main.h"
 
 
 
@@ -119,23 +120,44 @@ uint32_t get_fat_entry(uint32_t cluster){
 
     const session_range_t *session_map = log_get_session_map();
 
+    // cdc_printf("Getting FAT entry for cluster: %lu\n", (unsigned long)cluster);
+
+    // cdc_printf("Total sessions: %lu\n", (unsigned long)log_get_session_count());
+
     // Binary search (or linear if few sessions)
     for (uint32_t i = 0; i < log_get_session_count(); i++) {
         const session_range_t *r = &session_map[i];
 
 
-        uint32_t start_cluster = r->start_cluster - 64 + 2;
-        uint32_t end_cluster   = r->end_cluster   - 64 + 2;
+        uint32_t start_cluster = r->start_cluster - 64 + 3;
+        uint32_t end_cluster   = r->end_cluster   - 64 + 3;
+
+        // cdc_printf("Session %u: start_cluster: %lu, end_cluster: %lu\n",
+        //     i,
+        //     (unsigned long)start_cluster,
+        //     (unsigned long)end_cluster
+        // );
+
+        // cdc_printf("Checking cluster %lu against range %lu - %lu\n",
+        //     (unsigned long)cluster,
+        //     (unsigned long)start_cluster,
+        //     (unsigned long)end_cluster
+        // );
 
 
 
-        if (cluster < start_cluster)
+        if (cluster < start_cluster){
             break; // no need to continue (sorted)
+        }
+            
         if (cluster <= end_cluster) {
-            if (cluster == end_cluster)
+            if (cluster == end_cluster){
+                // cdc_printf("End of cluster chain for cluster: %lu\n", (unsigned long)cluster);
                 return 0x0FFFFFFF;
-            else
+            }else{
+                // cdc_printf("Next cluster for cluster %lu is %lu\n", (unsigned long)cluster, (unsigned long)(cluster + 1));
                 return cluster + 1;
+            }
         }
     }
 
@@ -167,6 +189,13 @@ void generate_fat_sector(uint32_t lba, uint32_t offset, void* buffer, uint32_t b
         uint32_t cluster = fat_entry_base + i;
 
         fat_entries[i] = get_fat_entry(cluster);
+
+        // cdc_printf("FAT entry for cluster %lu: 0x%08lX\n",
+        //     (unsigned long)cluster,
+        //     (unsigned long)fat_entries[i]
+        // );
+
+        // sleep_ms(10);  // 10ms pause
     }
 
 }
@@ -516,6 +545,16 @@ int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void* buff
 
         // calculate final read offset
         uint32_t read_offset = page_offset + offset;
+
+
+        // cdc_printf("lba:%lu offset: %lu, page_offset: %lu, sector_index: %lu, page_address: %lu, read_offset: %lu\n",
+        //     (unsigned long)lba,
+        //     (unsigned long)offset,
+        //     (unsigned long)page_offset,
+        //     (unsigned long)sector_index,
+        //     (unsigned long)page_address,
+        //     (unsigned long)read_offset
+        // );
 
         flash_read(page_address, read_offset, buffer, bufsize);
 
