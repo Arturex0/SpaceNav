@@ -9,62 +9,31 @@ project(SpaceNav)
 # Initialize the Raspberry Pi Pico SDK
 pico_sdk_init()
 
+# Three firmware images share one codebase:
+#   firmware/flight    -> spacenav_flight.uf2    flight computer (SpaceNav PCB)
+#   firmware/modem     -> spacenav_modem.uf2     ground USB radio modem (Pico + RFM96W)
+#   firmware/handheld  -> spacenav_handheld.uf2  handheld recovery receiver (SpaceNav PCB)
+#
+# common/          board-independent code every firmware shares (core, usb, radio)
+# boards/spacenav/ drivers for the SpaceNav PCB (flight + handheld)
+# lib/             third-party submodules
 
-# Glob all .c files in the src directory
-file(GLOB SRC_FILES src/*.c)
-
-# Include directories for header files
-include_directories(include)
-include_directories(lib/littlefs)  # Add this line to include LittleFS headers
-include_directories(lib/minmea)  # Add this line to include minmea headers
-# include_directories(lib/pico_sx1276)
-# include_directories(lib/pico-bno055/lib/BNO055_driver)
-
-
-# Add LittleFS
+# Third-party libraries - plain static libraries with no board dependencies.
 add_library(littlefs STATIC
     lib/littlefs/lfs.c
     lib/littlefs/lfs_util.c
 )
+target_include_directories(littlefs PUBLIC lib/littlefs)
 
 add_library(minmea STATIC
     lib/minmea/minmea.c
 )
-
-# add_library(pico_bno055
-#     lib/pico-bno055/lib/BNO055_driver/bno055.c
-#     lib/pico-bno055/lib/BNO055_driver/bno055_support.c
-# )
-
-
+target_include_directories(minmea PUBLIC lib/minmea)
 target_compile_definitions(minmea PUBLIC timegm=mktime)
 
+add_subdirectory(common)
+add_subdirectory(boards/spacenav)
 
-# Add executable for your project
-add_executable(SpaceNav ${SRC_FILES})
-
-
-# Enable USB or UART output if necessary
-pico_enable_stdio_usb(SpaceNav 0)
-pico_enable_stdio_uart(SpaceNav 0)
- 
-# Link LittleFS with your project
-target_link_libraries(SpaceNav
-    pico_stdlib       # Link standard Pico libraries
-    hardware_gpio
-    littlefs          # Link LittleFS
-    minmea
-    hardware_spi
-    hardware_i2c
-    hardware_pwm
-    pico_multicore
-    pico_sync
-    tinyusb_device
-    tinyusb_board
-
-)
-
-
-
-# Create the target binaries
-pico_add_extra_outputs(SpaceNav)
+add_subdirectory(firmware/flight)
+add_subdirectory(firmware/modem)
+add_subdirectory(firmware/handheld)

@@ -1,0 +1,287 @@
+#include "buzzer_music.h"
+#include "buzzer.h"
+#include "pico/time.h"
+#include "hardware/sync.h"
+
+// ---------------------------------------------------------------------------
+// Player core (non-blocking, call buzzer_music_tick() from your main loop)
+// ---------------------------------------------------------------------------
+
+static const note_t *current_song = NULL;
+static uint32_t song_length = 0;
+static uint32_t current_index = 0;
+static uint64_t next_note_at_us = 0;
+static bool playing = false;
+static bool looping = false;
+static bool muted = false;
+
+static void start_note(const note_t *note, uint64_t now) {
+    if (note->freq_hz > 0) {
+        buzzer_set_frequency(note->freq_hz);
+        buzzer_on();
+    } else {
+        buzzer_off();
+    }
+    next_note_at_us = now + (uint64_t)note->duration_ms * 1000ULL;
+}
+
+static void begin(const note_t *song, uint32_t length, bool loop) {
+    uint32_t irq = save_and_disable_interrupts();
+
+    current_song = song;
+    song_length = length;
+    current_index = 0;
+    looping = loop;
+    playing = (!muted && song != NULL && length > 0);
+
+    if (playing) {
+        start_note(&current_song[0], time_us_64());
+    } else {
+        buzzer_off();
+    }
+
+    restore_interrupts(irq);
+}
+
+void buzzer_music_play(const note_t *song, uint32_t length) {
+    begin(song, length, false);
+}
+
+void buzzer_music_play_loop(const note_t *song, uint32_t length) {
+    begin(song, length, true);
+}
+
+void buzzer_music_stop(void) {
+    uint32_t irq = save_and_disable_interrupts();
+    playing = false;
+    looping = false;
+    buzzer_off();
+    restore_interrupts(irq);
+}
+
+bool buzzer_music_is_playing(void) {
+    return playing;
+}
+
+// Quiet mode for bench work. Muting also stops whatever is playing.
+void buzzer_music_set_mute(bool mute) {
+    muted = mute;
+    if (muted) {
+        buzzer_music_stop();
+    }
+}
+
+bool buzzer_music_is_muted(void) {
+    return muted;
+}
+
+void buzzer_music_tick(void) {
+    if (!playing) return;
+
+    uint64_t now = time_us_64();
+    if (now < next_note_at_us) return;
+
+    current_index++;
+    if (current_index >= song_length) {
+        if (looping) {
+            current_index = 0;
+        } else {
+            playing = false;
+            buzzer_off();
+            return;
+        }
+    }
+
+    start_note(&current_song[current_index], now);
+}
+
+// ---------------------------------------------------------------------------
+// Twinkle Twinkle Little Star
+// ---------------------------------------------------------------------------
+// Standard melody, equal-temperament note frequencies (A4 = 440Hz).
+#define NOTE_C4 262
+#define NOTE_D4 294
+#define NOTE_E4 330
+#define NOTE_F4 349
+#define NOTE_G4 392
+#define NOTE_A4 440
+#define REST    0
+
+// Two identical notes back-to-back are indistinguishable from a bug:
+// without a gap, the PWM output doesn't change at all across the
+// boundary, so e.g. "C4, C4" just sounds like one note held twice as
+// long, not two separate ones. N() carves a short rest out of the tail
+// of every note's own duration (so the overall tempo is unaffected) to
+// mark a clear, audible boundary between any two consecutive notes,
+// same pitch or not.
+#define NOTE_GAP_MS 50
+#define N(freq, dur) {freq, (dur) - NOTE_GAP_MS}, {REST, NOTE_GAP_MS}
+
+static const note_t TWINKLE_TWINKLE[] = {
+    N(NOTE_C4, 400), N(NOTE_C4, 400), N(NOTE_G4, 400), N(NOTE_G4, 400),
+    N(NOTE_A4, 400), N(NOTE_A4, 400), N(NOTE_G4, 800),
+    N(NOTE_F4, 400), N(NOTE_F4, 400), N(NOTE_E4, 400), N(NOTE_E4, 400),
+    N(NOTE_D4, 400), N(NOTE_D4, 400), N(NOTE_C4, 800),
+    {REST, 200},
+    N(NOTE_G4, 400), N(NOTE_G4, 400), N(NOTE_F4, 400), N(NOTE_F4, 400),
+    N(NOTE_E4, 400), N(NOTE_E4, 400), N(NOTE_D4, 800),
+    N(NOTE_G4, 400), N(NOTE_G4, 400), N(NOTE_F4, 400), N(NOTE_F4, 400),
+    N(NOTE_E4, 400), N(NOTE_E4, 400), N(NOTE_D4, 800),
+    {REST, 200},
+    N(NOTE_C4, 400), N(NOTE_C4, 400), N(NOTE_G4, 400), N(NOTE_G4, 400),
+    N(NOTE_A4, 400), N(NOTE_A4, 400), N(NOTE_G4, 800),
+    N(NOTE_F4, 400), N(NOTE_F4, 400), N(NOTE_E4, 400), N(NOTE_E4, 400),
+    N(NOTE_D4, 400), N(NOTE_D4, 400), N(NOTE_C4, 800),
+};
+#define TWINKLE_TWINKLE_LENGTH ((uint32_t)(sizeof(TWINKLE_TWINKLE) / sizeof(TWINKLE_TWINKLE[0])))
+
+void buzzer_music_play_twinkle_twinkle(void) {
+    buzzer_music_play(TWINKLE_TWINKLE, TWINKLE_TWINKLE_LENGTH);
+}
+
+// ---------------------------------------------------------------------------
+// Flight computer chimes and status sounds
+// ---------------------------------------------------------------------------
+// The CMT-4023S is an electromagnetic transducer: loudest at its resonant
+// frequency, weak far from it. Keep notes roughly 2-3.5 kHz and put the
+// important sounds ON resonance. Check the datasheet and tune this value.
+#ifndef BUZZER_RESONANCE_HZ
+#define BUZZER_RESONANCE_HZ 2700
+#endif
+#define RES BUZZER_RESONANCE_HZ
+
+// Chime timing. All chime/status durations below are multiplied by this
+// percentage, so one knob makes everything longer or shorter.
+// 100 = original timing, 250 = 2.5x longer (current default).
+#ifndef CHIME_TIME_SCALE_PCT
+#define CHIME_TIME_SCALE_PCT 250
+#endif
+#define T(ms) ((ms) * CHIME_TIME_SCALE_PCT / 100)
+
+// Short audible gap carved from the tail of each chime note.
+#define CHIME_GAP_MS 25
+#define CN(freq, dur) {freq, T(dur) - CHIME_GAP_MS}, {REST, CHIME_GAP_MS}
+
+#define LEN(a) ((uint32_t)(sizeof(a) / sizeof((a)[0])))
+
+// Approximate musical notes (Hz)
+#define G6 1568
+#define B6 1976
+#define C7 2093
+#define D7 2349
+#define E7 2637
+#define F7 2794
+#define G7 3136
+
+// --- Boot chimes (pick one for your boot sequence) ---
+
+// Rising arpeggio, "systems up". The default.
+static const note_t BOOT_ARPEGGIO[] = {
+    CN(G6, 80), CN(C7, 80), CN(E7, 80), CN(G7, 250),
+};
+
+// Two-tone "ready", low then high.
+static const note_t BOOT_READY[] = {
+    CN(D7, 100), CN(F7, 100),
+};
+
+// Power-up sweep ~1800 -> 3000 Hz (10 steps), then a blip on resonance.
+// Doubles as a transducer test: you can hear where it peaks.
+static const note_t BOOT_SWEEP[] = {
+    {1800, T(15)}, {1933, T(15)}, {2067, T(15)}, {2200, T(15)}, {2333, T(15)},
+    {2467, T(15)}, {2600, T(15)}, {2733, T(15)}, {2867, T(15)}, {3000, T(15)},
+    {REST, T(30)},
+    CN(RES, 70),
+};
+
+// Coin-style blip, short then long.
+static const note_t BOOT_COIN[] = {
+    CN(B6, 60), CN(E7, 200),
+};
+
+// Triple confirm on resonance.
+static const note_t BOOT_CONFIRM[] = {
+    {RES, T(80)}, {REST, T(80)},
+    {RES, T(80)}, {REST, T(80)},
+    {RES, T(80)}, {REST, T(80)},
+};
+
+// Power-down, reversed arpeggio.
+static const note_t POWER_DOWN[] = {
+    CN(G7, 80), CN(E7, 80), CN(C7, 80), CN(G6, 250),
+};
+
+// --- Status sounds. Convention: rising = good, falling/low = bad. ---
+
+// Sensor or self-test fail: one long low tone.
+static const note_t STATUS_FAIL[] = {
+    {1800, T(500)}, {REST, 1},
+};
+
+// GPS / sensor lock acquired: short two-tone rise.
+static const note_t STATUS_LOCK[] = {
+    CN(C7, 70), CN(F7, 120),
+};
+
+// Armed: fast triple beep on resonance (loudest, most attention-grabbing).
+static const note_t STATUS_ARMED[] = {
+    {RES, T(60)}, {REST, T(60)},
+    {RES, T(60)}, {REST, T(60)},
+    {RES, T(60)}, {REST, T(60)},
+};
+
+// Low battery: slow repeating single beep (played looped).
+static const note_t STATUS_LOW_BATTERY[] = {
+    {RES, T(100)}, {REST, 900},
+};
+
+void buzzer_music_play_boot(void)        { buzzer_music_play(BOOT_ARPEGGIO, LEN(BOOT_ARPEGGIO)); }
+void buzzer_music_play_boot_ready(void)  { buzzer_music_play(BOOT_READY, LEN(BOOT_READY)); }
+void buzzer_music_play_boot_sweep(void)  { buzzer_music_play(BOOT_SWEEP, LEN(BOOT_SWEEP)); }
+void buzzer_music_play_boot_coin(void)   { buzzer_music_play(BOOT_COIN, LEN(BOOT_COIN)); }
+void buzzer_music_play_boot_confirm(void){ buzzer_music_play(BOOT_CONFIRM, LEN(BOOT_CONFIRM)); }
+void buzzer_music_play_power_down(void)  { buzzer_music_play(POWER_DOWN, LEN(POWER_DOWN)); }
+
+void buzzer_music_play_fail(void)        { buzzer_music_play(STATUS_FAIL, LEN(STATUS_FAIL)); }
+void buzzer_music_play_lock(void)        { buzzer_music_play(STATUS_LOCK, LEN(STATUS_LOCK)); }
+void buzzer_music_play_armed(void)       { buzzer_music_play(STATUS_ARMED, LEN(STATUS_ARMED)); }
+void buzzer_music_play_low_battery(void) { buzzer_music_play_loop(STATUS_LOW_BATTERY, LEN(STATUS_LOW_BATTERY)); }
+
+// Error code: N beeps, then a long pause, repeating until stopped or replaced.
+// The buffer is static because the player keeps a pointer to the song.
+#define ERROR_CODE_MAX 9
+static note_t error_code_buf[ERROR_CODE_MAX * 2 + 1];
+
+void buzzer_music_play_error_code(uint8_t code) {
+    if (code < 1) code = 1;
+    if (code > ERROR_CODE_MAX) code = ERROR_CODE_MAX;
+
+    uint32_t n = 0;
+    for (uint8_t i = 0; i < code; i++) {
+        error_code_buf[n++] = (note_t){RES, T(150)};
+        error_code_buf[n++] = (note_t){REST, T(150)};
+    }
+    error_code_buf[n++] = (note_t){REST, 1000};
+
+    buzzer_music_play_loop(error_code_buf, n);
+}
+
+// ---------------------------------------------------------------------------
+// Background ticking
+// ---------------------------------------------------------------------------
+// The player only advances (and only turns the buzzer OFF) when tick() runs.
+// If the main loop is busy or blocked after the chime starts, the last note
+// keeps sounding. Calling buzzer_music_init() once at startup runs tick()
+// from a 1 ms hardware timer instead, so sounds always finish on time and
+// you no longer need to call buzzer_music_tick() from the main loop.
+static repeating_timer_t tick_timer;
+
+static bool tick_timer_cb(repeating_timer_t *t) {
+    (void)t;
+    buzzer_music_tick();
+    return true;
+}
+
+void buzzer_music_init(void) {
+    add_repeating_timer_ms(-1, tick_timer_cb, NULL, &tick_timer);
+}

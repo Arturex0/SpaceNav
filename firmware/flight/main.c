@@ -1,0 +1,286 @@
+#include "pico/stdlib.h"
+#include <stdio.h>
+#include "pico/sync.h"
+#include "pico/multicore.h"
+#include "flash_driver.h"
+#include "radio.h"
+#include "mode_manager.h"
+#include "gnss.h"
+#include "main.h"
+#include "cdc_device.h"
+#include "usb_command.h"
+#include "usb_device.h"
+#include "spacenav_board.h"
+#include "radio_test.h"
+#include "imu.h"
+#include "led.h"
+#include "crc32.h"
+#include "log.h"
+#include "health.h"
+#include "status_indicator.h"
+#include "bsp/board.h"
+#include "tusb.h"
+#include "buzzer.h"
+#include "buzzer_chimes.h"
+// #include "notes.h"
+#include "hardware/pwm.h"
+#include "hardware/clocks.h"
+#include <stdarg.h>
+
+
+// Handle mode switching
+// Init everything
+
+
+void core1_task(){
+
+    // GNSS INIT
+
+    setup_gnss();
+
+    while(true){
+        gnss_task();
+    }
+
+}
+
+
+// Radio bench-test commands are only safe on the ground, never armed or
+// in flight - same gate as sensor resets.
+static bool radio_test_allowed(void) {
+    enum FlightMode mode = get_flight_mode();
+    return mode == CONFIG_MODE || mode == STANDBY_MODE;
+}
+
+
+int main() {
+
+    // First, before anything prints - starting USB enumeration this early
+    // costs nothing and means the device is ready to produce visible
+    // output as soon as physically possible (see usb_device.h for why the
+    // ordering also matters for correctness).
+    usb_device_start();
+
+    // Wait for 2 seconds
+    sleep_ms(2000);
+
+
+    // // remove at some point 
+    // while (!tud_cdc_connected()) {
+    //     sleep_ms(10);
+    // }
+
+    init();
+
+    // if(gpio_get(SPACENAV_BUTTON_PIN) == 0 || tud_mounted()){
+    //     set_flight_mode(CONFIG_MODE);
+    // }else{
+    //     set_flight_mode(STANDBY_MODE);
+    // }
+
+    
+
+    // if(get_flight_mode() == CONFIG_MODE){
+    //     cdc_printf("Entered config mode\n");
+    // }else{
+    //     cdc_printf("Entered standby mode\n");
+    // }
+
+    // while(1){
+    //     sleep_ms(1000);
+    // }
+
+
+    // check if button is pressed or usb was moubnted.
+
+    // Wait for the terminal to be ready. init() already finished - and
+    // played all of its own chimes to completion - before returning, so
+    // there's nothing left to tick here.
+    sleep_ms(2000);
+
+    // TODO: detect pc conection and enter MSC mode
+
+
+
+    // uint8_t buffer1[2112];
+
+    // int result = flash_read(0, 0, buffer1, 2112);
+    // if (result != 0) {
+    //     cdc_printf("Error reading flash: %d\n", result);
+    // } else {
+    //     cdc_printf("Flash Data (first 2112 bytes):\n");
+    //     print_hex_data(buffer1, 2112);
+    // }
+
+
+ 
+
+
+    // log_init();
+    // log_start_new_session();
+
+    // log_append((const uint8_t *)"Hello, World!\n", 14);
+    // log_append((const uint8_t *)"Logging data to NAND flash.\n", 28);
+    // log_append((const uint8_t *)"This is a test of the logging system.\n", 37);
+
+    // log_flush();
+
+
+    // multicore_launch_core1(core1_task);
+
+
+    
+
+    if(gpio_get(SPACENAV_BUTTON_PIN) == 0){
+        set_flight_mode(CONFIG_MODE);
+        cdc_printf("Entered config mode\n");
+
+        // lfs_ls("/");
+        // file_read();
+        // file_read_buff();
+        // flash_read_first_20_pages();
+        // // flash_write_page(0);
+        // file_append(1024);
+        // lfs_ls("/");
+        // flash_read_first_20_pages();
+        // // flash_write_page(2);
+        // // flash_read_first_20_pages();
+        // // flash_write_page(3);
+        // // flash_read_first_20_pages();
+        // file_append(1024);
+        // lfs_ls("/");
+        // flash_read_first_20_pages();
+        // file_append(1024);
+        // lfs_ls("/");
+        // flash_read_first_20_pages();
+
+
+        // uint8_t buffer1[2112];
+
+        // for (int page = 0; page < 128; page++) {
+
+        //     int result = flash_read(page, 0, buffer1, 2112);
+        //     if (result != 0) {
+        //         cdc_printf("Error reading flash page %d: %d\n", page, result);
+        //         continue;
+        //     }
+
+        //     cdc_printf("Flash page %d \n", page);
+        //     print_hex_data(buffer1, 2112);
+        // }
+
+        // CONFIG_MODE needs its own running loop - without this, nothing
+        // ever calls gnss_task() again after init()'s POST window closes,
+        // so the ring buffer the UART ISR keeps filling never gets
+        // drained and debug features like GNSS forwarding never fire.
+        while(1){
+            gnss_task();
+            radio_task();
+            radio_test_task();
+            status_indicator_tick();
+            buzzer_chime_tick();
+            usb_command_task();
+        }
+
+
+
+    }else{
+        set_flight_mode(STANDBY_MODE);
+        cdc_printf("Entered standby mode\n");
+
+        // log_init() may have been skipped entirely (bad flash) or have
+        // otherwise failed to produce a trustworthy state - log_is_ready()
+        // is the one signal that covers both. Without this check,
+        // log_start_new_session() would still try to write metadata to
+        // flash already known to be unusable. log_append()/log_flush()
+        // already refuse once current_session stays NULL, so skipping
+        // this one call is enough to protect everything downstream too.
+        if (log_is_ready()) {
+            log_start_new_session();
+            cdc_printf("started new logging session\n");
+        } else {
+            cdc_printf("Cannot start logging session - log subsystem not ready\n");
+            // TODO: this should return a fault.
+        }
+    }
+
+
+    while(true){
+        //  1. Read sensors - each sensor tags and logs its own reading at
+        //     its own read point (gnss_task on its own async cadence,
+        //     imu_sample on this loop's cadence), instead of one combined
+        //     row assembled here.
+        gnss_task();
+
+        // run imu sample at 490Hz
+        static uint64_t last_imu_sample = 0;
+        if (time_us_64() - last_imu_sample >= 2040) { // ~490Hz
+            last_imu_sample = time_us_64();
+            imu_sample();
+        }
+
+        status_indicator_tick();
+        buzzer_chime_tick();
+        usb_command_task();
+        //  2. Navigate - calculates rocket position
+        //  3. transmit - radio_task() drives the link; radio_test_task()
+        //     stands in for telemetry until packet design exists.
+        radio_task();
+        radio_test_task();
+        //  4. updates flght mode
+        // update_flight_mode();
+        //  6. possible time frame constraints
+
+        // sleep_ms(1);
+
+
+
+        if(gpio_get(SPACENAV_BUTTON_PIN) == 0){
+
+            // Nothing calls radio_task() once the halt loop below starts,
+            // so leave the radio asleep rather than mid-TX or listening.
+            radio_shutdown();
+
+            log_flush();
+
+            // Blocks until finished - nothing will ever call
+            // buzzer_chime_tick() again once the halt loop below starts.
+            buzzer_chime_play_power_down();
+
+            while (true)
+            {
+                sleep_ms(1000);
+            }
+
+
+        }
+
+    }
+
+    return 0;
+
+}
+
+
+
+void init (){
+
+    // Health, button, LED, buzzer, status indicator, flash, IMU, GNSS and
+    // the flight log - shared with the handheld (boards/spacenav).
+    spacenav_board_init();
+
+    // RADIO INIT - reset, probe, full configure with register readback,
+    // and a 2dBm self-test transmission. Reports/clears FAULT_RADIO_0
+    // itself. Doesn't halt boot on failure: radio_task() keeps retrying
+    // in the background, so a radio that comes good later recovers on
+    // its own.
+    radio_init(&SPACENAV_RADIO_PINS);
+    radio_test_set_gate(radio_test_allowed);
+
+    // Health summary + boot-ready chime (if nothing critical).
+    spacenav_board_post_report();
+
+}
+
+
+

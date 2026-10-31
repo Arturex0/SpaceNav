@@ -63,9 +63,24 @@ make
 
 ## Project Structure
 
-- `src/`: Contains all source files
-- `include/`: Contains header files
+One codebase builds three firmware images:
+
+| Firmware | Hardware | Output |
+|---|---|---|
+| `firmware/flight/` | SpaceNav PCB - the flight computer | `build/firmware/flight/spacenav_flight.uf2` |
+| `firmware/modem/` | Raspberry Pi Pico + RFM96W - USB radio for the ground station | `build/firmware/modem/spacenav_modem.uf2` |
+| `firmware/handheld/` | SpaceNav PCB - handheld recovery receiver | `build/firmware/handheld/spacenav_handheld.uf2` |
+
+- `common/`: board-independent code shared by every firmware
+  - `core/`: health/fault tracking, CRC32, debug flags, event log interface
+  - `usb/`: USB CDC console, command queue, descriptors (core1)
+  - `radio/`: SX127x driver, radio link layer, bench-test commands
+- `boards/spacenav/`: drivers for the SpaceNav PCB (flash, log, GNSS, IMU, LED, buzzer, USB drive), shared by flight and handheld
+- `lib/`: third-party submodules
+- `attic/`: retired source files kept for reference (not built)
 - `build/`: Build artifacts (ignored by git)
+
+Each firmware lists its source files explicitly in its own `CMakeLists.txt` - a new `.c` file has to be added there (or to the shared library's list) to be built.
 
 ## Todo:
 
