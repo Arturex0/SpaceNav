@@ -4,9 +4,10 @@ The iPhone app connects to the ground station over its Wi-Fi network, the same w
 
 | Works today | Coming |
 |---|---|
-| Finds ground stations on the network, or connects by address | Plots, map and recovery arrow (phase 4) |
-| Live vehicle dashboard: flight state, GPS, battery with time left, faults, link quality | Tracker control (phase 5) |
-| Commands to the rocket, slide to arm / slide back to disarm, a toast and haptics for every action | Recording and replay on the phone (phase 6) |
+| Finds ground stations on the network, or connects by address | Tracker control (phase 5) |
+| Live vehicle dashboard: flight state, GPS, battery with time left, faults, link quality | Recording and replay on the phone (phase 6) |
+| Live plots, a map of the flight, and a recovery arrow from your phone to the rocket | |
+| Commands to the rocket, slide to arm / slide back to disarm, a toast and haptics for every action | |
 | Station status, the modem's radio settings, the station's position, restarts | |
 | Frame and event log; reconnects by itself after a Wi-Fi dropout and catches up | |
 
@@ -79,14 +80,15 @@ Join **SpaceNav-GS** in the iPhone's Wi-Fi settings ([ground-station.md](ground-
 
 **Connecting.** The first screen lists the ground stations it finds on the network. Tap one, or type an address and press **Connect** (on SpaceNav-GS the station is `192.168.4.1`; the app remembers the last one). If the station can't be reached you get the reason and **Try again**.
 
-Once connected there are four tabs:
+Once connected there are five tabs:
 
 | Tab | Shows |
 |---|---|
-| **Vehicle** | The flight state in large letters and when the rocket was last heard (red after 10 s of silence), then position, flight values, system health (battery, faults, temperature, log space), link quality (signal, SNR, margin, lost frames) and, after landing, the recovery summary. With more than one vehicle, a picker at the top. |
+| **Vehicle** | The flight state in large letters and when the rocket was last heard (red after 10 s of silence), then position (with **Show on the map**), flight values, system health (battery, faults, temperature, log space), link quality (signal, SNR, margin, lost frames, with **Plot signal and altitude** and **Frames and events**, the last 500 frames received and the flight events) and, after landing, the recovery summary. With more than one vehicle, a picker at the top. |
+| **Plots** | One chart per quantity: altitude above the pad, vertical speed, axial acceleration, GPS altitude, link margin (with the comfortable / marginal / frames-lost lines), signal strength, battery and temperature. Each shows its latest value large; charts with no data yet are hidden. Pick the time window (1 min, 5 min, 15 min, all). **Drag on any chart** to read every chart at that moment; let go to go back to live. |
+| **Map** | The rocket's track (orange), the rocket (coloured by flight state, pulsing), the station and you. At the bottom, the **recovery card**: a big arrow that points to the rocket as you turn the phone (it uses the compass), the distance and direction from you ("1.1 km, NE, 48° from you"), the flight state, altitude and how old the fix is, plus **Buzzer on / off** and **Fit** (show everything). Top right: your position, **follow the rocket** (the map keeps it centred until you move the map yourself) and satellite / map. The arrow and distance only need GPS, so they work in the field without internet; the map itself needs tiles (open the Map tab once at the field while you have signal, or before you leave). |
 | **Control** | A grid of command tiles: Ping, Status, Identity, Buzzer on/off, Save config, and Restart vehicle (asks first). Vehicle settings: beacon interval, sensor reset, switching the rocket's radio (asks first), or any command typed as for `spacenav command` (the keyboard hides with the button above it, by scrolling, or after sending). Then **Arm** (below), and a log of everything sent from this phone with the answer (OK, REFUSED_STATE…) and how many tries it took. Greyed out when this phone may only watch. |
 | **Station** | The station's name, whether you may command, its vehicle key, clock source, recording, connected clients; the modem and its radio counters; the station's GPS position; azimuth, elevation and range to the vehicle; the antenna tracker; notices such as reconnections. Below that, **modem controls** (the station's own modem: profile, auto-follow, TX power, reset counters, restart), **Station position…** (type it, or take this phone's location when the station has no GPS fix) and **Restart station service…**. |
-| **Log** | The last 500 frames received (newest first, with signal and a one-line summary), or the flight events. |
 
 ### What every button does when you press it
 
@@ -102,7 +104,7 @@ Arming from the phone is protected three ways:
 
 The station then does the two-step arming with the rocket (ARM_REQUEST, then ARM_CONFIRM with the rocket's token), and the rocket itself still refuses unless it's ready. Once the rocket reports ARMED, the Arm section shows **slide back to DISARM**: drag the green knob from the right all the way to the left. Disarming doesn't need the "allow arming" switch, only command rights.
 
-A coloured bar at the top appears only when something needs attention: connecting, **reconnecting** (red: the Wi-Fi dropped; it keeps trying every 2 seconds and then fills in what it missed from the station's history), catching up on history, or **watch only** (you're not on SpaceNav-GS, so commands will be refused). **Disconnect** (top right) goes back to the first screen. The screen doesn't lock while you're connected.
+A coloured bar at the top appears only when something needs attention: connecting, **reconnecting** (red: the Wi-Fi dropped; it keeps trying every 2 seconds and then fills in what it missed from the station's history), catching up on history (with how many records so far; the screens fill in as it goes, and "last heard" says "catching up on history…" until it's done), or **watch only** (you're not on SpaceNav-GS, so commands will be refused). **Disconnect** (top right) goes back to the first screen. The screen doesn't lock while you're connected.
 
 ### Trying it without the hardware
 
@@ -111,6 +113,8 @@ A coloured bar at the top appears only when something needs attention: connectin
 ```bash
 .venv/bin/python ios/SpaceNavKit/Tests/fake_station.py --port 8765 --no-stdin
 ```
+
+Add `--flight` for a whole flight on a loop (15 s on the pad, a ~950 m flight drifting north-east, then recovery beacons), which fills the plots and the map. In the simulator, set where "you" are with Features → Location → Custom Location in the Simulator app (e.g. 35.3440, −117.8120, about 400 m from the fake pad).
 
 It needs `websockets` (the repo's `.venv` has it, see [setup.md](setup.md)). Stop it with Ctrl-C.
 
@@ -136,6 +140,7 @@ ios/
       Formatting.swift      values to text (Fmt), like app/formatting.py
       Battery.swift         charge and time left from the voltage, like app/battery.py
       ArmCheck.swift        the pre-arm checks
+      Geo.swift             position fixes, distance and bearing, chart decimation (min/max per bucket)
     Tests/
       SpaceNavKitTests/     the Swift tests, and Fixtures/ (the parity recording)
       make_parity_fixture.py  writes Fixtures/
@@ -161,6 +166,8 @@ They check:
 - **frames:** CRC-32, building and parsing frames, each rejection reason
 - **formatting and battery:** the same answers as the Python originals for the same inputs
 - **the station client:** against `fake_station.py` (the real server code): hello, history, live frames, a command answered by the fake rocket, refusals, and the station going away and coming back (skipped if no Python with `websockets` is found)
+- **catching up:** 50 000 records (a full station history) go through, and the cost per record stays the same however much is already stored
+- **geo:** distances and bearings against known values, position fixes, decimation that keeps peaks such as apogee
 - **control:** the pre-arm checks, arming through the station (the fake rocket goes to ARMED), refused commands in the log, modem requests, reading and changing station settings
 - **parity with Python:** a recording of a synthetic flight, damaged on purpose (lost frames, duplicates, bad CRCs, failed LoRa CRCs, reboots), goes through `VehicleCore`; every count and last value must equal what the Python core got
 

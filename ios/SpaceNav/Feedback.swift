@@ -72,6 +72,8 @@ final class Toaster {
     }
 
     private(set) var current: Toast?
+    /// Extra room to keep clear above the tab bar (the map's recovery card).
+    var bottomInset: CGFloat = 0
 
     func show(_ kind: Toast.Kind, _ title: String, _ message: String, id: UUID = UUID()) {
         let toast = Toast(id: id, kind: kind, title: title, message: message)
@@ -160,7 +162,7 @@ extension View {
             if let t = toaster.current {
                 ToastView(toast: t, dismiss: toaster.dismiss)
                     .id(t.id)
-                    .padding(.bottom, 92)
+                    .padding(.bottom, 92 + toaster.bottomInset)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }

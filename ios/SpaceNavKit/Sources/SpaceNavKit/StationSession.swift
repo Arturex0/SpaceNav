@@ -12,16 +12,28 @@ public struct Series: Sendable, Equatable {
     public var t: [Double] = []
     public var v: [Double] = []
     public static let maxPoints = 20_000
+    /// Trimmed in batches of this many, so adding a point stays O(1).
+    static let slack = 2_000
 
     mutating func add(_ time: Double, _ value: Double?) {
-        guard let value else { return }
+        guard let value, value.isFinite else { return }
         t.append(time)
         v.append(value)
-        if t.count > Self.maxPoints {
+        if t.count > Self.maxPoints + Self.slack {
             t.removeFirst(t.count - Self.maxPoints)
             v.removeFirst(v.count - Self.maxPoints)
         }
     }
+
+    public var isEmpty: Bool { v.isEmpty }
+}
+
+/// One GPS position of a vehicle.
+public struct TrackPoint: Sendable, Equatable {
+    public var t: Double
+    public var lat: Double
+    public var lon: Double
+    public var alt: Double?
 }
 
 /// Everything known about one vehicle, for the screens.
@@ -32,8 +44,15 @@ public struct VehicleModel: Sendable {
     public var lastHeard: Double?
     public var state: Int?
     public var stats = LinkStats()
-    /// "battery" (V), "gps_alt", "baro_alt" (m), "rssi" (dBm), "snr" (dB), "vel_z" (m/s), "accel" (g)
+    /// "battery" (V), "gps_alt", "baro_alt" (m), "rssi" (dBm), "snr", "margin" (dB), "vel_z" (m/s),
+    /// "accel" (g), "temperature" (°C)
     public var series: [String: Series] = [:]
+    /// GPS positions with a fix, oldest first.
+    public var track: [TrackPoint] = []
+    public static let maxTrack = 20_000
+
+    /// The newest position with a fix.
+    public var position: TrackPoint? { track.last }
 
     /// The newest of the given frame types.
     public func latest(of types: String...) -> Telemetry? {
@@ -115,6 +134,8 @@ public final class StationSession {
     public private(set) var rejected: [String: Int] = [:]
     public private(set) var notices: [String] = []
     public private(set) var historyLoaded = false
+    /// Records received since connecting (shown while catching up).
+    public private(set) var recordsReceived = 0
     /// What this phone asked for (commands, modem and station requests), newest last.
     public private(set) var commandLog: [CommandLogEntry] = []
     public private(set) var lastRecordTime: Double?
@@ -168,6 +189,8 @@ public final class StationSession {
                 let h = try await c.connect(since: lastRecordTime)
                 if stopping { await c.close(); return }
                 client = c
+                historyLoaded = false
+                recordsReceived = 0
                 apply(hello: h)
                 connection = .connected
                 if everConnected { notice("reconnected - caught up on what was missed") }
@@ -176,6 +199,9 @@ public final class StationSession {
                 var reason: String?
                 for await event in c.events {
                     if case let .closed(r) = event { reason = r } else { handle(event) }
+                    // History arrives faster than it's processed: let the
+                    // screen draw between chunks, so it fills in progressively.
+                    if case .records = event { await Task.yield() }
                 }
                 client = nil
                 if stopping { return }
@@ -211,7 +237,9 @@ public final class StationSession {
 
     func handle(_ event: StationEvent) {
         switch event {
-        case let .records(rs): ingest(rs)
+        case let .records(rs):
+            recordsReceived += rs.count
+            ingest(rs)
         case .historyDone: historyLoaded = true
         case let .status(s): status = s
         case let .trackerStatus(t): tracker = t
@@ -224,9 +252,12 @@ public final class StationSession {
     }
 
     /// Feeds records to the core and updates the model in one go (history
-    /// arrives in chunks of hundreds).
+    /// arrives in chunks of hundreds). Everything is mutated in place, so a
+    /// chunk costs time proportional to its size, not to what's stored.
     func ingest(_ records: [Record]) {
-        var vs = vehicles, evs = events, frs = frames
+        var vs = vehicles
+        var evs = events
+        var newFrames: [(Int, Telemetry)] = []
         var hb: Record?
         for r in records {
             lastRecordTime = r.t
@@ -235,14 +266,20 @@ public final class StationSession {
             guard let evt = r.rxFrame, let tel = core.handleRxFrame(evt, hostTime: r.t) else { continue }
             update(&vs, with: tel)
             rowId += 1
-            frs.append(FrameRow(id: rowId, t: tel.hostTime, vehicle: tel.vehicleId, type: tel.typeName,
-                                seq: Int(tel.header.seq), rssi: tel.rssiDbm, snr: tel.snrDB,
-                                duplicate: tel.duplicate, summary: Fmt.summary(tel.message)))
+            newFrames.append((rowId, tel))
+            if newFrames.count > 2 * Self.maxFrames { newFrames.removeFirst(newFrames.count - Self.maxFrames) }
             if let e = tel.message as? Radio.EventMsg, !tel.repeatEvent {
                 evs.append(EventRow(id: rowId, t: tel.hostTime, vehicle: tel.vehicleId,
                                     name: Fmt.eventName(Int(e.event)), text: Fmt.summary(e)))
             }
         }
+        // Only the frames that stay in the log get their text made.
+        var frs = frames
+        frs.append(contentsOf: newFrames.suffix(Self.maxFrames).map { id, tel in
+            FrameRow(id: id, t: tel.hostTime, vehicle: tel.vehicleId, type: tel.typeName,
+                     seq: Int(tel.header.seq), rssi: tel.rssiDbm, snr: tel.snrDB,
+                     duplicate: tel.duplicate, summary: Fmt.summary(tel.message))
+        })
         if frs.count > Self.maxFrames { frs.removeFirst(frs.count - Self.maxFrames) }
         if evs.count > Self.maxEvents { evs.removeFirst(evs.count - Self.maxEvents) }
         for (id, state) in core.vehicles { vs[id]?.stats = state.stats }
@@ -254,33 +291,45 @@ public final class StationSession {
     }
 
     private func update(_ vs: inout [Int: VehicleModel], with tel: Telemetry) {
-        var v = vs[tel.vehicleId] ?? VehicleModel(id: tel.vehicleId)
-        if !tel.duplicate {
-            v.latest[tel.typeName] = tel
+        let id = tel.vehicleId
+        if vs[id] == nil { vs[id] = VehicleModel(id: id) }
+        // Mutating through the dictionary subscript keeps the arrays uniquely
+        // referenced: appending doesn't copy them.
+        func add(_ name: String, _ value: Double?) {
+            vs[id]!.series[name, default: Series()].add(tel.hostTime, value)
         }
-        v.lastHeard = tel.hostTime
-        v.state = Int(tel.header.state)
-        let t = tel.hostTime
-        v.series["rssi", default: Series()].add(t, Double(tel.rssiDbm))
-        v.series["snr", default: Series()].add(t, tel.snrDB)
+        if !tel.duplicate { vs[id]!.latest[tel.typeName] = tel }
+        vs[id]!.lastHeard = tel.hostTime
+        vs[id]!.state = Int(tel.header.state)
+        add("rssi", Double(tel.rssiDbm))
+        add("snr", tel.snrDB)
+        add("margin", core.vehicles[id]?.stats.lastMarginDB)
+        guard !tel.duplicate else { return }
+        let pos = PositionFix(tel.message)
         switch tel.message {
         case let m as Radio.StatusMsg:
-            v.series["battery", default: Series()].add(t, Fmt.batteryV(m.batteryMv))
-            v.series["gps_alt", default: Series()].add(t, Fmt.cmToM(m.gpsAlt))
-            v.series["baro_alt", default: Series()].add(t, Fmt.cmToM(m.baroAlt))
+            add("battery", Fmt.batteryV(m.batteryMv))
+            add("gps_alt", Fmt.cmToM(m.gpsAlt))
+            add("baro_alt", Fmt.cmToM(m.baroAlt))
+            add("temperature", Fmt.temperatureC(m.temperature).map(Double.init))
         case let m as Radio.FlightMsg:
-            v.series["battery", default: Series()].add(t, Fmt.batteryV(m.batteryMv))
-            v.series["gps_alt", default: Series()].add(t, Fmt.cmToM(m.gpsAlt))
-            v.series["baro_alt", default: Series()].add(t, Fmt.cmToM(m.baroAlt))
-            v.series["vel_z", default: Series()].add(t, Fmt.dmsToMs(m.velZ))
-            v.series["accel", default: Series()].add(t, Fmt.centiGToG(m.accelAxial))
+            add("battery", Fmt.batteryV(m.batteryMv))
+            add("gps_alt", Fmt.cmToM(m.gpsAlt))
+            add("baro_alt", Fmt.cmToM(m.baroAlt))
+            add("vel_z", Fmt.dmsToMs(m.velZ))
+            add("accel", Fmt.centiGToG(m.accelAxial))
         case let m as Radio.BeaconMsg:
-            v.series["battery", default: Series()].add(t, Fmt.batteryV(m.batteryMv))
-            v.series["gps_alt", default: Series()].add(t, Fmt.cmToM(m.gpsAlt))
+            add("battery", Fmt.batteryV(m.batteryMv))
+            add("gps_alt", Fmt.cmToM(m.gpsAlt))
         default:
             break
         }
-        vs[tel.vehicleId] = v
+        if let pos {
+            vs[id]!.track.append(TrackPoint(t: tel.hostTime, lat: pos.lat, lon: pos.lon, alt: pos.alt))
+            if vs[id]!.track.count > VehicleModel.maxTrack + Series.slack {
+                vs[id]!.track.removeFirst(vs[id]!.track.count - VehicleModel.maxTrack)
+            }
+        }
     }
 
     // ------------------------------------------------------------------ requests

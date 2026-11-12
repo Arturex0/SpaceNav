@@ -3,7 +3,7 @@
 behind it, for SpaceNavKit's StationClient tests (and for trying the app in
 the simulator without hardware).
 
-    python3 ios/SpaceNavKit/Tests/fake_station.py [--port 8765] [--interval 0.2]
+    python3 ios/SpaceNavKit/Tests/fake_station.py [--port 8765] [--interval 0.2] [--flight]
 
 Prints "PORT <n>" once it listens (port 0 = any free port), then sends a
 STATUS frame from vehicle 1 every --interval seconds (arm-ready, on a pad,
@@ -38,6 +38,8 @@ async def main() -> None:
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--interval", type=float, default=0.2)
     ap.add_argument("--no-stdin", action="store_true", help="don't stop when stdin closes")
+    ap.add_argument("--flight", action="store_true",
+                    help="loop a whole flight (pad, ~950 m flight, recovery beacons) instead of a rocket on the pad")
     args = ap.parse_args()
 
     tmp = tempfile.TemporaryDirectory()
@@ -89,10 +91,40 @@ async def main() -> None:
                            session_nonce=vehicle.nonce, uplink_rssi=-32768)
         return downlink(vehicle.vehicle_id, msg, seq=vehicle.seq, state=state)
 
+    def flight_frame(t: float) -> tuple[bytes, float]:
+        # A loop of: 15 s on the pad, a 60 s flight to ~950 m drifting
+        # north-east, then recovery beacons from the landing spot (45 s).
+        # Returns the frame and the time to the next one.
+        t %= 120.0
+        vehicle.seq += 1
+        lat0, lon0 = 35.3466, -117.8089
+        if t < 15:
+            vehicle.seq -= 1                      # status_frame() counts it
+            return status_frame(), 1.0
+        ft = t - 15
+        if ft < 60:
+            alt = 950 * min(1.0, ft / 22) ** 0.6 if ft < 22 else max(0.0, 950 - (ft - 22) * 25)
+            vz = (950 * 0.6 / 22) * max(ft, 0.5) ** -0.4 if ft < 22 else -25.0
+            drift = ft / 60
+            state = rl.FlightState.ASCENT if ft < 22 else rl.FlightState.DESCENT
+            msg = rl.FlightMsg(baro_alt=int(alt * 100), vel_z=int(vz * 10), accel_axial=int((6 if ft < 3 else -0.1) * 100),
+                               lat=int((lat0 + 0.004 * drift) * 1e7), lon=int((lon0 + 0.006 * drift) * 1e7),
+                               gps_alt=int((620 + alt) * 100), gps_fix_sats=(2 << 5) | 10, gps_age=20,
+                               events=0x1 | (0x4 if ft > 22 else 0), battery_mv=int(8100 - ft * 3))
+            return downlink(vehicle.vehicle_id, msg, seq=vehicle.seq, state=state), 0.25
+        msg = rl.BeaconMsg(lat=int((lat0 + 0.004) * 1e7), lon=int((lon0 + 0.006) * 1e7), gps_alt=62000,
+                           gps_fix_sats=(2 << 5) | 11, battery_mv=7900, time_since_landing=int(ft - 60))
+        return downlink(vehicle.vehicle_id, msg, seq=vehicle.seq, state=rl.FlightState.RECOVERY), 1.0
+
     async def frames():
+        start = asyncio.get_running_loop().time()
         while True:
-            await device.emit_frame(status_frame())
-            await asyncio.sleep(args.interval)
+            if args.flight:
+                frame, wait = flight_frame(asyncio.get_running_loop().time() - start)
+            else:
+                frame, wait = status_frame(), args.interval
+            await device.emit_frame(frame)
+            await asyncio.sleep(wait)
 
     async def stdin_closed():
         loop = asyncio.get_running_loop()

@@ -3,7 +3,7 @@
 Read this first if you are picking up the iPhone app work. Keep it current:
 update it at every milestone and before pausing.
 
-Last updated: 2026-11-12, phase 3 polish done (UI feedback round).
+Last updated: 2026-11-12, end of phase 4.
 
 ## Context
 
@@ -54,12 +54,22 @@ Last updated: 2026-11-12, phase 3 polish done (UI feedback round).
 - fake_station.py: DISARM now returns the fake rocket to STANDBY.
 - Simulator screenshots via the tool lag; `xcrun simctl io booted screenshot <file>` right after an action is reliable.
 
-## Next: phase 4 (plots + map / recovery)
+## Phase 4 (done)
 
-1. Plots tab with Swift Charts: altitude (gps_alt, baro_alt), signal (rssi, snr), motion (vel_z, accel) from `VehicleModel.series`; time window picker; decimate to ~1000 points per series.
-2. Map / recovery: MapKit `Map` with the vehicle track (positions from status/flight/beacon - add a `track` series of lat/lon to VehicleModel), the station (status.gps or settings), the phone (CoreLocation); distance + bearing from the phone to the vehicle with a compass arrow (CLHeading, true heading). NSLocationWhenInUse is already declared.
-3. Move history ingest off the main actor (decode in StationClient's actor or a background task, then apply in batches).
-4. Desktop reference: `ground/spacenav_ground/app/panels/plots.py`.
+- Catch-up speed: `ingest` mutates vehicles in place (was copying every series per record: 20 s for 50k records in debug); series/track trim in batches (`Series.slack`); frame-log text only for kept rows; `Task.yield()` between station chunks so screens fill progressively; `recordsReceived` shown in the banner. 50k records: ~7.7 s debug, ~1.5 s release on the Mac. Test: IngestTests (cost per record must stay flat).
+- Kit: `VehicleModel.track` (TrackPoint) + `position`; series "margin", "temperature"; `Geo.swift` (PositionFix, distance, bearing, compassPoint, formatDistance, `StationSession.stationPosition`, `Decimate.minMax`). GeoTests.
+- App tabs: Vehicle, Plots, Map, Control, Station (`AppTab`, @SceneStorage). Log moved under Vehicle (NavigationLink "Frames and events"); Vehicle links to the map and plots.
+- `PlotsView`: one card per quantity, empty ones hidden, window picker (@AppStorage), shared scrub via `chartXSelection` across all cards, min/max decimation to ~600 points.
+- `RecoveryMapView`: track polyline, station, pulsing vehicle badge, user location; frames everything once (fitAll) when the phone's position arrives; follow mode (stops on manual pan); satellite toggle; `RecoveryCard` with compass arrow (CLHeading true heading, continuous angle), distance/bearing, buzzer on/off, Fit. Toasts lift above the card (`Toaster.bottomInset`).
+- fake_station.py `--flight`: loops pad / flight / recovery beacons.
+- Verified in the simulator against the fake flight (plots, map, recovery card, buzzer toast) and the real Pi (progressive catch-up). Compass arrow rotation and haptics need a real phone - unverified.
+
+## Next: phase 5 (tracker)
+
+1. Tracker tab or section: live state from `session.tracker` (tracker_status: status fields az/el/targets/state/fault/flags, follow, follow_note, flipped, aim), big emergency stop (`tracker` action `stop` {emergency: true}), enable, home, jog az/el (step picker), goto/point, follow vehicle / stop following, get/set/save config, drivers.
+2. Calibrate north with the phone: point the phone along the tracker's front, read true heading (LocationTracker already gives it), offer it for `calibrate_north` {true_az} (show accuracy; suggestion only).
+3. Desktop reference: `ground/spacenav_ground/app/panels/tracker.py`, docs/tracker.md, station/server.py tracker actions (TRACKER_READ_ONLY for watch-only).
+4. Extend fake_station.py with a fake tracker (ground/tests/test_tracker.py has fakes) for tests.
 
 ## Original phase 2 plan (done)
 

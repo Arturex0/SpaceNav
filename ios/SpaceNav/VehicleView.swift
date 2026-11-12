@@ -8,6 +8,8 @@ import SpaceNavKit
 struct VehicleView: View {
     let session: StationSession
     @Binding var vehicleId: Int?
+    /// Switches to another tab (the map, the plots).
+    var show: (AppTab) -> Void = { _ in }
 
     var body: some View {
         // Redraw every second so "last heard" ages count up between frames.
@@ -53,9 +55,11 @@ struct VehicleView: View {
                 Text(state)
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .foregroundStyle(stateColor(v.state))
-                Text("last heard \(Fmt.age(age))")
-                    .font(.subheadline.weight((age ?? 0) > 10 ? .bold : .regular))
-                    .foregroundStyle((age ?? 0) > 10 ? .red : .secondary)
+                // While catching up, the times are history being replayed: no alarm yet.
+                let stale = (age ?? 0) > 10 && session.historyLoaded
+                Text(session.historyLoaded ? "last heard \(Fmt.age(age))" : "catching up on history…")
+                    .font(.subheadline.weight(stale ? .bold : .regular))
+                    .foregroundStyle(stale ? .red : .secondary)
             }
             .padding(.vertical, 4)
         }
@@ -82,6 +86,9 @@ struct VehicleView: View {
                 Row("Fix", "\(fix), \(sats) satellites", fix == "no fix" ? .red : nil)
                 if let m = t.message as? Radio.FlightMsg {
                     Row("Fix age", Fmt.num(Fmt.gpsAgeS(m.gpsAge), 2, "s"))
+                }
+                if v.position != nil {
+                    ActionRow(title: "Show on the map", icon: "map") { show(.map) }
                 }
             }
         }
@@ -140,6 +147,10 @@ struct VehicleView: View {
                 s.lossRatio > 0.2 ? .orange : nil)
             Row("Duplicates", "\(s.duplicates)")
             if s.reboots > 0 { Row("Reboots seen", "\(s.reboots)", .orange) }
+            ActionRow(title: "Plot signal and altitude", icon: "chart.xyaxis.line") { show(.plots) }
+            NavigationLink { LogView(session: session) } label: {
+                Label("Frames and events", systemImage: "list.bullet.rectangle")
+            }
         }
     }
 

@@ -39,33 +39,45 @@ struct MainView: View {
     let disconnect: () -> Void
     @State private var vehicleId: Int?
     @State private var toaster = Toaster()
+    @SceneStorage("tab") private var tab: AppTab = .vehicle
 
     var body: some View {
         if case let .failed(reason) = session.connection {
             ConnectionFailedView(address: session.address, reason: reason, retry: session.start, back: disconnect)
         } else {
-            TabView {
+            TabView(selection: $tab) {
                 NavigationStack {
-                    VehicleView(session: session, vehicleId: $vehicleId)
+                    VehicleView(session: session, vehicleId: $vehicleId, show: { tab = $0 })
                         .toolbar { toolbar }
                 }
                 .tabItem { Label("Vehicle", systemImage: "location.north.circle") }
+                .tag(AppTab.vehicle)
+                NavigationStack {
+                    PlotsView(session: session, vehicleId: $vehicleId)
+                        .toolbar { toolbar }
+                }
+                .tabItem { Label("Plots", systemImage: "chart.xyaxis.line") }
+                .tag(AppTab.plots)
+                NavigationStack {
+                    RecoveryMapView(session: session, vehicleId: $vehicleId)
+                        .toolbar { toolbar }
+                }
+                .tabItem { Label("Map", systemImage: "map") }
+                .tag(AppTab.map)
                 NavigationStack {
                     ControlView(session: session, vehicleId: $vehicleId)
                         .toolbar { toolbar }
                 }
                 .tabItem { Label("Control", systemImage: "paperplane") }
+                .tag(AppTab.control)
                 NavigationStack {
                     StationView(session: session, vehicleId: vehicleId)
                         .toolbar { toolbar }
                 }
                 .tabItem { Label("Station", systemImage: "antenna.radiowaves.left.and.right") }
-                NavigationStack {
-                    LogView(session: session)
-                        .toolbar { toolbar }
-                }
-                .tabItem { Label("Log", systemImage: "list.bullet.rectangle") }
+                .tag(AppTab.station)
             }
+            .sensoryFeedback(.selection, trigger: tab)
             .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(session: session) }
             .sheet(isPresented: $showSettings) { AppSettingsView() }
             .toasts(toaster)
@@ -93,6 +105,10 @@ struct MainView: View {
     }
 }
 
+enum AppTab: String, Hashable {
+    case vehicle, plots, map, control, station
+}
+
 /// Shown only when something needs attention: connecting, reconnecting, watch only.
 struct ConnectionBanner: View {
     let session: StationSession
@@ -101,7 +117,8 @@ struct ConnectionBanner: View {
         let (text, color): (String?, Color) = switch session.connection {
         case .connecting: ("Connecting to \(session.address)…", .orange)
         case let .reconnecting(why): ("Reconnecting - \(why)", .red)
-        case .connected where !session.historyLoaded: ("Catching up on the station's history…", .blue)
+        case .connected where !session.historyLoaded:
+            ("Catching up on the station's history… \(session.recordsReceived.formatted()) records", .blue)
         case .connected where !session.mayCommand: ("Watch only - join SpaceNav-GS to send commands", .gray)
         default: (nil, .clear)
         }
