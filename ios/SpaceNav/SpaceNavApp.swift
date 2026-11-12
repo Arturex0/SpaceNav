@@ -7,10 +7,6 @@ import SpaceNavKit
 
 @main
 struct SpaceNavApp: App {
-    init() {
-        AppSettings.resetForLaunch()
-    }
-
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -42,6 +38,7 @@ struct MainView: View {
     let session: StationSession
     let disconnect: () -> Void
     @State private var vehicleId: Int?
+    @State private var toaster = Toaster()
 
     var body: some View {
         if case let .failed(reason) = session.connection {
@@ -71,6 +68,8 @@ struct MainView: View {
             }
             .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(session: session) }
             .sheet(isPresented: $showSettings) { AppSettingsView() }
+            .toasts(toaster)
+            .environment(toaster)
             // A flight is watched with the phone in hand: don't let it lock.
             .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -86,7 +85,10 @@ struct MainView: View {
                 .accessibilityLabel("App settings")
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Disconnect", role: .destructive, action: disconnect)
+            Button("Disconnect", role: .destructive) {
+                Haptics.tap()
+                disconnect()
+            }
         }
     }
 }

@@ -70,7 +70,7 @@ The station forwards `rx_frame` records raw (hex), so the phone decodes them wit
 
 - **Minimum iOS 17.**
 - **Signing:** builds for the simulator need none; installing on a phone needs your Apple ID team chosen in Xcode (free: installs expire after 7 days; paid: TestFlight / 1 year).
-- **Arming from the phone (decided 2026-11-12):** a slide-to-arm control behind "Allow arming on this phone" (off by default, and off again at every app start); arming is blocked, with the reasons shown, unless the vehicle is in STANDBY, arm-ready, heard within 5 s, and this phone may command.
+- **Arming from the phone (decided 2026-11-12):** a slide-to-arm control (and slide back to disarm) behind "Allow arming on this phone" (off by default; since 2026-11-12 it is remembered across app starts, at the user's request); arming is blocked, with the reasons shown, unless the vehicle is in STANDBY, arm-ready, heard within 5 s, and this phone may command.
 - **BLE direct link:** kept on the roadmap, not started.
 
 ## Screens

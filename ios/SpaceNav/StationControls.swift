@@ -9,8 +9,10 @@ import SpaceNavKit
 /// Modem radio controls and restarts, shown in the Station tab.
 struct StationControlsSection: View {
     let session: StationSession
+    @Environment(Toaster.self) private var toaster
     @State private var profile = 0
     @State private var power = 17
+    @State private var busy: Set<String> = []
     @State private var confirmModemRestart = false
     @State private var confirmStationRestart = false
 
@@ -20,17 +22,29 @@ struct StationControlsSection: View {
                 Text("FLIGHT").tag(0)
                 Text("BEACON").tag(1)
             }
-            Button("Set modem profile (turns auto-follow off)") {
-                perform("modem profile \(profile == 0 ? "FLIGHT" : "BEACON")", "set_profile", ["profile": .int(Int64(profile))])
+            .sensoryFeedback(.selection, trigger: profile)
+            ActionRow(title: "Set modem profile (turns auto-follow off)", icon: "dot.radiowaves.forward",
+                      busy: busy.contains("Modem profile")) {
+                let name = profile == 0 ? "FLIGHT" : "BEACON"
+                perform("Modem profile", "set_profile", ["profile": .int(Int64(profile))], success: "Modem on \(name)")
             }
             Toggle("Auto-follow the vehicle's profile", isOn: Binding(
                 get: { session.heartbeat?.fields["auto_follow"]?.int64 == 1 },
-                set: { on in perform("modem auto-follow \(on ? "on" : "off")", "set_auto_follow",
-                                     ["enabled": on ? 1 : 0, "vehicle_id": 0]) }))
+                set: { on in
+                    Haptics.select()
+                    perform("Auto-follow", "set_auto_follow", ["enabled": on ? 1 : 0, "vehicle_id": 0],
+                            success: on ? "The modem follows the vehicle's profile" : "Auto-follow off")
+                }))
             Stepper("Modem TX power \(power) dBm", value: $power, in: 2 ... 20)
-            Button("Set modem TX power") { perform("modem power \(power) dBm", "set_tx_power", ["dbm": .int(Int64(power))]) }
-            Button("Reset modem counters") { perform("reset modem counters", "reset_stats") }
-            Button("Restart modem…", role: .destructive) { confirmModemRestart = true }
+                .sensoryFeedback(.selection, trigger: power)
+            ActionRow(title: "Set modem TX power", icon: "bolt.horizontal", busy: busy.contains("Modem TX power")) {
+                perform("Modem TX power", "set_tx_power", ["dbm": .int(Int64(power))], success: "Modem transmits at \(power) dBm")
+            }
+            ActionRow(title: "Reset modem counters", icon: "gobackward", busy: busy.contains("Reset counters")) {
+                perform("Reset counters", "reset_stats", success: "Modem counters reset")
+            }
+            ActionRow(title: "Restart modem…", icon: "arrow.counterclockwise", role: .destructive,
+                      busy: busy.contains("Restart modem")) { confirmModemRestart = true }
         } header: {
             Text("Modem controls")
         } footer: {
@@ -44,27 +58,44 @@ struct StationControlsSection: View {
             }
         }
         .confirmationDialog("Restart the station's modem?", isPresented: $confirmModemRestart, titleVisibility: .visible) {
-            Button("Restart modem", role: .destructive) { perform("restart modem", "reboot") }
+            Button("Restart modem", role: .destructive) {
+                perform("Restart modem", "reboot", success: "The modem is restarting")
+            }
         } message: {
             Text("No frames are received for a few seconds while it starts again.")
         }
 
         Section("Station") {
-            NavigationLink("Station position…") { StationPositionView(session: session) }
-            Button("Restart station service…", role: .destructive) { confirmStationRestart = true }
+            NavigationLink { StationPositionView(session: session) } label: {
+                Label("Station position…", systemImage: "mappin.and.ellipse")
+            }
+            ActionRow(title: "Restart station service…", icon: "power", role: .destructive,
+                      busy: busy.contains("Restart station")) { confirmStationRestart = true }
                 .disabled(!session.mayCommand)
         }
         .confirmationDialog("Restart the ground station service?", isPresented: $confirmStationRestart, titleVisibility: .visible) {
             Button("Restart station", role: .destructive) {
-                Task { await session.perform("restart station service", "station", ["action": "restart"]) }
+                busy.insert("Restart station")
+                Task {
+                    await toaster.run("Restart station", success: "Restarting - the app reconnects in a few seconds") {
+                        await session.perform("restart station service", "station", ["action": "restart"])
+                    }
+                    busy.remove("Restart station")
+                }
             }
         } message: {
             Text("The app reconnects when it's back (a few seconds). Recording continues in a new file.")
         }
     }
 
-    private func perform(_ label: String, _ request: String, _ fields: [String: JSONValue] = [:]) {
-        Task { await session.perform(label, "device", ["request": .string(request), "fields": .object(fields)]) }
+    private func perform(_ label: String, _ request: String, _ fields: [String: JSONValue] = [:], success: String) {
+        busy.insert(label)
+        Task {
+            await toaster.run(label, success: success) {
+                await session.perform(label.lowercased(), "device", ["request": .string(request), "fields": .object(fields)])
+            }
+            busy.remove(label)
+        }
     }
 }
 
@@ -72,6 +103,9 @@ struct StationControlsSection: View {
 /// type it, or take this phone's.
 struct StationPositionView: View {
     let session: StationSession
+    @Environment(Toaster.self) private var toaster
+    @FocusState private var editing: Bool
+    @State private var saving = false
     @State private var manual = false
     @State private var lat = ""
     @State private var lon = ""
@@ -84,28 +118,32 @@ struct StationPositionView: View {
         Form {
             Section {
                 Toggle("Use this position instead of the GPS", isOn: $manual)
+                    .sensoryFeedback(.selection, trigger: manual)
                 numberField("Latitude", "°", $lat)
                 numberField("Longitude", "°", $lon)
                 numberField("Altitude", "m MSL", $alt)
-                Button {
+                ActionRow(title: "Use this phone's location", icon: "location", busy: locator.busy) {
+                    editing = false
                     Task { await usePhoneLocation() }
-                } label: {
-                    HStack {
-                        Label("Use this phone's location", systemImage: "location")
-                        if locator.busy { Spacer(); ProgressView() }
-                    }
                 }
-                .disabled(locator.busy)
             } footer: {
                 Text("Stand next to the station when you take the phone's location. The station uses its position to work out where to point and to aim the tracker.")
             }
             Section {
-                Button("Save to the station", action: save)
+                ActionRow(title: "Save to the station", icon: "square.and.arrow.up", busy: saving, action: save)
                     .disabled(!session.mayCommand || !loaded)
                 if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
             }
         }
         .navigationTitle("Station position")
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button { editing = false } label: { Image(systemName: "keyboard.chevron.compact.down") }
+                    .accessibilityLabel("Hide keyboard")
+            }
+        }
         .task { await load() }
     }
 
@@ -114,6 +152,8 @@ struct StationPositionView: View {
             HStack(spacing: 4) {
                 TextField(label, text: text)
                     .keyboardType(.numbersAndPunctuation)
+                    .focused($editing)
+                    .submitLabel(.done)
                     .multilineTextAlignment(.trailing)
                 Text(unit).foregroundStyle(.secondary)
             }
@@ -143,20 +183,28 @@ struct StationPositionView: View {
             manual = true
             message = String(format: "Accuracy about %.0f m horizontally, %.0f m vertically. Save to send it to the station.",
                              l.horizontalAccuracy, l.verticalAccuracy)
+            toaster.show(.success, "Phone location", String(format: "±%.0f m - tap Save to send it", l.horizontalAccuracy))
         } catch {
             message = error.localizedDescription
+            toaster.show(.failure, "Phone location", error.localizedDescription)
         }
     }
 
     private func save() {
+        editing = false
         guard let la = Double(lat), let lo = Double(lon), let al = Double(alt), abs(la) <= 90, abs(lo) <= 180 else {
             message = "Latitude, longitude and altitude must be numbers (latitude −90…90, longitude −180…180)."
+            toaster.show(.failure, "Not saved", "Check the numbers: latitude −90…90, longitude −180…180.")
             return
         }
+        saving = true
         Task {
-            let r = await session.perform("set station position", "settings", ["values": [
-                "manual_position": .bool(manual), "station_lat": .double(la), "station_lon": .double(lo), "station_alt_m": .double(al)]])
-            message = r == nil ? "Not saved - see the Control tab's log." : "Saved."
+            let entry = await toaster.run("Station position", success: manual ? "Saved - the station uses this position" : "Saved - the station uses its GPS") {
+                await session.perform("set station position", "settings", ["values": [
+                    "manual_position": .bool(manual), "station_lat": .double(la), "station_lon": .double(lo), "station_alt_m": .double(al)]])
+            }
+            message = entry.ok == true ? nil : entry.outcome
+            saving = false
         }
     }
 }

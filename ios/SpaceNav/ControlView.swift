@@ -1,7 +1,10 @@
 // Commands to the vehicle, through the station (which signs and sends them).
-// Mirrors the desktop Commands panel (app/panels/commands.py). Arming is a
-// slide-to-arm control, shown only when "Allow arming on this phone" is on
-// (App settings) and blocked, with the reason, unless the pre-arm checks pass.
+// Mirrors the desktop Commands panel (app/panels/commands.py).
+//
+// Layout: a grid of equal command tiles; vehicle settings as rows; the Arm
+// section with slide-to-arm (only when "Allow arming on this phone" is on and
+// the pre-arm checks pass) and, once armed, slide-back-to-disarm; then the
+// log of what this phone sent. Every action shows a toast with its outcome.
 
 import SwiftUI
 import SpaceNavKit
@@ -9,22 +12,43 @@ import SpaceNavKit
 struct ControlView: View {
     let session: StationSession
     @Binding var vehicleId: Int?
+    @Environment(Toaster.self) private var toaster
     @AppStorage(AppSettings.allowArmingKey) private var allowArming = false
-    @State private var beaconSeconds = 5
-    @State private var sensor = "gnss"
-    @State private var radioProfile = "flight"
-    @State private var radioPower = 17
+    @AppStorage("beaconSeconds") private var beaconSeconds = 5
+    @AppStorage("resetSensor") private var sensor = "gnss"
+    @AppStorage("vehicleRadioProfile") private var radioProfile = "flight"
+    @AppStorage("vehicleRadioPower") private var radioPower = 17
     @State private var typed = ""
+    @FocusState private var typing: Bool
+    @State private var busy: Set<String> = []
     @State private var confirm: Confirmation?
     @State private var showSettings = false
+    @State private var armSentAt: Date?
 
     struct Confirmation: Identifiable {
         let id = UUID()
         let title: String
         let message: String
         let button: String
+        let label: String
         let words: [String]
     }
+
+    struct Tile: Identifiable {
+        let label: String
+        let icon: String
+        let words: [String]
+        var id: String { label }
+    }
+
+    private let tiles = [
+        Tile(label: "Ping", icon: "dot.radiowaves.left.and.right", words: ["ping"]),
+        Tile(label: "Status", icon: "waveform.path.ecg", words: ["status"]),
+        Tile(label: "Identity", icon: "person.text.rectangle", words: ["id"]),
+        Tile(label: "Buzzer on", icon: "bell.and.waves.left.and.right", words: ["locate", "on"]),
+        Tile(label: "Buzzer off", icon: "bell.slash", words: ["locate", "off"]),
+        Tile(label: "Save config", icon: "square.and.arrow.down", words: ["save-config"]),
+    ]
 
     private var vid: Int { vehicleId ?? session.vehicles.keys.min() ?? 1 }
 
@@ -38,98 +62,154 @@ struct ControlView: View {
                             .foregroundStyle(.orange)
                     }
                 }
-                Section {
-                    if session.vehicles.count > 1 {
-                        Picker("Vehicle", selection: $vehicleId) {
-                            ForEach(session.vehicles.keys.sorted(), id: \.self) { Text("Vehicle \($0)").tag(Int?.some($0)) }
-                        }
-                    }
-                    grid
-                } header: {
-                    Text("Commands to vehicle \(vid)")
-                }
+                commandsSection
                 settingsSection
-                armSection(now: context.date.timeIntervalSince1970)
+                armSection(now: context.date)
                 logSection
             }
         }
         .navigationTitle("Control")
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button { typing = false } label: { Image(systemName: "keyboard.chevron.compact.down") }
+                    .accessibilityLabel("Hide keyboard")
+            }
+        }
         .alert(item: $confirm) { c in
             Alert(title: Text(c.title), message: Text(c.message),
-                  primaryButton: .destructive(Text(c.button)) { send(c.words) },
+                  primaryButton: .destructive(Text(c.button)) { send(c.label, c.words) },
                   secondaryButton: .cancel())
         }
         .sheet(isPresented: $showSettings) { AppSettingsView() }
     }
 
-    private var grid: some View {
-        let buttons: [(String, [String])] = [
-            ("Ping", ["ping"]), ("Request status", ["status"]), ("Request ID", ["id"]),
-            ("Locate on", ["locate", "on"]), ("Locate off", ["locate", "off"]), ("Save config", ["save-config"]),
-        ]
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
-            ForEach(buttons, id: \.0) { label, words in
-                Button(label) { send(words) }
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
+    // MARK: Commands
+
+    private var commandsSection: some View {
+        Section {
+            if session.vehicles.count > 1 {
+                Picker("Vehicle", selection: $vehicleId) {
+                    ForEach(session.vehicles.keys.sorted(), id: \.self) { Text("Vehicle \($0)").tag(Int?.some($0)) }
+                }
+                .sensoryFeedback(.selection, trigger: vehicleId)
             }
-            Button("Disarm") { send(["disarm"]) }
-                .buttonStyle(.borderedProminent).tint(.green)
-            Button("Restart vehicle…") {
-                confirm = Confirmation(title: "Restart the flight computer?",
-                                       message: "It restarts by radio. Only accepted in STANDBY.",
-                                       button: "Restart", words: ["reboot"])
+            VStack(spacing: 10) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    ForEach(tiles) { t in
+                        CommandTile(label: t.label, icon: t.icon, busy: busy.contains(t.label)) { send(t.label, t.words) }
+                    }
+                }
+                CommandTile(label: "Restart vehicle…", icon: "arrow.counterclockwise", tint: .red,
+                            busy: busy.contains("Restart vehicle"), wide: true) {
+                    confirm = Confirmation(title: "Restart the flight computer?",
+                                           message: "It restarts by radio. Only accepted in STANDBY.",
+                                           button: "Restart", label: "Restart vehicle", words: ["reboot"])
+                }
             }
-            .buttonStyle(.bordered).tint(.red)
+            .padding(.vertical, 6)
+            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+            .disabled(!session.mayCommand)
+        } header: {
+            Text("Commands to vehicle \(vid)")
         }
-        .disabled(!session.mayCommand)
-        .padding(.vertical, 4)
     }
+
+    // MARK: Vehicle settings
 
     private var settingsSection: some View {
         Section("Vehicle settings") {
             Stepper("Beacon every \(beaconSeconds) s", value: $beaconSeconds, in: 1 ... 3600)
-            Button("Set beacon interval (after landing)") { send(["beacon", "\(beaconSeconds)"]) }
+                .sensoryFeedback(.selection, trigger: beaconSeconds)
+            ActionRow(title: "Set beacon interval (after landing)", icon: "timer", busy: busy.contains("Beacon interval")) {
+                send("Beacon interval", ["beacon", "\(beaconSeconds)"], success: "Beacon every \(beaconSeconds) s")
+            }
 
-            Picker("Reset sensor", selection: $sensor) {
+            Picker("Sensor", selection: $sensor) {
                 ForEach(["gnss", "radio", "imu"], id: \.self) { Text($0.uppercased()).tag($0) }
             }
-            Button("Reset \(sensor.uppercased())") { send(["reset", sensor]) }
+            .sensoryFeedback(.selection, trigger: sensor)
+            ActionRow(title: "Reset \(sensor.uppercased())", icon: "arrow.triangle.2.circlepath",
+                      busy: busy.contains("Reset \(sensor.uppercased())")) {
+                send("Reset \(sensor.uppercased())", ["reset", sensor])
+            }
 
             Picker("Vehicle radio profile", selection: $radioProfile) {
                 Text("FLIGHT").tag("flight")
                 Text("BEACON").tag("beacon")
             }
+            .sensoryFeedback(.selection, trigger: radioProfile)
             Stepper("Vehicle TX power \(radioPower) dBm", value: $radioPower, in: 2 ... 20)
-            Button("Switch vehicle radio…") {
+                .sensoryFeedback(.selection, trigger: radioPower)
+            ActionRow(title: "Switch vehicle radio…", icon: "antenna.radiowaves.left.and.right",
+                      busy: busy.contains("Vehicle radio")) {
                 confirm = Confirmation(title: "Switch the vehicle's radio?",
                                        message: "Vehicle \(vid) moves to \(radioProfile.uppercased()) at \(radioPower) dBm. The station's modem follows if auto-follow is on.",
-                                       button: "Switch", words: ["radio", radioProfile, "\(radioPower)"])
+                                       button: "Switch", label: "Vehicle radio", words: ["radio", radioProfile, "\(radioPower)"])
             }
 
             HStack {
-                TextField("Or type a command, e.g. locate on", text: $typed)
+                TextField("Type a command, e.g. locate on", text: $typed)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .submitLabel(.send)
+                    .focused($typing)
                     .onSubmit(sendTyped)
-                Button("Send", action: sendTyped).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button(action: sendTyped) {
+                    Image(systemName: "paperplane.fill")
+                        .font(.body.weight(.semibold))
+                        .padding(8)
+                        .background(Circle().fill(Color.accentColor.opacity(0.15)))
+                }
+                .buttonStyle(PressableStyle())
+                .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
         .disabled(!session.mayCommand)
     }
 
+    // MARK: Arm / disarm
+
     @ViewBuilder
-    private func armSection(now: Double) -> some View {
+    private func armSection(now: Date) -> some View {
+        let v = session.vehicles[vid]
+        let armed = v?.state == Radio.FlightState.ARMED.rawValue
+        let waiting = armSentAt.map { now.timeIntervalSince($0) < 6 } ?? false
         Section {
-            if !allowArming {
-                Text("Arming is off on this phone.")
-                    .foregroundStyle(.secondary)
-                Button("Turn it on in App settings…") { showSettings = true }
+            if armed {
+                if session.mayCommand && session.connection == .connected {
+                    SlideToConfirm(title: "slide back to DISARM", tint: .green, direction: .left) {
+                        armSentAt = nil
+                        send("Disarm", ["disarm"], success: "Vehicle \(vid) disarmed")
+                    }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                    Label("Vehicle \(vid) is ARMED", systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
+                } else {
+                    Label("Vehicle \(vid) is ARMED. Join the station's Wi-Fi to disarm.", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                }
+            } else if busy.contains("Arm") || waiting {
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text(busy.contains("Arm") ? "Arming vehicle \(vid)… waiting for its answer"
+                                              : "Armed - waiting for the vehicle's next status")
+                        .foregroundStyle(.secondary)
+                }
+            } else if !allowArming {
+                Text("Arming is off on this phone.").foregroundStyle(.secondary)
+                ActionRow(title: "Turn it on in App settings…", icon: "gearshape") { showSettings = true }
             } else {
-                let blockers = ArmCheck.blockers(session: session, vehicleId: vid, now: now)
+                let blockers = ArmCheck.blockers(session: session, vehicleId: vid, now: now.timeIntervalSince1970)
                 if blockers.isEmpty {
-                    SlideToConfirm(title: "slide to ARM vehicle \(vid)") { send(["arm"]) }
-                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                    SlideToConfirm(title: "slide to ARM vehicle \(vid)") {
+                        armSentAt = nil
+                        send("Arm", ["arm"], pending: "Two-step arming with vehicle \(vid)…", success: "Vehicle \(vid) armed") { ok in
+                            if ok { armSentAt = Date() }
+                        }
+                    }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                     Text("Only arm when the rocket is on the pad and everyone is clear.")
                         .font(.footnote).foregroundStyle(.secondary)
                 } else {
@@ -140,8 +220,13 @@ struct ControlView: View {
             }
         } header: {
             Text("Arm")
+        } footer: {
+            if allowArming && !armed { Text("Arming is allowed on this phone (App settings).") }
         }
+        .animation(.easeInOut(duration: 0.25), value: armed)
     }
+
+    // MARK: Log
 
     private var logSection: some View {
         Section("Sent from this phone") {
@@ -162,20 +247,80 @@ struct ControlView: View {
         }
     }
 
-    private func send(_ words: [String]) {
+    // MARK: Sending
+
+    private func send(_ label: String, _ words: [String], pending: String? = nil, success: String? = nil,
+                      then: @escaping @MainActor (Bool) -> Void = { _ in }) {
         let v = vid
-        Task { await session.run(vehicle: v, words: words) }
+        busy.insert(label)
+        Task {
+            let entry = await toaster.run(label, pending: pending ?? "Sending to vehicle \(v)…", success: success) {
+                await session.run(vehicle: v, words: words)
+            }
+            busy.remove(label)
+            then(entry.ok == true)
+        }
     }
 
     private func sendTyped() {
         let words = typed.split(separator: " ").map(String.init)
         guard !words.isEmpty else { return }
+        typing = false
+        typed = ""
         if words[0].lowercased() == "arm" {
-            typed = ""
-            session.noteLocally("Type-to-arm isn't allowed - use the slide control in the Arm section.")
+            session.noteLocally("arm (typed)")
+            toaster.show(.failure, "Not sent", "Arming only works with the slide control in the Arm section.")
             return
         }
-        typed = ""
-        send(words)
+        send(words.joined(separator: " "), words)
+    }
+}
+
+/// One command: an icon over a short label on a tinted, equal-size tile.
+struct CommandTile: View {
+    let label: String
+    let icon: String
+    var tint: Color = .accentColor
+    var busy = false
+    var wide = false
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if wide {
+                    HStack(spacing: 8) { symbol; title }
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                } else {
+                    VStack(spacing: 6) { symbol; title }
+                        .frame(maxWidth: .infinity, minHeight: 74)
+                }
+            }
+            .foregroundStyle(enabled ? tint : .secondary)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill((enabled ? tint : .secondary).opacity(0.12)))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(busy)
+        .accessibilityLabel(label)
+    }
+
+    private var symbol: some View {
+        ZStack {
+            Image(systemName: icon)
+                .font(.title3.weight(.semibold))
+                .opacity(busy ? 0 : 1)
+            if busy { ProgressView().tint(tint) }
+        }
+        .frame(height: 24)
+    }
+
+    private var title: some View {
+        Text(label)
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
     }
 }

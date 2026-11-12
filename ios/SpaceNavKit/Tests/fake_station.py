@@ -44,6 +44,15 @@ async def main() -> None:
     host_side, device_side = MemoryTransport.pair()
     device = FakeDevice(device_side)
     vehicle = FakeVehicle(KEY)
+    execute = vehicle._execute
+
+    def execute_and_disarm(seq, cmd):            # the shared fake never leaves ARMED
+        ack = execute(seq, cmd)
+        if cmd.command == rl.Command.DISARM:
+            vehicle.armed = False
+        return ack
+
+    vehicle._execute = execute_and_disarm
     wire_vehicle(device, vehicle)
     handed_out = []
 

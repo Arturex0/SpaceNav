@@ -6,7 +6,7 @@ The iPhone app connects to the ground station over its Wi-Fi network, the same w
 |---|---|
 | Finds ground stations on the network, or connects by address | Plots, map and recovery arrow (phase 4) |
 | Live vehicle dashboard: flight state, GPS, battery with time left, faults, link quality | Tracker control (phase 5) |
-| Commands to the rocket, including arming (slide to arm, off by default) | Recording and replay on the phone (phase 6) |
+| Commands to the rocket, slide to arm / slide back to disarm, a toast and haptics for every action | Recording and replay on the phone (phase 6) |
 | Station status, the modem's radio settings, the station's position, restarts | |
 | Frame and event log; reconnects by itself after a Wi-Fi dropout and catches up | |
 
@@ -84,19 +84,23 @@ Once connected there are four tabs:
 | Tab | Shows |
 |---|---|
 | **Vehicle** | The flight state in large letters and when the rocket was last heard (red after 10 s of silence), then position, flight values, system health (battery, faults, temperature, log space), link quality (signal, SNR, margin, lost frames) and, after landing, the recovery summary. With more than one vehicle, a picker at the top. |
-| **Control** | Commands to the rocket: ping, request status or ID, locate buzzer on/off, save config, disarm, restart (asks first), beacon interval, sensor reset, switching the rocket's radio (asks first), or any command typed as for `spacenav command`. Then **Arm** (below), and a log of everything sent from this phone with the answer (OK, REFUSED_STATE…) and how many tries it took. Greyed out when this phone may only watch. |
+| **Control** | A grid of command tiles: Ping, Status, Identity, Buzzer on/off, Save config, and Restart vehicle (asks first). Vehicle settings: beacon interval, sensor reset, switching the rocket's radio (asks first), or any command typed as for `spacenav command` (the keyboard hides with the button above it, by scrolling, or after sending). Then **Arm** (below), and a log of everything sent from this phone with the answer (OK, REFUSED_STATE…) and how many tries it took. Greyed out when this phone may only watch. |
 | **Station** | The station's name, whether you may command, its vehicle key, clock source, recording, connected clients; the modem and its radio counters; the station's GPS position; azimuth, elevation and range to the vehicle; the antenna tracker; notices such as reconnections. Below that, **modem controls** (the station's own modem: profile, auto-follow, TX power, reset counters, restart), **Station position…** (type it, or take this phone's location when the station has no GPS fix) and **Restart station service…**. |
 | **Log** | The last 500 frames received (newest first, with signal and a one-line summary), or the flight events. |
 
-### Arming
+### What every button does when you press it
+
+Every button gives a light tap you can feel and shrinks slightly while pressed. Anything that goes to the station or the rocket then shows a **toast** above the tab bar: "Sending…" with a spinner, then a green check and the answer ("OK (1 attempt)", "Modem transmits at 14 dBm") or a red mark and the reason ("REFUSED_STATE", "no answer from the vehicle", "this phone may only watch"), with a matching success or error vibration. Tap or swipe a toast down to close it. While a command is on its way its tile shows a spinner and can't be pressed twice. Steppers and pickers tick as you change them. Values you set (beacon interval, sensor, radio profile and power) are remembered.
+
+### Arming and disarming
 
 Arming from the phone is protected three ways:
 
-1. **It's off on every phone until someone turns it on**: gear icon (top left) → **Allow arming on this phone**. It switches itself off again every time the app starts, so a phone handed to a helper can't arm.
+1. **It's off on a phone until someone turns it on**: gear icon (top left) → **Allow arming on this phone**. It stays on, also after the app restarts, until you turn it off; the Arm section says when it's on. Turn it off before handing the phone to someone else.
 2. **The app checks before it lets you arm** and shows each reason it won't: not on the station's Wi-Fi, the station has no vehicle key or no modem, the rocket isn't in STANDBY, it doesn't report arm-ready (with the fault that blocks it, e.g. GPS), or its last STATUS is more than 5 s old.
-3. **You slide to arm**: drag the red knob all the way to the right. Letting go early cancels. Typing `arm` in the command box is refused.
+3. **You slide to arm**: drag the red knob all the way to the right. While you drag, the phone rumbles more strongly and sharply the closer you get, with a click every 10 %; at the end it gives one hard thump. Letting go early springs back with a soft bump and sends nothing. Typing `arm` in the command box is refused.
 
-The station then does the two-step arming with the rocket (ARM_REQUEST, then ARM_CONFIRM with the rocket's token), and the rocket itself still refuses unless it's ready. The result appears in the log, and the arm control is replaced by "The vehicle is in ARMED". **Disarm** is always a single tap.
+The station then does the two-step arming with the rocket (ARM_REQUEST, then ARM_CONFIRM with the rocket's token), and the rocket itself still refuses unless it's ready. Once the rocket reports ARMED, the Arm section shows **slide back to DISARM**: drag the green knob from the right all the way to the left. Disarming doesn't need the "allow arming" switch, only command rights.
 
 A coloured bar at the top appears only when something needs attention: connecting, **reconnecting** (red: the Wi-Fi dropped; it keeps trying every 2 seconds and then fills in what it missed from the station's history), catching up on history, or **watch only** (you're not on SpaceNav-GS, so commands will be refused). **Disconnect** (top right) goes back to the first screen. The screen doesn't lock while you're connected.
 
@@ -116,7 +120,9 @@ It needs `websockets` (the repo's `.venv` has it, see [setup.md](setup.md)). Sto
 ios/
   SpaceNav.xcodeproj        the Xcode project (files in SpaceNav/ are picked up automatically)
   SpaceNav-Info.plist       the few Info.plist keys that can't be build settings (Bonjour, local networking)
-  SpaceNav/                 the app: SwiftUI screens (Connect, Vehicle, Control, Station, Log, App settings)
+  SpaceNav/                 the app: SwiftUI screens (Connect, Vehicle, Control, Station, Log, App settings);
+                            Feedback.swift has the haptics, the button press style and the toasts;
+                            SlideToArm.swift the slide control and its haptics
   SpaceNavKit/              a Swift package with everything that isn't UI
     Sources/SpaceNavKit/
       Generated/            radio and device link codecs, written by tools/protogen - don't edit

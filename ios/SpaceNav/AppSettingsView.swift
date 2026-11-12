@@ -1,16 +1,10 @@
-// This phone's own settings. "Allow arming on this phone" is off whenever
-// the app starts, so a phone handed to a helper can't arm by accident.
+// This phone's own settings, kept between app starts.
 
 import SwiftUI
 import SpaceNavKit
 
 enum AppSettings {
     static let allowArmingKey = "allowArming"
-
-    /// Called at launch: arming always starts switched off.
-    static func resetForLaunch() {
-        UserDefaults.standard.set(false, forKey: allowArmingKey)
-    }
 }
 
 struct AppSettingsView: View {
@@ -23,8 +17,9 @@ struct AppSettingsView: View {
                 Section {
                     Toggle("Allow arming on this phone", isOn: $allowArming)
                         .tint(.red)
+                        .sensoryFeedback(.impact(weight: .medium), trigger: allowArming)
                 } footer: {
-                    Text("Shows the slide-to-arm control in the Control tab. It turns itself off every time the app starts. Arming also needs the vehicle in STANDBY, arm-ready, heard in the last few seconds, and this phone on the station's Wi-Fi.")
+                    Text("Shows the slide-to-arm control in the Control tab. It stays on until you turn it off, also after the app restarts, so turn it off before handing the phone to someone else. Arming also needs the vehicle in STANDBY, arm-ready, heard in the last few seconds, and this phone on the station's Wi-Fi.")
                 }
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")

@@ -51,8 +51,9 @@ struct ControlTests {
         defer { session.stop(); station.stop() }
         #expect(ArmCheck.blockers(session: session, vehicleId: 1).isEmpty)
 
-        let r = try #require(await session.run(vehicle: 1, words: ["arm"]))
-        #expect(r.resultName == "OK")
+        let entry = await session.run(vehicle: 1, words: ["arm"])
+        #expect(entry.ok == true)
+        #expect(entry.result?.resultName == "OK")
         #expect(session.commandLog.last?.ok == true)
         #expect(session.commandLog.last?.what == "vehicle 1: arm")
         // The fake rocket now reports ARMED, so arming again is blocked.
@@ -63,7 +64,7 @@ struct ControlTests {
     @Test @MainActor func refusalsAreLogged() async throws {
         let (station, session) = try await connected()
         defer { session.stop(); station.stop() }
-        #expect(await session.run(vehicle: 1, words: ["warp", "9"]) == nil)
+        #expect(await session.run(vehicle: 1, words: ["warp", "9"]).ok == false)
         let entry = try #require(session.commandLog.last)
         #expect(entry.ok == false)
         #expect(entry.outcome?.contains("unknown command") == true)
@@ -74,17 +75,17 @@ struct ControlTests {
         defer { session.stop(); station.stop() }
         // (The fake modem answers set_profile but not set_tx_power.)
         #expect(await session.perform("modem profile FLIGHT", "device",
-                                      ["request": "set_profile", "fields": ["profile": 0]]) != nil)
+                                      ["request": "set_profile", "fields": ["profile": 0]]).ok == true)
         #expect(await session.perform("modem profile 7", "device",
-                                      ["request": "set_profile", "fields": ["profile": 7]]) == nil)
-        let before = try #require(await session.perform("read settings", "settings", ["values": .null]))
+                                      ["request": "set_profile", "fields": ["profile": 7]]).ok == false)
+        let before = try #require(await session.perform("read settings", "settings", ["values": .null]).reply)
         #expect(before["settings"]?["manual_position"]?.bool == false)
         let after = try #require(await session.perform("set station position", "settings", ["values": [
-            "manual_position": true, "station_lat": 35.3466, "station_lon": -117.8089, "station_alt_m": 620.0]]))
+            "manual_position": true, "station_lat": 35.3466, "station_lon": -117.8089, "station_alt_m": 620.0]]).reply)
         #expect(after["settings"]?["manual_position"]?.bool == true)
         #expect(after["settings"]?["station_lat"]?.double == 35.3466)
         // The fake station isn't a service, so it refuses to restart - with a reason.
-        #expect(await session.perform("restart station", "station", ["action": "restart"]) == nil)
+        #expect(await session.perform("restart station", "station", ["action": "restart"]).ok == false)
         #expect(session.commandLog.last?.outcome?.contains("can't restart") == true)
     }
 }

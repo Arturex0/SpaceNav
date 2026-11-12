@@ -73,6 +73,10 @@ public struct CommandLogEntry: Sendable, Identifiable {
     public let what: String
     public var outcome: String?          // nil while waiting for the answer
     public var ok: Bool?
+    /// The vehicle's answer, for a command.
+    public var result: CommandResult?
+    /// The station's reply, for any other request that succeeded.
+    public var reply: JSONValue?
 }
 
 public struct CommandResult: Sendable {
@@ -296,31 +300,30 @@ public final class StationSession {
     }
 
     /// Sends a vehicle command and records it and its answer in `commandLog`.
+    /// Returns the finished log entry: `ok` is true only for an OK answer.
     @discardableResult
-    public func run(vehicle: Int, words: [String]) async -> CommandResult? {
+    public func run(vehicle: Int, words: [String]) async -> CommandLogEntry {
         let id = logStart("vehicle \(vehicle): \(words.joined(separator: " "))")
         do {
             let r = try await command(vehicle: vehicle, words: words)
             let tries = r.attempts == 1 ? "1 attempt" : "\(r.attempts) attempts"
-            logEnd(id, "\(r.resultName) (\(tries))" + (r.data.isEmpty ? "" : ", data \(r.data.hexString)"), r.ok)
-            return r
+            return logEnd(id, "\(r.resultName) (\(tries))" + (r.data.isEmpty ? "" : ", data \(r.data.hexString)"), r.ok) {
+                $0.result = r
+            }
         } catch {
-            logEnd(id, Self.describe(error), false)
-            return nil
+            return logEnd(id, Self.describe(error), false)
         }
     }
 
     /// Any other request (device, settings, station, tracker), logged under `label`.
     @discardableResult
-    public func perform(_ label: String, _ type: String, _ fields: [String: JSONValue] = [:]) async -> JSONValue? {
+    public func perform(_ label: String, _ type: String, _ fields: [String: JSONValue] = [:]) async -> CommandLogEntry {
         let id = logStart(label)
         do {
             let r = try await request(type, fields)
-            logEnd(id, "done", true)
-            return r
+            return logEnd(id, "done", true) { $0.reply = r }
         } catch {
-            logEnd(id, Self.describe(error), false)
-            return nil
+            return logEnd(id, Self.describe(error), false)
         }
     }
 
@@ -345,10 +348,18 @@ public final class StationSession {
         return rowId
     }
 
-    private func logEnd(_ id: Int, _ outcome: String, _ ok: Bool) {
-        guard let i = commandLog.lastIndex(where: { $0.id == id }) else { return }
+    @discardableResult
+    private func logEnd(_ id: Int, _ outcome: String, _ ok: Bool,
+                        _ extra: (inout CommandLogEntry) -> Void = { _ in }) -> CommandLogEntry {
+        guard let i = commandLog.lastIndex(where: { $0.id == id }) else {
+            var e = CommandLogEntry(id: id, t: Date().timeIntervalSince1970, what: "", outcome: outcome, ok: ok)
+            extra(&e)
+            return e
+        }
         commandLog[i].outcome = outcome
         commandLog[i].ok = ok
+        extra(&commandLog[i])
+        return commandLog[i]
     }
 
     public func device(_ request: String, _ fields: [String: JSONValue] = [:]) async throws -> JSONValue? {
