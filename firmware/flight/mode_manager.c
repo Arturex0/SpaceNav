@@ -1,10 +1,13 @@
 #include "mode_manager.h"
 #include "debug_mode.h"
 #include "msc_device.h"
+#include "telemetry.h"
 
 enum FlightMode currentFlightMode = STANDBY_MODE;
 
 void set_flight_mode(enum FlightMode mode){
+
+    enum FlightMode previous = currentFlightMode;
 
     switch(mode){
         case CONFIG_MODE:
@@ -42,6 +45,10 @@ void set_flight_mode(enum FlightMode mode){
     // The flight log is only exposed as a USB drive in CONFIG_MODE - the
     // one mode where nothing is writing to it.
     msc_device_set_enabled(currentFlightMode == CONFIG_MODE);
+
+    if (currentFlightMode != previous) {
+        telemetry_on_mode_change(previous, currentFlightMode);
+    }
 
 }
 

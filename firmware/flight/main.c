@@ -12,7 +12,14 @@
 #include "usb_device.h"
 #include "spacenav_board.h"
 #include "radio_test.h"
+#include "radio_frame.h"
+#include "device_link.h"
+#include "fc_config.h"
+#include "telemetry.h"
+#include "uplink.h"
+#include "version.h"
 #include "imu.h"
+#include "battery.h"
 #include "led.h"
 #include "crc32.h"
 #include "log.h"
@@ -50,6 +57,23 @@ void core1_task(){
 static bool radio_test_allowed(void) {
     enum FlightMode mode = get_flight_mode();
     return mode == CONFIG_MODE || mode == STANDBY_MODE;
+}
+
+// Everything radio, once per main loop iteration: the link layer, every
+// received packet to the uplink handler (and the console printer), the
+// downlink schedule, and the device link on the second USB port.
+static void radio_service(void) {
+    static radio_packet_t pkt;   // static: ~270 bytes
+
+    radio_task();
+    while (radio_receive(&pkt)) {
+        uplink_on_packet(&pkt);
+        radio_test_on_packet(&pkt);
+    }
+    telemetry_task();
+    uplink_task();
+    radio_test_task();
+    device_link_task();
 }
 
 
@@ -175,8 +199,8 @@ int main() {
         // drained and debug features like GNSS forwarding never fire.
         while(1){
             gnss_task();
-            radio_task();
-            radio_test_task();
+            battery_task();
+            radio_service();
             status_indicator_tick();
             buzzer_chime_tick();
             usb_command_task();
@@ -219,14 +243,14 @@ int main() {
             imu_sample();
         }
 
+        battery_task();
+
         status_indicator_tick();
         buzzer_chime_tick();
         usb_command_task();
         //  2. Navigate - calculates rocket position
-        //  3. transmit - radio_task() drives the link; radio_test_task()
-        //     stands in for telemetry until packet design exists.
-        radio_task();
-        radio_test_task();
+        //  3. transmit - telemetry downlink, uplink commands, radio upkeep.
+        radio_service();
         //  4. updates flght mode
         // update_flight_mode();
         //  6. possible time frame constraints
@@ -276,6 +300,22 @@ void init (){
     // its own.
     radio_init(&SPACENAV_RADIO_PINS);
     radio_test_set_gate(radio_test_allowed);
+
+    // Persistent settings (vehicle id, callsign, key, boot counter), then
+    // the downlink and uplink built on them.
+    fc_config_init();
+    radio_test_set_identity(fc_config_active()->vehicle_id, RADIO_FRAME_DIR_DOWN);
+    telemetry_init();
+    uplink_init();
+
+    // The binary link on USB CDC 1: identifies the board to the ground
+    // software (no radio service on the flight computer).
+    const dl_device_info_t info = {
+        .device_type  = DL_DEVICE_TYPE_FLIGHT,
+        .fw_version   = SPACENAV_FW_VERSION,
+        .capabilities = DL_CAPABILITY_MSC | DL_CAPABILITY_GNSS,
+    };
+    device_link_init(&info);
 
     // Health summary + boot-ready chime (if nothing critical).
     spacenav_board_post_report();

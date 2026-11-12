@@ -1,0 +1,789 @@
+{
+ "protocol": "radio",
+ "module": "radio_msgs",
+ "vectors": [
+  {
+   "shape": "frame_header",
+   "class": "FrameHeader",
+   "variant": "pattern",
+   "fields": {
+    "version": 198,
+    "type": 2,
+    "vehicle_id": 181,
+    "flags": 3,
+    "seq": 19292,
+    "boot": 180,
+    "time_ms": 3027620623,
+    "state": 153
+   },
+   "bytes_fields": [],
+   "hex": "c602b5035c4bb40fd375b499"
+  },
+  {
+   "shape": "frame_header",
+   "class": "FrameHeader",
+   "variant": "min",
+   "fields": {
+    "version": 0,
+    "type": 0,
+    "vehicle_id": 0,
+    "flags": 0,
+    "seq": 0,
+    "boot": 0,
+    "time_ms": 0,
+    "state": 0
+   },
+   "bytes_fields": [],
+   "hex": "000000000000000000000000"
+  },
+  {
+   "shape": "frame_header",
+   "class": "FrameHeader",
+   "variant": "max",
+   "fields": {
+    "version": 255,
+    "type": 255,
+    "vehicle_id": 255,
+    "flags": 255,
+    "seq": 65535,
+    "boot": 255,
+    "time_ms": 4294967295,
+    "state": 255
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffffffffff"
+  },
+  {
+   "shape": "args_arm_confirm",
+   "class": "ArgsArmConfirm",
+   "variant": "pattern",
+   "fields": {
+    "token": 2856737387
+   },
+   "bytes_fields": [],
+   "hex": "6b5a46aa"
+  },
+  {
+   "shape": "args_arm_confirm",
+   "class": "ArgsArmConfirm",
+   "variant": "min",
+   "fields": {
+    "token": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000"
+  },
+  {
+   "shape": "args_arm_confirm",
+   "class": "ArgsArmConfirm",
+   "variant": "max",
+   "fields": {
+    "token": 4294967295
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff"
+  },
+  {
+   "shape": "args_set_radio",
+   "class": "ArgsSetRadio",
+   "variant": "pattern",
+   "fields": {
+    "profile": 226,
+    "tx_power_dbm": 62
+   },
+   "bytes_fields": [],
+   "hex": "e23e"
+  },
+  {
+   "shape": "args_set_radio",
+   "class": "ArgsSetRadio",
+   "variant": "min",
+   "fields": {
+    "profile": 0,
+    "tx_power_dbm": -128
+   },
+   "bytes_fields": [],
+   "hex": "0080"
+  },
+  {
+   "shape": "args_set_radio",
+   "class": "ArgsSetRadio",
+   "variant": "max",
+   "fields": {
+    "profile": 255,
+    "tx_power_dbm": 127
+   },
+   "bytes_fields": [],
+   "hex": "ff7f"
+  },
+  {
+   "shape": "args_set_beacon_interval",
+   "class": "ArgsSetBeaconInterval",
+   "variant": "pattern",
+   "fields": {
+    "seconds": 3993
+   },
+   "bytes_fields": [],
+   "hex": "990f"
+  },
+  {
+   "shape": "args_set_beacon_interval",
+   "class": "ArgsSetBeaconInterval",
+   "variant": "min",
+   "fields": {
+    "seconds": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000"
+  },
+  {
+   "shape": "args_set_beacon_interval",
+   "class": "ArgsSetBeaconInterval",
+   "variant": "max",
+   "fields": {
+    "seconds": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffff"
+  },
+  {
+   "shape": "args_on_off",
+   "class": "ArgsOnOff",
+   "variant": "pattern",
+   "fields": {
+    "on": 74
+   },
+   "bytes_fields": [],
+   "hex": "4a"
+  },
+  {
+   "shape": "args_on_off",
+   "class": "ArgsOnOff",
+   "variant": "min",
+   "fields": {
+    "on": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "args_on_off",
+   "class": "ArgsOnOff",
+   "variant": "max",
+   "fields": {
+    "on": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "args_reset_sensor",
+   "class": "ArgsResetSensor",
+   "variant": "pattern",
+   "fields": {
+    "sensor": 42
+   },
+   "bytes_fields": [],
+   "hex": "2a"
+  },
+  {
+   "shape": "args_reset_sensor",
+   "class": "ArgsResetSensor",
+   "variant": "min",
+   "fields": {
+    "sensor": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "args_reset_sensor",
+   "class": "ArgsResetSensor",
+   "variant": "max",
+   "fields": {
+    "sensor": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "args_get_config",
+   "class": "ArgsGetConfig",
+   "variant": "pattern",
+   "fields": {
+    "key": 25186
+   },
+   "bytes_fields": [],
+   "hex": "6262"
+  },
+  {
+   "shape": "args_get_config",
+   "class": "ArgsGetConfig",
+   "variant": "min",
+   "fields": {
+    "key": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000"
+  },
+  {
+   "shape": "args_get_config",
+   "class": "ArgsGetConfig",
+   "variant": "max",
+   "fields": {
+    "key": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffff"
+  },
+  {
+   "shape": "args_set_config",
+   "class": "ArgsSetConfig",
+   "variant": "pattern",
+   "fields": {
+    "key": 8263,
+    "value": "5a65707b"
+   },
+   "bytes_fields": [
+    "value"
+   ],
+   "hex": "4720045a65707b"
+  },
+  {
+   "shape": "args_set_config",
+   "class": "ArgsSetConfig",
+   "variant": "min",
+   "fields": {
+    "key": 0,
+    "value": ""
+   },
+   "bytes_fields": [
+    "value"
+   ],
+   "hex": "000000"
+  },
+  {
+   "shape": "args_set_config",
+   "class": "ArgsSetConfig",
+   "variant": "max",
+   "fields": {
+    "key": 65535,
+    "value": "a5a5a5a5a5a5a5a5"
+   },
+   "bytes_fields": [
+    "value"
+   ],
+   "hex": "ffff08a5a5a5a5a5a5a5a5"
+  },
+  {
+   "shape": "ack_arm_token",
+   "class": "AckArmToken",
+   "variant": "pattern",
+   "fields": {
+    "token": 1064214834
+   },
+   "bytes_fields": [],
+   "hex": "32a16e3f"
+  },
+  {
+   "shape": "ack_arm_token",
+   "class": "AckArmToken",
+   "variant": "min",
+   "fields": {
+    "token": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000"
+  },
+  {
+   "shape": "ack_arm_token",
+   "class": "AckArmToken",
+   "variant": "max",
+   "fields": {
+    "token": 4294967295
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff"
+  },
+  {
+   "shape": "status",
+   "class": "StatusMsg",
+   "variant": "pattern",
+   "fields": {
+    "battery_mv": 18527,
+    "faults": 1666081715,
+    "lat": 76727427,
+    "lon": -162541250,
+    "gps_alt": 1294547679,
+    "gps_fix_sats": 127,
+    "baro_alt": 1602326731,
+    "temperature": 125,
+    "log_free_pct": 100,
+    "sys_flags": 66,
+    "session_nonce": 2067203072,
+    "unix_time_at_boot": 3883828929,
+    "uplink_rssi": 11529,
+    "uplink_snr_q4": -17,
+    "radio_tx_failures": 12180,
+    "radio_rx_crc_errors": 11637
+   },
+   "bytes_fields": [],
+   "hex": "5f48b3634e6383c492043ed14ff6df3a294d7fcb90815f7d64420004377bc1867ee7092def942f752d"
+  },
+  {
+   "shape": "status",
+   "class": "StatusMsg",
+   "variant": "min",
+   "fields": {
+    "battery_mv": 0,
+    "faults": 0,
+    "lat": -2147483648,
+    "lon": -2147483648,
+    "gps_alt": -2147483648,
+    "gps_fix_sats": 0,
+    "baro_alt": -2147483648,
+    "temperature": -128,
+    "log_free_pct": 0,
+    "sys_flags": 0,
+    "session_nonce": 0,
+    "unix_time_at_boot": 0,
+    "uplink_rssi": -32768,
+    "uplink_snr_q4": -128,
+    "radio_tx_failures": 0,
+    "radio_rx_crc_errors": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000000000000000008000000080000000800000000080800000000000000000000000808000000000"
+  },
+  {
+   "shape": "status",
+   "class": "StatusMsg",
+   "variant": "max",
+   "fields": {
+    "battery_mv": 65535,
+    "faults": 4294967295,
+    "lat": 2147483647,
+    "lon": 2147483647,
+    "gps_alt": 2147483647,
+    "gps_fix_sats": 255,
+    "baro_alt": 2147483647,
+    "temperature": 127,
+    "log_free_pct": 255,
+    "sys_flags": 255,
+    "session_nonce": 4294967295,
+    "unix_time_at_boot": 4294967295,
+    "uplink_rssi": 32767,
+    "uplink_snr_q4": 127,
+    "radio_tx_failures": 65535,
+    "radio_rx_crc_errors": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffff7fffffff7fffffff7fffffffff7f7fffffffffffffffffffffff7f7fffffffff"
+  },
+  {
+   "shape": "flight",
+   "class": "FlightMsg",
+   "variant": "pattern",
+   "fields": {
+    "baro_alt": -1434555030,
+    "vel_z": -9488,
+    "accel_axial": -21495,
+    "lat": 1462916113,
+    "lon": -1287272321,
+    "gps_alt": 607260793,
+    "gps_fix_sats": 177,
+    "gps_age": 77,
+    "quat_w": -6009,
+    "quat_x": -7069,
+    "quat_y": -12830,
+    "quat_z": -27051,
+    "events": 28016,
+    "faults": 27248,
+    "battery_mv": 14742
+   },
+   "bytes_fields": [],
+   "hex": "6a6d7eaaf0da09ac115432577fc845b379103224b14d87e863e4e2cd5596706d706a9639"
+  },
+  {
+   "shape": "flight",
+   "class": "FlightMsg",
+   "variant": "min",
+   "fields": {
+    "baro_alt": -2147483648,
+    "vel_z": -32768,
+    "accel_axial": -32768,
+    "lat": -2147483648,
+    "lon": -2147483648,
+    "gps_alt": -2147483648,
+    "gps_fix_sats": 0,
+    "gps_age": 0,
+    "quat_w": -32768,
+    "quat_x": -32768,
+    "quat_y": -32768,
+    "quat_z": -32768,
+    "events": 0,
+    "faults": 0,
+    "battery_mv": 0
+   },
+   "bytes_fields": [],
+   "hex": "000000800080008000000080000000800000008000000080008000800080000000000000"
+  },
+  {
+   "shape": "flight",
+   "class": "FlightMsg",
+   "variant": "max",
+   "fields": {
+    "baro_alt": 2147483647,
+    "vel_z": 32767,
+    "accel_axial": 32767,
+    "lat": 2147483647,
+    "lon": 2147483647,
+    "gps_alt": 2147483647,
+    "gps_fix_sats": 255,
+    "gps_age": 255,
+    "quat_w": 32767,
+    "quat_x": 32767,
+    "quat_y": 32767,
+    "quat_z": 32767,
+    "events": 65535,
+    "faults": 65535,
+    "battery_mv": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffffff7fff7fff7fffffff7fffffff7fffffff7fffffff7fff7fff7fff7fffffffffffff"
+  },
+  {
+   "shape": "beacon",
+   "class": "BeaconMsg",
+   "variant": "pattern",
+   "fields": {
+    "lat": -1293595698,
+    "lon": -743881365,
+    "gps_alt": 1153589423,
+    "gps_fix_sats": 115,
+    "battery_mv": 26381,
+    "time_since_landing": 56355,
+    "faults": 54380
+   },
+   "bytes_fields": [],
+   "hex": "ce4be5b26b45a9d3af60c244730d6723dc6cd4"
+  },
+  {
+   "shape": "beacon",
+   "class": "BeaconMsg",
+   "variant": "min",
+   "fields": {
+    "lat": -2147483648,
+    "lon": -2147483648,
+    "gps_alt": -2147483648,
+    "gps_fix_sats": 0,
+    "battery_mv": 0,
+    "time_since_landing": 0,
+    "faults": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000080000000800000008000000000000000"
+  },
+  {
+   "shape": "beacon",
+   "class": "BeaconMsg",
+   "variant": "max",
+   "fields": {
+    "lat": 2147483647,
+    "lon": 2147483647,
+    "gps_alt": 2147483647,
+    "gps_fix_sats": 255,
+    "battery_mv": 65535,
+    "time_since_landing": 65535,
+    "faults": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffffff7fffffff7fffffff7fffffffffffffff"
+  },
+  {
+   "shape": "summary",
+   "class": "SummaryMsg",
+   "variant": "pattern",
+   "fields": {
+    "apogee": 14636732,
+    "max_vel_z": -16336,
+    "max_accel": 26590,
+    "t_apogee": 60117,
+    "t_landing": 39777,
+    "events": 21005
+   },
+   "bytes_fields": [],
+   "hex": "bc56df0030c0de67d5ea619b0d52"
+  },
+  {
+   "shape": "summary",
+   "class": "SummaryMsg",
+   "variant": "min",
+   "fields": {
+    "apogee": -2147483648,
+    "max_vel_z": -32768,
+    "max_accel": -32768,
+    "t_apogee": 0,
+    "t_landing": 0,
+    "events": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000008000800080000000000000"
+  },
+  {
+   "shape": "summary",
+   "class": "SummaryMsg",
+   "variant": "max",
+   "fields": {
+    "apogee": 2147483647,
+    "max_vel_z": 32767,
+    "max_accel": 32767,
+    "t_apogee": 65535,
+    "t_landing": 65535,
+    "events": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffffff7fff7fff7fffffffffffff"
+  },
+  {
+   "shape": "event",
+   "class": "EventMsg",
+   "variant": "pattern",
+   "fields": {
+    "event": 114,
+    "event_count": 192,
+    "event_time_ms": 3041193386,
+    "value": -1702859578
+   },
+   "bytes_fields": [],
+   "hex": "72c0aaed44b5c66c809a"
+  },
+  {
+   "shape": "event",
+   "class": "EventMsg",
+   "variant": "min",
+   "fields": {
+    "event": 0,
+    "event_count": 0,
+    "event_time_ms": 0,
+    "value": -2147483648
+   },
+   "bytes_fields": [],
+   "hex": "00000000000000000080"
+  },
+  {
+   "shape": "event",
+   "class": "EventMsg",
+   "variant": "max",
+   "fields": {
+    "event": 255,
+    "event_count": 255,
+    "event_time_ms": 4294967295,
+    "value": 2147483647
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffff7f"
+  },
+  {
+   "shape": "ack",
+   "class": "AckMsg",
+   "variant": "pattern",
+   "fields": {
+    "ack_seq": 15197,
+    "command": 77,
+    "result": 202,
+    "data": "414c5762"
+   },
+   "bytes_fields": [
+    "data"
+   ],
+   "hex": "5d3b4dca04414c5762"
+  },
+  {
+   "shape": "ack",
+   "class": "AckMsg",
+   "variant": "min",
+   "fields": {
+    "ack_seq": 0,
+    "command": 0,
+    "result": 0,
+    "data": ""
+   },
+   "bytes_fields": [
+    "data"
+   ],
+   "hex": "0000000000"
+  },
+  {
+   "shape": "ack",
+   "class": "AckMsg",
+   "variant": "max",
+   "fields": {
+    "ack_seq": 65535,
+    "command": 255,
+    "result": 255,
+    "data": "a5a5a5a5a5a5a5a5"
+   },
+   "bytes_fields": [
+    "data"
+   ],
+   "hex": "ffffffff08a5a5a5a5a5a5a5a5"
+  },
+  {
+   "shape": "id",
+   "class": "IdMsg",
+   "variant": "pattern",
+   "fields": {
+    "callsign": "CALLSIGN",
+    "fw_version": 7158,
+    "board": 140,
+    "protocol_minor": 152,
+    "unix_time_at_boot": 2059696711
+   },
+   "bytes_fields": [],
+   "hex": "43414c4c5349474e0000f61b8c98477ac47a"
+  },
+  {
+   "shape": "id",
+   "class": "IdMsg",
+   "variant": "min",
+   "fields": {
+    "callsign": "",
+    "fw_version": 0,
+    "board": 0,
+    "protocol_minor": 0,
+    "unix_time_at_boot": 0
+   },
+   "bytes_fields": [],
+   "hex": "000000000000000000000000000000000000"
+  },
+  {
+   "shape": "id",
+   "class": "IdMsg",
+   "variant": "max",
+   "fields": {
+    "callsign": "ZZZZZZZZZZ",
+    "fw_version": 65535,
+    "board": 255,
+    "protocol_minor": 255,
+    "unix_time_at_boot": 4294967295
+   },
+   "bytes_fields": [],
+   "hex": "5a5a5a5a5a5a5a5a5a5affffffffffffffff"
+  },
+  {
+   "shape": "command",
+   "class": "CommandMsg",
+   "variant": "pattern",
+   "fields": {
+    "command": 244,
+    "args": "dce7f2fd08131e29",
+    "mac": "34597ea3c8ed1237"
+   },
+   "bytes_fields": [
+    "args",
+    "mac"
+   ],
+   "hex": "f408dce7f2fd08131e2934597ea3c8ed1237"
+  },
+  {
+   "shape": "command",
+   "class": "CommandMsg",
+   "variant": "min",
+   "fields": {
+    "command": 0,
+    "args": "",
+    "mac": "0000000000000000"
+   },
+   "bytes_fields": [
+    "args",
+    "mac"
+   ],
+   "hex": "00000000000000000000"
+  },
+  {
+   "shape": "command",
+   "class": "CommandMsg",
+   "variant": "max",
+   "fields": {
+    "command": 255,
+    "args": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+    "mac": "ffffffffffffffff"
+   },
+   "bytes_fields": [
+    "args",
+    "mac"
+   ],
+   "hex": "ff10a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5ffffffffffffffff"
+  },
+  {
+   "shape": "ground_id",
+   "class": "GroundIdMsg",
+   "variant": "pattern",
+   "fields": {
+    "callsign": "CALLSIGN"
+   },
+   "bytes_fields": [],
+   "hex": "43414c4c5349474e0000"
+  },
+  {
+   "shape": "ground_id",
+   "class": "GroundIdMsg",
+   "variant": "min",
+   "fields": {
+    "callsign": ""
+   },
+   "bytes_fields": [],
+   "hex": "00000000000000000000"
+  },
+  {
+   "shape": "ground_id",
+   "class": "GroundIdMsg",
+   "variant": "max",
+   "fields": {
+    "callsign": "ZZZZZZZZZZ"
+   },
+   "bytes_fields": [],
+   "hex": "5a5a5a5a5a5a5a5a5a5a"
+  },
+  {
+   "shape": "test",
+   "class": "TestMsg",
+   "variant": "pattern",
+   "fields": {
+    "test_seq": 3891924655,
+    "padding": "7c87929da8b3bec9d4dfeaf5000b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a55606b76818c97a2adb8c3ced9e4effa05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a65707b86919ca7b2bdc8d3dee9f4ff0a15202b36414c57626d78"
+   },
+   "bytes_fields": [
+    "padding"
+   ],
+   "hex": "af0efae7757c87929da8b3bec9d4dfeaf5000b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a55606b76818c97a2adb8c3ced9e4effa05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a65707b86919ca7b2bdc8d3dee9f4ff0a15202b36414c57626d78"
+  },
+  {
+   "shape": "test",
+   "class": "TestMsg",
+   "variant": "min",
+   "fields": {
+    "test_seq": 0,
+    "padding": ""
+   },
+   "bytes_fields": [
+    "padding"
+   ],
+   "hex": "0000000000"
+  },
+  {
+   "shape": "test",
+   "class": "TestMsg",
+   "variant": "max",
+   "fields": {
+    "test_seq": 4294967295,
+    "padding": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
+   },
+   "bytes_fields": [
+    "padding"
+   ],
+   "hex": "ffffffffeaa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
+  }
+ ]
+}

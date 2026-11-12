@@ -7,6 +7,7 @@
 #include "status_indicator.h"
 #include "flash_driver.h"
 #include "imu.h"
+#include "battery.h"
 #include "gnss.h"
 #include "log.h"
 
@@ -83,6 +84,11 @@ void spacenav_board_init(void) {
     uint8_t status_reg = flash_read_register(W25N_STATUS_REG);
     cdc_printf("Status Register: 0x%02X\n", status_reg);
 
+
+    // BATTERY - the divider on GPIO 28. No fault bit: a board on USB power
+    // with no battery is a normal bench setup, so it just reports unknown.
+    battery_init();
+    battery_print_status();
 
     // IMU INIT - reports FAULT_IMU_0 itself on failure; does not halt
     // boot, since the device should still log/operate without it and

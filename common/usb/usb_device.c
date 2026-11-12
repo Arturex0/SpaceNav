@@ -3,9 +3,15 @@
 #include "usb_command.h"
 
 #include "pico/multicore.h"
+#include "pico/flash.h"
 #include "tusb.h"
 
 static void usb_core1_main(void) {
+    // Lets core0 write the RP2040's own flash (config storage) with
+    // flash_safe_execute(): core1 gets parked in RAM for the few tens of
+    // ms that takes, instead of crashing while XIP is unavailable.
+    flash_safe_execute_core_init();
+
     tud_init(0);
 
     while (true) {

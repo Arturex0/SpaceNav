@@ -13,6 +13,8 @@ target_compile_definitions(spacenav_modem PRIVATE
 
 target_link_libraries(spacenav_modem
     spacenav_radio
+    spacenav_link
+    spacenav_radio_service
     spacenav_core
     spacenav_usb
     spacenav_event_log_null

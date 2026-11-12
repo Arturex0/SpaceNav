@@ -1,0 +1,245 @@
+# SpaceNav device link protocol - RP2040 device <-> host over USB CDC 1.
+# Messages are COBS-framed: COBS(header + payload + CRC-32) followed by 0x00.
+# Single source of truth: tools/protogen generates the C and Python codecs
+# and the golden test vectors from this file. See docs/protocols.md.
+#
+# Each message has either request/response field lists (host -> device,
+# answered with the same type and the RESPONSE flag) or event fields
+# (device -> host, unsolicited). An empty list means an empty payload.
+
+[protocol]
+name = "device_link"
+c_prefix = "dl"
+py_module = "device_link_msgs"
+major = 1
+minor = 0
+
+# ---------------------------------------------------------------- enums
+
+[[enums]]
+name = "header_flags"
+flags = true
+values = { RESPONSE = 0x01, ERROR = 0x02 }
+
+[[enums]]
+name = "error"
+values = { UNKNOWN_TYPE = 1, BAD_LENGTH = 2, BAD_PARAM = 3, BUSY = 4, NOT_PERMITTED = 5, RADIO_FAULT = 6, INTERNAL = 7 }
+
+[[enums]]
+name = "device_type"
+values = { MODEM = 1, HANDHELD = 2, FLIGHT = 3, TRACKER = 4 }
+
+[[enums]]
+name = "capability"
+flags = true
+values = { RADIO = 0x00000001, MSC = 0x00000002, GNSS = 0x00000004, TRACKER = 0x00000008 }
+
+# Wire values for radio.c's radio_state_t - mapped explicitly, never by enum order.
+[[enums]]
+name = "radio_state"
+values = { NONE = 0, FAULT = 1, RECOVERING = 2, IDLE = 3, SLEEP = 4, LISTEN = 5, TX = 6, RX_WINDOW = 7 }
+
+[[enums]]
+name = "rest_mode"
+values = { STANDBY = 0, LISTEN = 1, SLEEP = 2 }
+
+[[enums]]
+name = "tx_timing"
+values = { NOW = 0, NEXT_TALK_WINDOW = 1 }
+
+[[enums]]
+name = "tx_result"
+values = { SENT = 0, TX_TIMEOUT = 1, EXPIRED = 2, CANCELLED = 3, RADIO_FAULT = 4 }
+
+[[enums]]
+name = "rx_status"
+flags = true
+values = { LORA_CRC_OK = 0x01, FRAME_OK = 0x02, FORWARDED_BAD = 0x04 }
+
+[[enums]]
+name = "radio_event_kind"
+values = { PROFILE_CHANGED = 1, FAULT = 2, RECOVERED = 3, RX_WINDOW_EMPTY = 4, SCAN_STARTED = 5, SCAN_FOUND = 6 }
+
+[[enums]]
+name = "radio_event_cause"
+values = { HOST = 0, AUTO_FOLLOW_COUNTDOWN = 1, AUTO_FOLLOW_TIMEOUT = 2, SCAN = 3, INTERNAL = 4 }
+
+# ---------------------------------------------------------------- structs
+
+[[structs]]
+name = "header"
+fields = [
+  { name = "type",  type = "u8" },
+  { name = "flags", type = "u8",  enum = "header_flags" },
+  { name = "seq",   type = "u16", doc = "request id (echoed in the response) or device event counter" },
+]
+
+[[structs]]
+name = "error_payload"
+fields = [ { name = "code", type = "u8", enum = "error" } ]
+
+# GET_STATUS response and HEARTBEAT event. Radio fields are zero (state NONE)
+# on a device without a radio.
+[[structs]]
+name = "device_status"
+fields = [
+  { name = "device_time_us",     type = "u64", unit = "us" },
+  { name = "faults",             type = "u32" },
+  { name = "usb_events_dropped", type = "u16" },
+  { name = "radio_state",        type = "u8",  enum = "radio_state" },
+  { name = "profile",            type = "u8" },
+  { name = "tx_power_dbm",       type = "i8",  unit = "dBm" },
+  { name = "rest_mode",          type = "u8",  enum = "rest_mode" },
+  { name = "auto_follow",        type = "u8" },
+  { name = "tx_started",         type = "u32" },
+  { name = "tx_done",            type = "u32" },
+  { name = "tx_timeouts",        type = "u32" },
+  { name = "rx_packets",         type = "u32" },
+  { name = "rx_crc_errors",      type = "u32" },
+  { name = "rx_no_crc",          type = "u32" },
+  { name = "rx_dropped",         type = "u32" },
+  { name = "recoveries",         type = "u32" },
+]
+
+# ---------------------------------------------------------------- common
+
+[[messages]]
+name = "get_info"
+id = 0x01
+request = []
+response = [
+  { name = "device_type",  type = "u8",  enum = "device_type" },
+  { name = "fw_version",   type = "u16", doc = "major << 8 | minor" },
+  { name = "link_major",   type = "u8" },
+  { name = "link_minor",   type = "u8" },
+  { name = "radio_major",  type = "u8" },
+  { name = "radio_minor",  type = "u8" },
+  { name = "unique_id",    type = "bytes", len = 8 },
+  { name = "capabilities", type = "u32", enum = "capability" },
+  { name = "max_message",  type = "u16" },
+]
+
+[[messages]]
+name = "get_status"
+id = 0x02
+request = []
+response_from = "device_status"
+
+[[messages]]
+name = "ping"
+id = 0x03
+request = [ { name = "host_time", type = "u64" } ]
+response = [
+  { name = "host_time",      type = "u64" },
+  { name = "device_time_us", type = "u64", unit = "us" },
+]
+
+[[messages]]
+name = "reset_stats"
+id = 0x04
+request = []
+response = []
+
+[[messages]]
+name = "enter_bootloader"
+id = 0x05
+request = [ { name = "magic", type = "u32", doc = "must be 0x53504E42" } ]
+response = []
+
+# ---------------------------------------------------------------- radio
+
+[[messages]]
+name = "set_profile"
+id = 0x10
+request = [ { name = "profile", type = "u8" } ]
+response = []
+
+[[messages]]
+name = "set_tx_power"
+id = 0x11
+request = [ { name = "dbm", type = "i8", unit = "dBm" } ]
+response = []
+
+[[messages]]
+name = "set_rest_mode"
+id = 0x12
+request = [ { name = "mode", type = "u8", enum = "rest_mode" } ]
+response = []
+
+[[messages]]
+name = "set_auto_follow"
+id = 0x13
+request = [
+  { name = "enabled",    type = "u8" },
+  { name = "vehicle_id", type = "u8", doc = "0 = follow any vehicle" },
+]
+response = []
+
+[[messages]]
+name = "transmit"
+id = 0x20
+request = [
+  { name = "timing",     type = "u8",  enum = "tx_timing" },
+  { name = "vehicle_id", type = "u8",  doc = "whose talk window to wait for" },
+  { name = "expire_ms",  type = "u16", unit = "ms", doc = "0 = 10 s default" },
+  { name = "frame",      type = "blob", max = 255 },
+]
+response = [ { name = "tx_id", type = "u16" } ]
+
+[[messages]]
+name = "cancel_tx"
+id = 0x21
+request = [ { name = "tx_id", type = "u16" } ]
+response = []
+
+[[messages]]
+name = "open_rx_window"
+id = 0x22
+request = [ { name = "ms", type = "u16", unit = "ms" } ]
+response = [ { name = "effective_ms", type = "u16", unit = "ms" } ]
+
+[[messages]]
+name = "set_rx_forward_bad"
+id = 0x23
+request = [ { name = "enabled", type = "u8" } ]
+response = []
+
+# ---------------------------------------------------------------- events
+
+[[messages]]
+name = "heartbeat"
+id = 0x80
+event_from = "device_status"
+
+[[messages]]
+name = "rx_frame"
+id = 0x90
+event = [
+  { name = "rx_time_us",    type = "u64", unit = "us" },
+  { name = "profile",       type = "u8" },
+  { name = "rssi_dbm",      type = "i16", unit = "dBm" },
+  { name = "snr_q4",        type = "i8",  unit = "0.25 dB" },
+  { name = "freq_error_hz", type = "i32", unit = "Hz" },
+  { name = "status",        type = "u8",  enum = "rx_status" },
+  { name = "frame",         type = "blob", max = 255 },
+]
+
+[[messages]]
+name = "tx_result"
+id = 0x91
+event = [
+  { name = "tx_id",               type = "u16" },
+  { name = "result",              type = "u8",  enum = "tx_result" },
+  { name = "airtime_calc_us",     type = "u32", unit = "us" },
+  { name = "airtime_measured_us", type = "u32", unit = "us" },
+  { name = "tx_end_us",           type = "u64", unit = "us" },
+]
+
+[[messages]]
+name = "radio_event"
+id = 0x92
+event = [
+  { name = "kind",  type = "u8", enum = "radio_event_kind" },
+  { name = "value", type = "u8" },
+  { name = "cause", type = "u8", enum = "radio_event_cause" },
+]

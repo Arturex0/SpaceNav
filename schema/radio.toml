@@ -1,0 +1,268 @@
+# SpaceNav radio link protocol - vehicle <-> receivers over LoRa.
+# Single source of truth: tools/protogen generates the C and Python codecs
+# and the golden test vectors from this file. See docs/protocols.md.
+#
+# Field types: u8 i8 u16 i16 u32 i32 u64 i64 (little-endian),
+#   chars (len = N, NUL-padded ASCII), bytes (len = N, fixed),
+#   blob (max = N, u8 length prefix + up to N bytes).
+# Compatibility: within a major version, fields may only be appended.
+
+[protocol]
+name = "radio"
+c_prefix = "rl"      # "radio link" - radio_* is radio.c's namespace
+py_module = "radio_msgs"
+major = 1
+minor = 0
+
+# ---------------------------------------------------------------- enums
+
+[[enums]]
+name = "flight_state"
+values = { CONFIG = 0, STANDBY = 1, ARMED = 2, ASCENT = 3, DESCENT = 4, RECOVERY = 5, UNKNOWN = 255 }
+
+[[enums]]
+name = "profile"
+values = { FLIGHT = 0, BEACON = 1 }
+
+[[enums]]
+name = "fix_type"
+values = { NONE = 0, FIX_2D = 1, FIX_3D = 2, DGPS = 3 }
+
+[[enums]]
+name = "board"
+values = { FLIGHT = 1, HANDHELD = 2 }
+
+[[enums]]
+name = "event"
+values = { BOOT = 1, ARMED = 2, DISARMED = 3, LAUNCH = 4, BURNOUT = 5, APOGEE = 6, DROGUE = 7, MAIN = 8, LANDED = 9, FAULT_SET = 10, FAULT_CLEARED = 11, PROFILE_SWITCH = 12, STATE_CHANGE = 13 }
+
+# Sticky event bits carried in every FLIGHT / SUMMARY frame.
+[[enums]]
+name = "event_bits"
+flags = true
+values = { LAUNCH = 0x0001, BURNOUT = 0x0002, APOGEE = 0x0004, DROGUE = 0x0008, MAIN = 0x0010, LANDED = 0x0020 }
+
+# health.c fault bits (common/core/health.h) - the `faults` field of
+# STATUS / FLIGHT / BEACON. Keep in sync with health.h.
+[[enums]]
+name = "fault_bits"
+flags = true
+values = { IMU = 0x01, GPS = 0x02, FLASH_NOT_RESPONDING = 0x04, FLASH_ID_MISMATCH = 0x08, LOG_SPACE_LOW = 0x10, LOG_SPACE_FULL = 0x20, RADIO = 0x40 }
+
+[[enums]]
+name = "sys_flags"
+flags = true
+values = { LOGGING = 0x01, ARM_READY = 0x02, CAMERA_ON = 0x04, GPS_TIME_VALID = 0x08 }
+
+[[enums]]
+name = "ack_result"
+values = { OK = 0, PENDING_CONFIRM = 1, REFUSED_STATE = 2, BAD_ARGS = 3, AUTH_FAILED = 4, BUSY = 5, UNKNOWN_COMMAND = 6, FAILED = 7 }
+
+[[enums]]
+name = "command"
+values = { PING = 0x01, REQUEST_STATUS = 0x02, REQUEST_ID = 0x03, ARM_REQUEST = 0x10, ARM_CONFIRM = 0x11, DISARM = 0x12, SET_RADIO = 0x20, SET_BEACON_INTERVAL = 0x21, LOCATE_BUZZER = 0x22, CAMERA = 0x23, RESET_SENSOR = 0x30, GET_CONFIG = 0x31, SET_CONFIG = 0x32, SAVE_CONFIG = 0x33 }
+
+[[enums]]
+name = "sensor"
+values = { GNSS = 0, IMU = 1, RADIO = 2 }
+
+# Keys for GET_CONFIG / SET_CONFIG. The callsign and the authentication
+# key are deliberately not here - they can only be set over USB.
+[[enums]]
+name = "config_key"
+values = { VEHICLE_ID = 1, BEACON_INTERVAL_S = 2, TX_POWER_DBM = 3, FLIGHT_RATE_HZ = 4, CONFIG_STATUS_INTERVAL_S = 5 }
+
+# ---------------------------------------------------------------- frame
+
+# Every radio frame: this header, a message payload, then CRC-32.
+[[structs]]
+name = "frame_header"
+fields = [
+  { name = "version",    type = "u8",  doc = "protocol major version" },
+  { name = "type",       type = "u8",  doc = "message type" },
+  { name = "vehicle_id", type = "u8",  doc = "sender (downlink) or addressee (uplink); 0 invalid" },
+  { name = "flags",      type = "u8",  doc = "bit0 dir, bits1-2 profile, bits3-4 switch countdown, bits5-6 switch target" },
+  { name = "seq",        type = "u16", doc = "sender's frame counter for this direction" },
+  { name = "boot",       type = "u8",  doc = "sender's boot counter" },
+  { name = "time_ms",    type = "u32", unit = "ms", doc = "sender's time since boot" },
+  { name = "state",      type = "u8",  enum = "flight_state", doc = "downlink: flight state; uplink: 0" },
+]
+
+# ---------------------------------------------------------------- downlink
+
+[[messages]]
+name = "status"
+id = 0x01
+dir = "down"
+fields = [
+  { name = "battery_mv",          type = "u16", unit = "mV", unknown = 0 },
+  { name = "faults",              type = "u32" },
+  { name = "lat",                 type = "i32", unit = "1e-7 deg", unknown = "INT32_MIN" },
+  { name = "lon",                 type = "i32", unit = "1e-7 deg", unknown = "INT32_MIN" },
+  { name = "gps_alt",             type = "i32", unit = "cm MSL", unknown = "INT32_MIN" },
+  { name = "gps_fix_sats",        type = "u8",  doc = "bits7-5 fix_type, bits4-0 satellites" },
+  { name = "baro_alt",            type = "i32", unit = "cm above pad", unknown = "INT32_MIN" },
+  { name = "temperature",         type = "i8",  unit = "degC", unknown = "INT8_MIN" },
+  { name = "log_free_pct",        type = "u8",  unit = "%", unknown = 255 },
+  { name = "sys_flags",           type = "u8",  enum = "sys_flags" },
+  { name = "session_nonce",       type = "u32", doc = "random per boot, used by command authentication" },
+  { name = "unix_time_at_boot",   type = "u32", unit = "s", unknown = 0 },
+  { name = "uplink_rssi",         type = "i16", unit = "dBm", unknown = "INT16_MIN" },
+  { name = "uplink_snr_q4",       type = "i8",  unit = "0.25 dB" },
+  { name = "radio_tx_failures",   type = "u16" },
+  { name = "radio_rx_crc_errors", type = "u16" },
+]
+
+[[messages]]
+name = "flight"
+id = 0x02
+dir = "down"
+fields = [
+  { name = "baro_alt",     type = "i32", unit = "cm above pad", unknown = "INT32_MIN" },
+  { name = "vel_z",        type = "i16", unit = "dm/s", unknown = "INT16_MIN" },
+  { name = "accel_axial",  type = "i16", unit = "0.01 g", unknown = "INT16_MIN" },
+  { name = "lat",          type = "i32", unit = "1e-7 deg", unknown = "INT32_MIN" },
+  { name = "lon",          type = "i32", unit = "1e-7 deg", unknown = "INT32_MIN" },
+  { name = "gps_alt",      type = "i32", unit = "cm MSL", unknown = "INT32_MIN" },
+  { name = "gps_fix_sats", type = "u8" },
+  { name = "gps_age",      type = "u8",  unit = "10 ms", doc = "255 = 2.55 s or older" },
+  { name = "quat_w",       type = "i16", unit = "1/16384", doc = "all four zero = unknown" },
+  { name = "quat_x",       type = "i16", unit = "1/16384" },
+  { name = "quat_y",       type = "i16", unit = "1/16384" },
+  { name = "quat_z",       type = "i16", unit = "1/16384" },
+  { name = "events",       type = "u16", enum = "event_bits" },
+  { name = "faults",       type = "u16" },
+  { name = "battery_mv",   type = "u16", unit = "mV", unknown = 0 },
+]
+
+[[messages]]
+name = "beacon"
+id = 0x03
+dir = "down"
+fields = [
+  { name = "lat",                type = "i32", unit = "1e-7 deg", unknown = "INT32_MIN" },
+  { name = "lon",                type = "i32", unit = "1e-7 deg", unknown = "INT32_MIN" },
+  { name = "gps_alt",            type = "i32", unit = "cm MSL", unknown = "INT32_MIN" },
+  { name = "gps_fix_sats",       type = "u8" },
+  { name = "battery_mv",         type = "u16", unit = "mV", unknown = 0 },
+  { name = "time_since_landing", type = "u16", unit = "s" },
+  { name = "faults",             type = "u16" },
+]
+
+[[messages]]
+name = "summary"
+id = 0x04
+dir = "down"
+fields = [
+  { name = "apogee",    type = "i32", unit = "cm above pad", unknown = "INT32_MIN" },
+  { name = "max_vel_z", type = "i16", unit = "dm/s", unknown = "INT16_MIN" },
+  { name = "max_accel", type = "i16", unit = "0.01 g", unknown = "INT16_MIN" },
+  { name = "t_apogee",  type = "u16", unit = "0.1 s after launch", unknown = 0xFFFF },
+  { name = "t_landing", type = "u16", unit = "0.1 s after launch", unknown = 0xFFFF },
+  { name = "events",    type = "u16", enum = "event_bits" },
+]
+
+[[messages]]
+name = "event"
+id = 0x05
+dir = "down"
+fields = [
+  { name = "event",         type = "u8",  enum = "event" },
+  { name = "event_count",   type = "u8",  doc = "de-duplication key across the copies" },
+  { name = "event_time_ms", type = "u32", unit = "ms", doc = "vehicle clock when it happened" },
+  { name = "value",         type = "i32" },
+]
+
+[[messages]]
+name = "ack"
+id = 0x06
+dir = "down"
+fields = [
+  { name = "ack_seq", type = "u16", doc = "seq of the COMMAND frame answered" },
+  { name = "command", type = "u8",  enum = "command" },
+  { name = "result",  type = "u8",  enum = "ack_result" },
+  { name = "data",    type = "blob", max = 8 },
+]
+
+[[messages]]
+name = "id"
+id = 0x07
+dir = "down"
+fields = [
+  { name = "callsign",          type = "chars", len = 10 },
+  { name = "fw_version",        type = "u16", doc = "major << 8 | minor" },
+  { name = "board",             type = "u8",  enum = "board" },
+  { name = "protocol_minor",    type = "u8" },
+  { name = "unix_time_at_boot", type = "u32", unit = "s", unknown = 0 },
+]
+
+# ---------------------------------------------------------------- uplink
+
+[[messages]]
+name = "command"
+id = 0x40
+dir = "up"
+fields = [
+  { name = "command", type = "u8",   enum = "command" },
+  { name = "args",    type = "blob", max = 16 },
+  { name = "mac",     type = "bytes", len = 8, doc = "truncated HMAC-SHA256" },
+]
+
+[[messages]]
+name = "ground_id"
+id = 0x41
+dir = "up"
+fields = [
+  { name = "callsign", type = "chars", len = 10 },
+]
+
+# ---------------------------------------------------------------- test
+
+[[messages]]
+name = "test"
+id = 0x7F
+dir = "any"
+fields = [
+  { name = "test_seq", type = "u32" },
+  { name = "padding",  type = "blob", max = 234 },
+]
+
+# ---------------------------------------------------------------- command args / ack data
+
+[[structs]]
+name = "args_arm_confirm"
+fields = [ { name = "token", type = "u32" } ]
+
+[[structs]]
+name = "args_set_radio"
+fields = [
+  { name = "profile",      type = "u8", enum = "profile" },
+  { name = "tx_power_dbm", type = "i8", unit = "dBm" },
+]
+
+[[structs]]
+name = "args_set_beacon_interval"
+fields = [ { name = "seconds", type = "u16", unit = "s" } ]
+
+[[structs]]
+name = "args_on_off"
+fields = [ { name = "on", type = "u8" } ]
+
+[[structs]]
+name = "args_reset_sensor"
+fields = [ { name = "sensor", type = "u8", enum = "sensor" } ]
+
+[[structs]]
+name = "args_get_config"
+fields = [ { name = "key", type = "u16", enum = "config_key" } ]
+
+[[structs]]
+name = "args_set_config"
+fields = [
+  { name = "key",   type = "u16", enum = "config_key" },
+  { name = "value", type = "blob", max = 8 },
+]
+
+[[structs]]
+name = "ack_arm_token"
+fields = [ { name = "token", type = "u32" } ]

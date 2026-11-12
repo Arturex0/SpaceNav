@@ -13,6 +13,8 @@ target_compile_definitions(spacenav_handheld PRIVATE
 target_link_libraries(spacenav_handheld
     spacenav_board
     spacenav_radio
+    spacenav_link
+    spacenav_radio_service
     spacenav_core
     spacenav_usb
     pico_stdlib

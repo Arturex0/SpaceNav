@@ -1,5 +1,7 @@
 #include "radio_test.h"
 #include "radio.h"
+#include "radio_frame.h"
+#include "rl_msgs.h"
 #include "cdc_device.h"
 
 #include "pico/time.h"
@@ -8,17 +10,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define BEACON_TAG              "SNTEST,"
-#define BEACON_TAG_LEN          (sizeof(BEACON_TAG) - 1)
 #define BEACON_MIN_INTERVAL_MS  50
 #define BEACON_MAX_INTERVAL_MS  600000
+#define BEACON_DEFAULT_SIZE     (RADIO_FRAME_OVERHEAD + RL_TEST_MIN_SIZE)   // 21 B, no padding
 #define WINDOW_MAX_MS           60000
-#define RX_PRINT_MAX            64   // printable preview length for non-test packets
+#define RX_PRINT_MAX            64   // printable preview length for non-protocol packets
 #define TOKEN_MAX               16
 
 static uint32_t beacon_interval_ms = 0; // 0 = off
+static uint8_t  beacon_size = BEACON_DEFAULT_SIZE;
 static uint64_t next_beacon_us = 0;
 static uint32_t beacon_seq = 0;
+
+static uint8_t  test_vehicle_id = 1;
+static uint8_t  test_dir = RADIO_FRAME_DIR_DOWN;
+
+static bool     print_enabled = true;
 
 // Completion report for a transmission this module started.
 static bool     tx_pending = false;
@@ -26,7 +33,7 @@ static bool     tx_pending_is_beacon = false;
 static uint32_t tx_pending_seq = 0;
 static uint32_t tx_done_baseline = 0;
 
-// Receive-side loss tracking for test beacons.
+// Receive-side loss tracking for TEST frames.
 static bool     rx_have_seq = false;
 static uint32_t rx_next_seq = 0;
 static uint32_t rx_received = 0;
@@ -36,6 +43,11 @@ static bool (*gate)(void) = NULL;
 
 void radio_test_set_gate(bool (*allowed)(void)) {
     gate = allowed;
+}
+
+void radio_test_set_identity(uint8_t vehicle_id, uint8_t dir) {
+    test_vehicle_id = vehicle_id;
+    test_dir = dir;
 }
 
 static bool test_allowed(void) {
@@ -84,8 +96,33 @@ static void mark_tx_pending(bool is_beacon, uint32_t seq) {
 }
 
 static void print_usage(void) {
-    cdc_printf("RADIO STATUS | TX <text> | BEACON <ms>|OFF | MODE STANDBY|LISTEN|SLEEP\n");
-    cdc_printf("RADIO WINDOW <ms> | PROFILE FLIGHT|BEACON | POWER <2-20>\n");
+    cdc_printf("RADIO STATUS | TX <text> | BEACON <ms> [frame bytes]|OFF | MODE STANDBY|LISTEN|SLEEP\n");
+    cdc_printf("RADIO WINDOW <ms> | PROFILE FLIGHT|BEACON | POWER <2-20> | PRINT ON|OFF | RESETSTATS\n");
+}
+
+// A protocol TEST frame of exactly `size` bytes (padding fills the rest).
+static int build_test_frame(uint8_t *frame, uint8_t size, uint32_t seq) {
+    rl_test_t t;
+    t.test_seq = seq;
+    t.padding_len = (uint8_t)(size - BEACON_DEFAULT_SIZE);
+    for (int i = 0; i < t.padding_len; i++) {
+        t.padding[i] = (uint8_t)(seq + (uint32_t)i);
+    }
+
+    int plen = rl_test_encode(&t, frame + RADIO_FRAME_HEADER_SIZE, RADIO_FRAME_MAX_PAYLOAD);
+    if (plen < 0) return -1;
+
+    rl_frame_header_t h = {
+        .version    = RL_PROTO_MAJOR,
+        .type       = RL_MSG_TEST,
+        .vehicle_id = test_vehicle_id,
+        .flags      = radio_frame_flags(test_dir, (uint8_t)radio_get_profile(), 0, 0),
+        .seq        = (uint16_t)seq,
+        .boot       = 0,
+        .time_ms    = (uint32_t)(time_us_64() / 1000),
+        .state      = RL_FLIGHT_STATE_UNKNOWN,
+    };
+    return radio_frame_seal(frame, RADIO_FRAME_MAX_SIZE, &h, (size_t)plen);
 }
 
 void radio_test_command(const char *args) {
@@ -96,8 +133,8 @@ void radio_test_command(const char *args) {
     if (strcmp(sub, "STATUS") == 0) {
         radio_print_status();
         if (beacon_interval_ms > 0) {
-            cdc_printf("  test beacon: every %lu ms, next seq %lu\n",
-                (unsigned long)beacon_interval_ms, (unsigned long)beacon_seq);
+            cdc_printf("  test beacon: every %lu ms, %u B frames, next seq %lu\n",
+                (unsigned long)beacon_interval_ms, (unsigned)beacon_size, (unsigned long)beacon_seq);
         }
         return;
     }
@@ -107,12 +144,34 @@ void radio_test_command(const char *args) {
         return;
     }
 
+    if (strcmp(sub, "RESETSTATS") == 0) {
+        radio_reset_stats();
+        cdc_printf("Radio counters reset\n");
+        return;
+    }
+
+    if (strcmp(sub, "PRINT") == 0) {
+        next_token(rest, arg, sizeof(arg));
+        if (strcmp(arg, "ON") == 0) {
+            print_enabled = true;
+        } else if (strcmp(arg, "OFF") == 0) {
+            print_enabled = false;
+        } else {
+            cdc_printf("Usage: RADIO PRINT ON|OFF\n");
+            return;
+        }
+        cdc_printf("Received packet printing %s\n", print_enabled ? "on" : "off");
+        return;
+    }
+
     if (!test_allowed()) {
         cdc_printf("Radio command refused - not permitted right now\n");
         return;
     }
 
     if (strcmp(sub, "TX") == 0) {
+        // Raw bytes, not a protocol frame - for interop checks against
+        // other LoRa implementations.
         while (*rest == ' ') rest++;
         size_t len = strlen(rest);
         if (len == 0) {
@@ -132,23 +191,35 @@ void radio_test_command(const char *args) {
     }
 
     if (strcmp(sub, "BEACON") == 0) {
-        next_token(rest, arg, sizeof(arg));
+        rest = next_token(rest, arg, sizeof(arg));
         long ms;
 
         if (strcmp(arg, "OFF") == 0) {
             beacon_interval_ms = 0;
             cdc_printf("Test beacon off (%lu sent)\n", (unsigned long)beacon_seq);
-        } else if (parse_long(arg, BEACON_MIN_INTERVAL_MS, BEACON_MAX_INTERVAL_MS, &ms)) {
-            beacon_interval_ms = (uint32_t)ms;
-            next_beacon_us = time_us_64();
-            // Typical beacon is ~20 bytes - only a warning: sending
-            // back-to-back is a legitimate continuous-TX test.
-            uint32_t toa_ms = radio_time_on_air_us(20) / 1000;
-            cdc_printf("Test beacon every %ld ms (airtime ~%lu ms per packet)%s\n", ms,
-                (unsigned long)toa_ms, (uint32_t)ms <= toa_ms ? " - back-to-back" : "");
-        } else {
-            cdc_printf("Usage: RADIO BEACON <%d-%d ms>|OFF\n", BEACON_MIN_INTERVAL_MS, BEACON_MAX_INTERVAL_MS);
+            return;
         }
+        if (!parse_long(arg, BEACON_MIN_INTERVAL_MS, BEACON_MAX_INTERVAL_MS, &ms)) {
+            cdc_printf("Usage: RADIO BEACON <%d-%d ms> [%d-%d frame bytes]|OFF\n",
+                BEACON_MIN_INTERVAL_MS, BEACON_MAX_INTERVAL_MS, BEACON_DEFAULT_SIZE, RADIO_FRAME_MAX_SIZE);
+            return;
+        }
+
+        long size = BEACON_DEFAULT_SIZE;
+        char size_arg[TOKEN_MAX];
+        next_token(rest, size_arg, sizeof(size_arg));
+        if (size_arg[0] != '\0' && !parse_long(size_arg, BEACON_DEFAULT_SIZE, RADIO_FRAME_MAX_SIZE, &size)) {
+            cdc_printf("Frame size must be %d-%d bytes\n", BEACON_DEFAULT_SIZE, RADIO_FRAME_MAX_SIZE);
+            return;
+        }
+
+        beacon_interval_ms = (uint32_t)ms;
+        beacon_size = (uint8_t)size;
+        next_beacon_us = time_us_64();
+        // Only a warning: sending back-to-back is a legitimate continuous-TX test.
+        uint32_t toa_ms = radio_time_on_air_us(beacon_size) / 1000;
+        cdc_printf("Test beacon every %ld ms, %ld B frames (airtime %lu ms)%s\n", ms, size,
+            (unsigned long)toa_ms, (uint32_t)ms <= toa_ms ? " - back-to-back" : "");
         return;
     }
 
@@ -226,60 +297,7 @@ void radio_test_command(const char *args) {
     print_usage();
 }
 
-// Parses the sequence number out of an "SNTEST,<seq>,..." payload. The
-// payload isn't NUL-terminated, so this never reads past `len`.
-static bool parse_beacon_seq(const uint8_t *data, uint8_t len, uint32_t *seq) {
-    if (len <= BEACON_TAG_LEN || memcmp(data, BEACON_TAG, BEACON_TAG_LEN) != 0) {
-        return false;
-    }
-
-    uint64_t value = 0;
-    int digits = 0;
-    for (uint8_t i = BEACON_TAG_LEN; i < len && data[i] != ','; i++) {
-        if (data[i] < '0' || data[i] > '9' || digits >= 10) {
-            return false;
-        }
-        value = value * 10 + (uint64_t)(data[i] - '0');
-        digits++;
-    }
-
-    if (digits == 0 || value > UINT32_MAX) {
-        return false;
-    }
-
-    *seq = (uint32_t)value;
-    return true;
-}
-
-static void print_packet(const radio_packet_t *pkt) {
-    double snr = (double)pkt->snr_q4 / 4.0;
-    uint32_t seq;
-
-    if (parse_beacon_seq(pkt->data, pkt->len, &seq)) {
-        if (!rx_have_seq || seq < rx_next_seq) {
-            // First beacon heard, or the sender restarted its sequence.
-            if (rx_have_seq) {
-                cdc_printf("Beacon sequence restarted\n");
-            }
-            rx_have_seq = true;
-            rx_received = 0;
-            rx_lost = 0;
-        } else {
-            rx_lost += seq - rx_next_seq;
-        }
-        rx_received++;
-        rx_next_seq = seq + 1;
-
-        uint32_t total = rx_received + rx_lost;
-        uint32_t loss_permille = (uint32_t)(((uint64_t)rx_lost * 1000) / total);
-
-        cdc_printf("RX seq=%lu rssi=%d snr=%.2f ferr=%ld lost=%lu/%lu (%lu.%lu%%)\n",
-            (unsigned long)seq, (int)pkt->rssi_dbm, snr, (long)pkt->freq_error_hz,
-            (unsigned long)rx_lost, (unsigned long)total,
-            (unsigned long)(loss_permille / 10), (unsigned long)(loss_permille % 10));
-        return;
-    }
-
+static void print_preview(const radio_packet_t *pkt, double snr) {
     char preview[RX_PRINT_MAX + 1];
     uint8_t n = pkt->len < RX_PRINT_MAX ? pkt->len : RX_PRINT_MAX;
     for (uint8_t i = 0; i < n; i++) {
@@ -288,9 +306,57 @@ static void print_packet(const radio_packet_t *pkt) {
     }
     preview[n] = '\0';
 
-    cdc_printf("RX %u B rssi=%d snr=%.2f ferr=%ld \"%s\"%s\n",
+    cdc_printf("RX raw %u B rssi=%d snr=%.2f ferr=%ld \"%s\"%s\n",
         (unsigned)pkt->len, (int)pkt->rssi_dbm, snr, (long)pkt->freq_error_hz,
         preview, pkt->len > RX_PRINT_MAX ? "..." : "");
+}
+
+void radio_test_on_packet(const radio_packet_t *pkt) {
+    if (!print_enabled) return;
+
+    double snr = (double)pkt->snr_q4 / 4.0;
+
+    if (!pkt->crc_ok) {
+        cdc_printf("RX BAD-CRC %u B rssi=%d snr=%.2f\n", (unsigned)pkt->len, (int)pkt->rssi_dbm, snr);
+        return;
+    }
+
+    radio_frame_view_t v;
+    if (radio_frame_parse(pkt->data, pkt->len, &v) != RADIO_FRAME_OK) {
+        print_preview(pkt, snr);
+        return;
+    }
+
+    rl_test_t t;
+    if (v.hdr.type == RL_MSG_TEST && rl_test_decode(&t, v.payload, v.payload_len)) {
+        if (!rx_have_seq || t.test_seq < rx_next_seq) {
+            // First test frame heard, or the sender restarted its sequence.
+            if (rx_have_seq) {
+                cdc_printf("Test sequence restarted\n");
+            }
+            rx_have_seq = true;
+            rx_received = 0;
+            rx_lost = 0;
+        } else {
+            rx_lost += t.test_seq - rx_next_seq;
+        }
+        rx_received++;
+        rx_next_seq = t.test_seq + 1;
+
+        uint32_t total = rx_received + rx_lost;
+        uint32_t loss_permille = (uint32_t)(((uint64_t)rx_lost * 1000) / total);
+
+        cdc_printf("RX TEST seq=%lu %u B rssi=%d snr=%.2f ferr=%ld lost=%lu/%lu (%lu.%lu%%)\n",
+            (unsigned long)t.test_seq, (unsigned)pkt->len, (int)pkt->rssi_dbm, snr, (long)pkt->freq_error_hz,
+            (unsigned long)rx_lost, (unsigned long)total,
+            (unsigned long)(loss_permille / 10), (unsigned long)(loss_permille % 10));
+        return;
+    }
+
+    cdc_printf("RX frame type=0x%02X %s veh=%u seq=%u state=%u %u B rssi=%d snr=%.2f\n",
+        (unsigned)v.hdr.type, radio_frame_flags_dir(v.hdr.flags) == RADIO_FRAME_DIR_UP ? "up" : "down",
+        (unsigned)v.hdr.vehicle_id, (unsigned)v.hdr.seq, (unsigned)v.hdr.state,
+        (unsigned)pkt->len, (int)pkt->rssi_dbm, snr);
 }
 
 void radio_test_task(void) {
@@ -303,7 +369,7 @@ void radio_test_task(void) {
         if (s->tx_done != tx_done_baseline) {
             tx_pending = false;
             if (tx_pending_is_beacon) {
-                cdc_printf("TX seq=%lu %lu us (calculated %lu us)\n", (unsigned long)tx_pending_seq,
+                cdc_printf("TX TEST seq=%lu %lu us (calculated %lu us)\n", (unsigned long)tx_pending_seq,
                     (unsigned long)s->last_tx_measured_us, (unsigned long)s->last_tx_airtime_us);
             } else {
                 cdc_printf("TX done %lu us (calculated %lu us)\n",
@@ -319,22 +385,14 @@ void radio_test_task(void) {
             beacon_interval_ms = 0;
             cdc_printf("Test beacon stopped - no longer permitted\n");
         } else if (now >= next_beacon_us && !tx_pending && radio_is_ready()) {
-            char buf[40];
-            int len = snprintf(buf, sizeof(buf), BEACON_TAG "%lu,%lu",
-                (unsigned long)beacon_seq, (unsigned long)(now / 1000));
+            static uint8_t frame[RADIO_FRAME_MAX_SIZE];
+            int len = build_test_frame(frame, beacon_size, beacon_seq);
 
-            if (len > 0 && (size_t)len < sizeof(buf) && radio_send((const uint8_t *)buf, (uint8_t)len)) {
+            if (len > 0 && radio_send(frame, (uint8_t)len)) {
                 mark_tx_pending(true, beacon_seq);
                 beacon_seq++;
                 next_beacon_us = now + (uint64_t)beacon_interval_ms * 1000;
             }
         }
-    }
-
-    // Static, not on the stack - it's ~270 bytes and core0 only has the
-    // SDK's default 2KB stack.
-    static radio_packet_t pkt;
-    while (radio_receive(&pkt)) {
-        print_packet(&pkt);
     }
 }

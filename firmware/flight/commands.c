@@ -2,20 +2,183 @@
 #include "sensor_reset.h"
 #include "radio_test.h"
 #include "cdc_device.h"
+#include "fc_config.h"
+#include "telemetry.h"
+#include "mode_manager.h"
+#include "battery.h"
 
+#include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CMD_TOKEN_MAX 16
 
-// Flight computer command set: "RESET <SENSOR>" (e.g. "RESET GNSS") and
-// "RADIO ..." (handed whole to radio_test.c). More commands add another
-// branch here, not a new parser.
+static const char *next_word(const char *p, char *out, size_t cap) {
+    while (*p == ' ') p++;
+    size_t n = 0;
+    while (*p && *p != ' ') {
+        if (n + 1 < cap) out[n++] = *p;
+        p++;
+    }
+    out[n] = '\0';
+    while (*p == ' ') p++;
+    return p;
+}
+
+static bool parse_long(const char *s, long lo, long hi, long *out) {
+    if (*s == '\0') return false;
+    char *end;
+    long v = strtol(s, &end, 10);
+    if (*end != '\0' || v < lo || v > hi) return false;
+    *out = v;
+    return true;
+}
+
+static int hex_nibble(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static void config_show(void) {
+    const fc_config_t *a = fc_config_active();
+    const fc_config_t *s = fc_config_staged();
+    cdc_printf("Config (active / staged):\n");
+    cdc_printf("  vehicle   %u / %u\n", (unsigned)a->vehicle_id, (unsigned)s->vehicle_id);
+    cdc_printf("  callsign  %.10s / %.10s\n", a->callsign, s->callsign);
+    cdc_printf("  key       %s / %s\n", a->key_set ? "set" : "NOT SET", s->key_set ? "set" : "NOT SET");
+    cdc_printf("  beacon    %u s / %u s, power %d / %d dBm, rate %u / %u Hz, statusint %u / %u s\n",
+        (unsigned)a->beacon_interval_s, (unsigned)s->beacon_interval_s,
+        (int)a->tx_power_dbm, (int)s->tx_power_dbm,
+        (unsigned)a->flight_rate_hz, (unsigned)s->flight_rate_hz,
+        (unsigned)a->config_status_interval_s, (unsigned)s->config_status_interval_s);
+    cdc_printf("  boot      %u\n", (unsigned)a->boot_count);
+    if (memcmp(a, s, sizeof(*a)) != 0) {
+        cdc_printf("  staged changes take effect after CONFIG SAVE and a reboot\n");
+    }
+}
+
+// CONFIG SHOW | VEHICLE n | CALLSIGN x | KEY <64 hex>|CLEAR | BEACON s |
+// POWER dbm | RATE hz | STATUSINT s | SAVE
+static void config_command(const char *rest) {
+    char sub[CMD_TOKEN_MAX];
+    char arg[72];
+    rest = next_word(rest, sub, sizeof(sub));
+    next_word(rest, arg, sizeof(arg));
+
+    if (get_flight_mode() != CONFIG_MODE && get_flight_mode() != STANDBY_MODE && strcmp(sub, "SHOW") != 0) {
+        cdc_printf("Config changes refused - only in CONFIG or STANDBY\n");
+        return;
+    }
+
+    fc_config_t *s = fc_config_staged();
+    fc_config_t c = *s;
+    long v;
+
+    if (strcmp(sub, "SHOW") == 0 || sub[0] == '\0') {
+        config_show();
+        return;
+    } else if (strcmp(sub, "VEHICLE") == 0 && parse_long(arg, 1, 254, &v)) {
+        c.vehicle_id = (uint8_t)v;
+    } else if (strcmp(sub, "CALLSIGN") == 0 && arg[0] && strlen(arg) <= FC_CALLSIGN_LEN) {
+        memset(c.callsign, 0, sizeof(c.callsign));
+        for (size_t i = 0; arg[i]; i++) c.callsign[i] = (char)toupper((unsigned char)arg[i]);
+    } else if (strcmp(sub, "KEY") == 0 && strcmp(arg, "CLEAR") == 0) {
+        memset(c.auth_key, 0, sizeof(c.auth_key));
+        c.key_set = false;
+    } else if (strcmp(sub, "KEY") == 0 && strlen(arg) == 2 * CMD_AUTH_KEY_LEN) {
+        for (int i = 0; i < CMD_AUTH_KEY_LEN; i++) {
+            int hi = hex_nibble(arg[2 * i]), lo = hex_nibble(arg[2 * i + 1]);
+            if (hi < 0 || lo < 0) {
+                cdc_printf("Key must be exactly 64 hex digits\n");
+                return;
+            }
+            c.auth_key[i] = (uint8_t)((hi << 4) | lo);
+        }
+        c.key_set = true;
+    } else if (strcmp(sub, "BEACON") == 0 && parse_long(arg, 1, 3600, &v)) {
+        c.beacon_interval_s = (uint16_t)v;
+    } else if (strcmp(sub, "POWER") == 0 && parse_long(arg, 2, 20, &v)) {
+        c.tx_power_dbm = (int8_t)v;
+    } else if (strcmp(sub, "RATE") == 0 && parse_long(arg, 1, 6, &v)) {
+        c.flight_rate_hz = (uint8_t)v;
+    } else if (strcmp(sub, "STATUSINT") == 0 && parse_long(arg, 0, 3600, &v)) {
+        c.config_status_interval_s = (uint16_t)v;
+    } else if (strcmp(sub, "SAVE") == 0) {
+        cdc_printf(fc_config_save() ? "Config saved - reboot to apply\n" : "Config save FAILED\n");
+        return;
+    } else {
+        cdc_printf("CONFIG SHOW | VEHICLE <1-254> | CALLSIGN <max 10> | KEY <64 hex>|CLEAR\n");
+        cdc_printf("CONFIG BEACON <1-3600 s> | POWER <2-20> | RATE <1-6 Hz> | STATUSINT <0-3600 s> | SAVE\n");
+        return;
+    }
+
+    *s = c;
+    cdc_printf("Staged - CONFIG SAVE then reboot to apply\n");
+}
+
+static bool mode_from_name(const char *name, enum FlightMode *out) {
+    static const struct { const char *name; enum FlightMode mode; } MODES[] = {
+        { "CONFIG", CONFIG_MODE }, { "STANDBY", STANDBY_MODE }, { "ARMED", ARMED_MODE },
+        { "ASCENT", ASCENT_MODE }, { "DESCENT", DESCENT_MODE }, { "RECOVERY", RECOVERY_MODE },
+    };
+    for (size_t i = 0; i < sizeof(MODES) / sizeof(MODES[0]); i++) {
+        if (strcmp(MODES[i].name, name) == 0) {
+            *out = MODES[i].mode;
+            return true;
+        }
+    }
+    return false;
+}
+
+// Flight computer command set. More commands add another branch here,
+// not a new parser.
 void usb_command_handle_line(const char *line) {
     const char *rest;
 
     if ((rest = usb_command_match(line, "RADIO")) != NULL) {
         radio_test_command(rest);
+        return;
+    }
+
+    if ((rest = usb_command_match(line, "CONFIG")) != NULL) {
+        config_command(rest);
+        return;
+    }
+
+    if (usb_command_match(line, "BATT") != NULL) {
+        battery_print_status();
+        return;
+    }
+
+    if ((rest = usb_command_match(line, "TELEM")) != NULL) {
+        char arg[CMD_TOKEN_MAX];
+        next_word(rest, arg, sizeof(arg));
+        if (strcmp(arg, "ON") == 0) telemetry_set_enabled(true);
+        else if (strcmp(arg, "OFF") == 0) telemetry_set_enabled(false);
+        else if (strcmp(arg, "STATUS") != 0 && arg[0] != '\0') {
+            cdc_printf("TELEM ON | OFF | STATUS\n");
+            return;
+        }
+        telemetry_print_status();
+        return;
+    }
+
+    // Bench testing only: forces a flight state so the downlink schedule,
+    // profile switching and recovery beacon can be exercised on the ground.
+    // Bypasses every flight-logic check, including the arm gate.
+    if ((rest = usb_command_match(line, "MODE")) != NULL) {
+        char arg[CMD_TOKEN_MAX];
+        next_word(rest, arg, sizeof(arg));
+        enum FlightMode m;
+        if (!mode_from_name(arg, &m)) {
+            cdc_printf("MODE CONFIG|STANDBY|ARMED|ASCENT|DESCENT|RECOVERY (bench testing only)\n");
+            return;
+        }
+        set_flight_mode(m);
+        cdc_printf("Flight mode forced to %s - bench testing only\n", arg);
         return;
     }
 

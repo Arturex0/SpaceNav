@@ -105,6 +105,8 @@ static radio_packet_t rx_queue[RADIO_RX_QUEUE_LEN];
 static uint8_t rx_head  = 0;
 static uint8_t rx_count = 0;
 
+static bool forward_bad = false;
+
 static void begin_recovery(uint64_t now, const char *reason);
 
 // ---------------------------------------------------------------------------
@@ -336,9 +338,10 @@ static bool self_test(void) {
 static void handle_rx_done(uint8_t flags, uint64_t now) {
     sx127x_clear_irq_flags(&dev, flags);
 
-    if (flags & SX127X_IRQ_CRC_ERROR) {
+    bool crc_error = (flags & SX127X_IRQ_CRC_ERROR) != 0;
+    if (crc_error) {
         stats.rx_crc_errors++;
-        return;
+        if (!forward_bad) return;
     }
 
     if (rx_count >= RADIO_RX_QUEUE_LEN) {
@@ -353,9 +356,10 @@ static void handle_rx_done(uint8_t flags, uint64_t now) {
     // A header that claims "no CRC" means the modem never checked the
     // payload at all - possibly a corrupted header, possibly another
     // system's traffic. Either way the data can't be trusted.
-    if (dev.config.crc_on && !info.crc_present) {
+    bool no_crc = dev.config.crc_on && !info.crc_present;
+    if (no_crc) {
         stats.rx_no_crc++;
-        return;
+        if (!forward_bad) return;
     }
 
     slot->len           = n;
@@ -363,7 +367,11 @@ static void handle_rx_done(uint8_t flags, uint64_t now) {
     slot->snr_q4        = info.snr_q4;
     slot->freq_error_hz = info.freq_error_hz;
     slot->rx_time_us    = now;
+    slot->profile       = (uint8_t)profile;
+    slot->crc_ok        = !crc_error && !no_crc;
     rx_count++;
+
+    if (!slot->crc_ok) return; // forwarded for diagnostics only - not a valid packet
 
     stats.rx_packets++;
     stats.last_rssi_dbm      = info.rssi_dbm;
@@ -527,6 +535,12 @@ void radio_task(void) {
 
     uint64_t now = time_us_64();
 
+    static uint64_t last_call_us = 0;
+    if (last_call_us != 0 && now - last_call_us > stats.max_task_gap_us) {
+        stats.max_task_gap_us = (uint32_t)(now - last_call_us);
+    }
+    last_call_us = now;
+
     switch (state) {
         case RADIO_STATE_FAULT:
             if (now >= next_recovery_us) {
@@ -615,6 +629,22 @@ bool radio_receive(radio_packet_t *out) {
     rx_head = (uint8_t)((rx_head + 1) % RADIO_RX_QUEUE_LEN);
     rx_count--;
     return true;
+}
+
+void radio_set_forward_bad(bool enabled) {
+    forward_bad = enabled;
+}
+
+bool radio_rx_in_progress(void) {
+    if (state != RADIO_STATE_LISTEN) {
+        return false;
+    }
+    uint8_t flags = sx127x_get_irq_flags(&dev);
+    return (flags & SX127X_IRQ_VALID_HEADER) && !(flags & SX127X_IRQ_RX_DONE);
+}
+
+void radio_reset_stats(void) {
+    memset(&stats, 0, sizeof(stats));
 }
 
 void radio_set_rest_mode(radio_rest_t rest) {
@@ -789,6 +819,9 @@ void radio_print_status(void) {
 
     cdc_printf("  last rx: rssi=%d dBm snr=%.2f dB freq_err=%ld Hz\n",
         (int)stats.last_rssi_dbm, (double)stats.last_snr_q4 / 4.0, (long)stats.last_freq_error_hz);
+
+    cdc_printf("  main loop: longest gap between radio_task() calls %lu us\n",
+        (unsigned long)stats.max_task_gap_us);
 
     cdc_printf("  health: mismatches=%lu recoveries=%lu ok=%lu failed=%lu\n",
         (unsigned long)stats.config_mismatches, (unsigned long)stats.recoveries_started,

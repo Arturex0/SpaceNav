@@ -1,0 +1,11 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- Announces the ground station on the local network (mDNS / Bonjour).
+     Installed as /etc/avahi/services/spacenav-station.service. -->
+<service-group>
+  <name replace-wildcards="yes">SpaceNav ground station on %h</name>
+  <service>
+    <type>_spacenav._tcp</type>
+    <port>8765</port>
+  </service>
+</service-group>

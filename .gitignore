@@ -6,3 +6,11 @@ build/*
 
 .vscode/
 .DS_Store
+
+# Host test and Python artefacts
+tests/host/build/
+__pycache__/
+*.egg-info/
+
+# Python virtual environment (docs/setup.md)
+.venv/

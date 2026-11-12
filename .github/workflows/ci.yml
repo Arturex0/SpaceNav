@@ -1,0 +1,23 @@
+# Host-side checks: generated code is up to date, the C protocol/radio
+# tests pass under sanitizers, and the Python ground tests pass.
+# (Firmware builds need the pico-sdk and an ARM toolchain - not run here.)
+name: ci
+
+on: [push, pull_request]
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generated code is up to date
+        run: python3 tools/protogen/protogen.py --check
+      - name: C host tests (ASan + UBSan)
+        run: make -C tests/host CC=clang
+      - name: Python test dependencies
+        run: python3 -m pip install "websockets>=13"
+      - name: Python ground tests
+        run: PYTHONPATH=ground:ground/tests python3 -m unittest discover -s ground/tests -v

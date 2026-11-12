@@ -282,7 +282,10 @@ uint32_t crc32_slicing8(uint32_t crc, const uint8_t *buf, size_t len) {
 
     // Process 8 bytes at a time
     while (len >= 8) {
-        crc ^= *(uint32_t *)buf;
+        // Assembled byte by byte rather than *(uint32_t *)buf: the
+        // Cortex-M0+ faults on an unaligned 32-bit load, and callers pass
+        // arbitrary offsets. Same value as the little-endian load it replaces.
+        crc ^= (uint32_t)buf[0] | ((uint32_t)buf[1] << 8) | ((uint32_t)buf[2] << 16) | ((uint32_t)buf[3] << 24);
 
         uint32_t b0 = buf[4];
         uint32_t b1 = buf[5];
@@ -308,5 +311,15 @@ uint32_t crc32_slicing8(uint32_t crc, const uint8_t *buf, size_t len) {
         crc = crc32_table[0][(crc ^ *buf++) & 0xFF] ^ (crc >> 8);
     }
 
+    return ~crc;
+}
+
+
+uint32_t crc32_ieee(const uint8_t *buf, size_t len) {
+    // Bytewise with crc32_table[0], the standard reflected 0xEDB88320 table.
+    uint32_t crc = 0xFFFFFFFFu;
+    while (len--) {
+        crc = crc32_table[0][(crc ^ *buf++) & 0xFF] ^ (crc >> 8);
+    }
     return ~crc;
 }

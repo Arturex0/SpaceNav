@@ -54,6 +54,8 @@ typedef struct {
     int8_t   snr_q4;          // 0.25dB steps
     int32_t  freq_error_hz;
     uint64_t rx_time_us;      // time_us_64() when the packet was pulled from the radio
+    uint8_t  profile;         // radio_profile_t it was received on
+    bool     crc_ok;          // false only for packets queued by radio_set_forward_bad()
 } radio_packet_t;
 
 typedef struct {
@@ -74,6 +76,9 @@ typedef struct {
     int16_t  last_rssi_dbm;
     int8_t   last_snr_q4;
     int32_t  last_freq_error_hz;
+    // Longest time between two radio_task() calls - how late the radio
+    // can be serviced (e.g. to go back to listening after a transmission).
+    uint32_t max_task_gap_us;
 } radio_stats_t;
 
 // Boot-time bring-up (POST): hardware reset, chip probe, full configure +
@@ -113,6 +118,19 @@ uint32_t radio_open_rx_window(uint32_t timeout_ms);
 
 // Pops the oldest received packet. False if none waiting.
 bool radio_receive(radio_packet_t *out);
+
+// Diagnostics: also queue packets that failed the LoRa payload CRC (or
+// whose header claimed no CRC), with crc_ok = false. Off by default - no
+// consumer should ever act on their contents. Still counted as before.
+void radio_set_forward_bad(bool enabled);
+
+// True while a packet is being received in LISTEN (valid header seen, not
+// yet complete) - lets a caller hold off a transmission that would cut it
+// off. One SPI read; false in every other state.
+bool radio_rx_in_progress(void);
+
+// Zeroes the counters in radio_get_stats().
+void radio_reset_stats(void);
 
 // Applied immediately if the radio is resting, otherwise as soon as the
 // current transmission / RX window finishes.

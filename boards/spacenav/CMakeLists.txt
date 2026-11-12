@@ -3,6 +3,7 @@
 # the linking firmware's own definitions.
 add_library(spacenav_board INTERFACE)
 target_sources(spacenav_board INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/battery.c
     ${CMAKE_CURRENT_LIST_DIR}/bno055.c
     ${CMAKE_CURRENT_LIST_DIR}/bno055_support.c
     ${CMAKE_CURRENT_LIST_DIR}/buzzer.c
@@ -31,6 +32,7 @@ target_link_libraries(spacenav_board INTERFACE
     minmea
     pico_stdlib
     pico_sync
+    hardware_adc
     hardware_gpio
     hardware_spi
     hardware_i2c

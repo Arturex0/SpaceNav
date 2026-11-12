@@ -1,0 +1,33 @@
+# The SpaceNav ground station service. Installed by ground/deploy/install.sh.
+#   sudo systemctl status spacenav-station
+#   journalctl -u spacenav-station -f
+[Unit]
+Description=SpaceNav ground station
+After=network.target
+
+[Service]
+Type=simple
+User=spacenav
+Group=spacenav
+SupplementaryGroups=dialout
+ExecStart=/opt/spacenav/venv/bin/spacenav-station --config /etc/spacenav/station.toml
+Restart=always
+RestartSec=3
+
+# /var/lib/spacenav: recordings and the uplink counter. Group-readable, so
+# members of the spacenav group can copy recordings off.
+StateDirectory=spacenav
+StateDirectoryMode=0750
+UMask=0027
+
+# Setting the clock (from the station GPS or a connected laptop) is the
+# only privilege it needs: the Pi has no battery-backed clock.
+AmbientCapabilities=CAP_SYS_TIME
+CapabilityBoundingSet=CAP_SYS_TIME
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

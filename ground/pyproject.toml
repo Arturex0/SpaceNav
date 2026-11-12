@@ -1,0 +1,29 @@
+[project]
+name = "spacenav-ground"
+version = "0.2.0"
+description = "SpaceNav ground software: protocol codecs, device link client, station core"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# Talking to real hardware, and to a ground station over the network.
+# The protocol code, station core and most tests need nothing.
+serial = ["pyserial>=3.5", "websockets>=13"]
+# The desktop app (spacenav-app).
+gui = ["pyserial>=3.5", "websockets>=13", "PySide6>=6.6", "pyqtgraph>=0.13", "numpy"]
+# The ground station service on the Pi (spacenav-station).
+station = ["pyserial>=3.5", "websockets>=13"]
+
+[project.scripts]
+spacenav = "spacenav_ground.cli:main"
+spacenav-station = "spacenav_ground.station.service:main"
+
+[project.gui-scripts]
+spacenav-app = "spacenav_ground.app.main_window:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["spacenav_ground*"]

@@ -1,0 +1,750 @@
+{
+ "protocol": "device_link",
+ "module": "device_link_msgs",
+ "vectors": [
+  {
+   "shape": "header",
+   "class": "Header",
+   "variant": "pattern",
+   "fields": {
+    "type": 237,
+    "flags": 38,
+    "seq": 56262
+   },
+   "bytes_fields": [],
+   "hex": "ed26c6db"
+  },
+  {
+   "shape": "header",
+   "class": "Header",
+   "variant": "min",
+   "fields": {
+    "type": 0,
+    "flags": 0,
+    "seq": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000"
+  },
+  {
+   "shape": "header",
+   "class": "Header",
+   "variant": "max",
+   "fields": {
+    "type": 255,
+    "flags": 255,
+    "seq": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff"
+  },
+  {
+   "shape": "error_payload",
+   "class": "ErrorPayload",
+   "variant": "pattern",
+   "fields": {
+    "code": 72
+   },
+   "bytes_fields": [],
+   "hex": "48"
+  },
+  {
+   "shape": "error_payload",
+   "class": "ErrorPayload",
+   "variant": "min",
+   "fields": {
+    "code": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "error_payload",
+   "class": "ErrorPayload",
+   "variant": "max",
+   "fields": {
+    "code": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "device_status",
+   "class": "DeviceStatus",
+   "variant": "pattern",
+   "fields": {
+    "device_time_us": 6045260050602904728,
+    "faults": 4011639569,
+    "usb_events_dropped": 7761,
+    "radio_state": 138,
+    "profile": 220,
+    "tx_power_dbm": 105,
+    "rest_mode": 238,
+    "auto_follow": 176,
+    "tx_started": 1917231495,
+    "tx_done": 2489423239,
+    "tx_timeouts": 4103758117,
+    "rx_packets": 1868090046,
+    "rx_crc_errors": 2243224865,
+    "rx_no_crc": 176227000,
+    "rx_dropped": 3718191827,
+    "recoveries": 2018068115
+   },
+   "bytes_fields": [],
+   "hex": "98cc0ba3fc13e55311c31cef511e8adc69eeb087a146728795619425619af4beca586f21e5b485b802810ad31a9fdd93464978"
+  },
+  {
+   "shape": "device_status",
+   "class": "DeviceStatus",
+   "variant": "min",
+   "fields": {
+    "device_time_us": 0,
+    "faults": 0,
+    "usb_events_dropped": 0,
+    "radio_state": 0,
+    "profile": 0,
+    "tx_power_dbm": -128,
+    "rest_mode": 0,
+    "auto_follow": 0,
+    "tx_started": 0,
+    "tx_done": 0,
+    "tx_timeouts": 0,
+    "rx_packets": 0,
+    "rx_crc_errors": 0,
+    "rx_no_crc": 0,
+    "rx_dropped": 0,
+    "recoveries": 0
+   },
+   "bytes_fields": [],
+   "hex": "000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "shape": "device_status",
+   "class": "DeviceStatus",
+   "variant": "max",
+   "fields": {
+    "device_time_us": 18446744073709551615,
+    "faults": 4294967295,
+    "usb_events_dropped": 65535,
+    "radio_state": 255,
+    "profile": 255,
+    "tx_power_dbm": 127,
+    "rest_mode": 255,
+    "auto_follow": 255,
+    "tx_started": 4294967295,
+    "tx_done": 4294967295,
+    "tx_timeouts": 4294967295,
+    "rx_packets": 4294967295,
+    "rx_crc_errors": 4294967295,
+    "rx_no_crc": 4294967295,
+    "rx_dropped": 4294967295,
+    "recoveries": 4294967295
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffffffffffffffffff7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "shape": "get_info_resp",
+   "class": "GetInfoResp",
+   "variant": "pattern",
+   "fields": {
+    "device_type": 245,
+    "fw_version": 37625,
+    "link_major": 99,
+    "link_minor": 133,
+    "radio_major": 95,
+    "radio_minor": 119,
+    "unique_id": "688db2d7fc21466b",
+    "capabilities": 3146967173,
+    "max_message": 46297
+   },
+   "bytes_fields": [
+    "unique_id"
+   ],
+   "hex": "f5f99263855f77688db2d7fc21466b85e892bbd9b4"
+  },
+  {
+   "shape": "get_info_resp",
+   "class": "GetInfoResp",
+   "variant": "min",
+   "fields": {
+    "device_type": 0,
+    "fw_version": 0,
+    "link_major": 0,
+    "link_minor": 0,
+    "radio_major": 0,
+    "radio_minor": 0,
+    "unique_id": "0000000000000000",
+    "capabilities": 0,
+    "max_message": 0
+   },
+   "bytes_fields": [
+    "unique_id"
+   ],
+   "hex": "000000000000000000000000000000000000000000"
+  },
+  {
+   "shape": "get_info_resp",
+   "class": "GetInfoResp",
+   "variant": "max",
+   "fields": {
+    "device_type": 255,
+    "fw_version": 65535,
+    "link_major": 255,
+    "link_minor": 255,
+    "radio_major": 255,
+    "radio_minor": 255,
+    "unique_id": "ffffffffffffffff",
+    "capabilities": 4294967295,
+    "max_message": 65535
+   },
+   "bytes_fields": [
+    "unique_id"
+   ],
+   "hex": "ffffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "shape": "ping_req",
+   "class": "PingReq",
+   "variant": "pattern",
+   "fields": {
+    "host_time": 8663255173366824668
+   },
+   "bytes_fields": [],
+   "hex": "dc3e1827ae103a78"
+  },
+  {
+   "shape": "ping_req",
+   "class": "PingReq",
+   "variant": "min",
+   "fields": {
+    "host_time": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000000000000000"
+  },
+  {
+   "shape": "ping_req",
+   "class": "PingReq",
+   "variant": "max",
+   "fields": {
+    "host_time": 18446744073709551615
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffff"
+  },
+  {
+   "shape": "ping_resp",
+   "class": "PingResp",
+   "variant": "pattern",
+   "fields": {
+    "host_time": 18439530483081347187,
+    "device_time_us": 6954309282697940539
+   },
+   "bytes_fields": [],
+   "hex": "73000d0d475fe6ff3b8e697572ab8260"
+  },
+  {
+   "shape": "ping_resp",
+   "class": "PingResp",
+   "variant": "min",
+   "fields": {
+    "host_time": 0,
+    "device_time_us": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000000000000000000000000000"
+  },
+  {
+   "shape": "ping_resp",
+   "class": "PingResp",
+   "variant": "max",
+   "fields": {
+    "host_time": 18446744073709551615,
+    "device_time_us": 18446744073709551615
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffffffffffffffffff"
+  },
+  {
+   "shape": "enter_bootloader_req",
+   "class": "EnterBootloaderReq",
+   "variant": "pattern",
+   "fields": {
+    "magic": 2996412104
+   },
+   "bytes_fields": [],
+   "hex": "c89e99b2"
+  },
+  {
+   "shape": "enter_bootloader_req",
+   "class": "EnterBootloaderReq",
+   "variant": "min",
+   "fields": {
+    "magic": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000"
+  },
+  {
+   "shape": "enter_bootloader_req",
+   "class": "EnterBootloaderReq",
+   "variant": "max",
+   "fields": {
+    "magic": 4294967295
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff"
+  },
+  {
+   "shape": "set_profile_req",
+   "class": "SetProfileReq",
+   "variant": "pattern",
+   "fields": {
+    "profile": 74
+   },
+   "bytes_fields": [],
+   "hex": "4a"
+  },
+  {
+   "shape": "set_profile_req",
+   "class": "SetProfileReq",
+   "variant": "min",
+   "fields": {
+    "profile": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "set_profile_req",
+   "class": "SetProfileReq",
+   "variant": "max",
+   "fields": {
+    "profile": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "set_tx_power_req",
+   "class": "SetTxPowerReq",
+   "variant": "pattern",
+   "fields": {
+    "dbm": 103
+   },
+   "bytes_fields": [],
+   "hex": "67"
+  },
+  {
+   "shape": "set_tx_power_req",
+   "class": "SetTxPowerReq",
+   "variant": "min",
+   "fields": {
+    "dbm": -128
+   },
+   "bytes_fields": [],
+   "hex": "80"
+  },
+  {
+   "shape": "set_tx_power_req",
+   "class": "SetTxPowerReq",
+   "variant": "max",
+   "fields": {
+    "dbm": 127
+   },
+   "bytes_fields": [],
+   "hex": "7f"
+  },
+  {
+   "shape": "set_rest_mode_req",
+   "class": "SetRestModeReq",
+   "variant": "pattern",
+   "fields": {
+    "mode": 60
+   },
+   "bytes_fields": [],
+   "hex": "3c"
+  },
+  {
+   "shape": "set_rest_mode_req",
+   "class": "SetRestModeReq",
+   "variant": "min",
+   "fields": {
+    "mode": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "set_rest_mode_req",
+   "class": "SetRestModeReq",
+   "variant": "max",
+   "fields": {
+    "mode": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "set_auto_follow_req",
+   "class": "SetAutoFollowReq",
+   "variant": "pattern",
+   "fields": {
+    "enabled": 219,
+    "vehicle_id": 205
+   },
+   "bytes_fields": [],
+   "hex": "dbcd"
+  },
+  {
+   "shape": "set_auto_follow_req",
+   "class": "SetAutoFollowReq",
+   "variant": "min",
+   "fields": {
+    "enabled": 0,
+    "vehicle_id": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000"
+  },
+  {
+   "shape": "set_auto_follow_req",
+   "class": "SetAutoFollowReq",
+   "variant": "max",
+   "fields": {
+    "enabled": 255,
+    "vehicle_id": 255
+   },
+   "bytes_fields": [],
+   "hex": "ffff"
+  },
+  {
+   "shape": "transmit_req",
+   "class": "TransmitReq",
+   "variant": "pattern",
+   "fields": {
+    "timing": 218,
+    "vehicle_id": 166,
+    "expire_ms": 42145,
+    "frame": "a6b1bcc7d2dde8f3fe09141f2a35404b56616c77828d98a3aeb9c4cfdae5f0fb06111c27323d48535e69747f8a95a0abb6c1ccd7e2edf8030e19242f3a45505b66717c87929da8b3bec9d4dfeaf5000b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a55606b76818c97a2adb8c3ced9e4effa0510"
+   },
+   "bytes_fields": [
+    "frame"
+   ],
+   "hex": "daa6a1a47fa6b1bcc7d2dde8f3fe09141f2a35404b56616c77828d98a3aeb9c4cfdae5f0fb06111c27323d48535e69747f8a95a0abb6c1ccd7e2edf8030e19242f3a45505b66717c87929da8b3bec9d4dfeaf5000b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a55606b76818c97a2adb8c3ced9e4effa0510"
+  },
+  {
+   "shape": "transmit_req",
+   "class": "TransmitReq",
+   "variant": "min",
+   "fields": {
+    "timing": 0,
+    "vehicle_id": 0,
+    "expire_ms": 0,
+    "frame": ""
+   },
+   "bytes_fields": [
+    "frame"
+   ],
+   "hex": "0000000000"
+  },
+  {
+   "shape": "transmit_req",
+   "class": "TransmitReq",
+   "variant": "max",
+   "fields": {
+    "timing": 255,
+    "vehicle_id": 255,
+    "expire_ms": 65535,
+    "frame": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
+   },
+   "bytes_fields": [
+    "frame"
+   ],
+   "hex": "ffffffffffa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
+  },
+  {
+   "shape": "transmit_resp",
+   "class": "TransmitResp",
+   "variant": "pattern",
+   "fields": {
+    "tx_id": 16009
+   },
+   "bytes_fields": [],
+   "hex": "893e"
+  },
+  {
+   "shape": "transmit_resp",
+   "class": "TransmitResp",
+   "variant": "min",
+   "fields": {
+    "tx_id": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000"
+  },
+  {
+   "shape": "transmit_resp",
+   "class": "TransmitResp",
+   "variant": "max",
+   "fields": {
+    "tx_id": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffff"
+  },
+  {
+   "shape": "cancel_tx_req",
+   "class": "CancelTxReq",
+   "variant": "pattern",
+   "fields": {
+    "tx_id": 8845
+   },
+   "bytes_fields": [],
+   "hex": "8d22"
+  },
+  {
+   "shape": "cancel_tx_req",
+   "class": "CancelTxReq",
+   "variant": "min",
+   "fields": {
+    "tx_id": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000"
+  },
+  {
+   "shape": "cancel_tx_req",
+   "class": "CancelTxReq",
+   "variant": "max",
+   "fields": {
+    "tx_id": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffff"
+  },
+  {
+   "shape": "open_rx_window_req",
+   "class": "OpenRxWindowReq",
+   "variant": "pattern",
+   "fields": {
+    "ms": 29277
+   },
+   "bytes_fields": [],
+   "hex": "5d72"
+  },
+  {
+   "shape": "open_rx_window_req",
+   "class": "OpenRxWindowReq",
+   "variant": "min",
+   "fields": {
+    "ms": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000"
+  },
+  {
+   "shape": "open_rx_window_req",
+   "class": "OpenRxWindowReq",
+   "variant": "max",
+   "fields": {
+    "ms": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffff"
+  },
+  {
+   "shape": "open_rx_window_resp",
+   "class": "OpenRxWindowResp",
+   "variant": "pattern",
+   "fields": {
+    "effective_ms": 60400
+   },
+   "bytes_fields": [],
+   "hex": "f0eb"
+  },
+  {
+   "shape": "open_rx_window_resp",
+   "class": "OpenRxWindowResp",
+   "variant": "min",
+   "fields": {
+    "effective_ms": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000"
+  },
+  {
+   "shape": "open_rx_window_resp",
+   "class": "OpenRxWindowResp",
+   "variant": "max",
+   "fields": {
+    "effective_ms": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffff"
+  },
+  {
+   "shape": "set_rx_forward_bad_req",
+   "class": "SetRxForwardBadReq",
+   "variant": "pattern",
+   "fields": {
+    "enabled": 108
+   },
+   "bytes_fields": [],
+   "hex": "6c"
+  },
+  {
+   "shape": "set_rx_forward_bad_req",
+   "class": "SetRxForwardBadReq",
+   "variant": "min",
+   "fields": {
+    "enabled": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "set_rx_forward_bad_req",
+   "class": "SetRxForwardBadReq",
+   "variant": "max",
+   "fields": {
+    "enabled": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "rx_frame_evt",
+   "class": "RxFrameEvt",
+   "variant": "pattern",
+   "fields": {
+    "rx_time_us": 6667267029962582258,
+    "profile": 132,
+    "rssi_dbm": -4203,
+    "snr_q4": -78,
+    "freq_error_hz": 838591845,
+    "status": 89,
+    "frame": "cad5e0ebf6010c17222d38434e59646f7a85909ba6b1bcc7d2dde8f3fe09141f2a35404b56616c77828d98a3aeb9c4cfdae5f0fb06111c27323d48535e69747f8a95a0abb6c1ccd7e2edf8030e19242f3a45505b66717c87929da8b3bec9d4dfeaf5000b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e2934"
+   },
+   "bytes_fields": [
+    "frame"
+   ],
+   "hex": "f2e897ff09e4865c8495efb265e5fb31597fcad5e0ebf6010c17222d38434e59646f7a85909ba6b1bcc7d2dde8f3fe09141f2a35404b56616c77828d98a3aeb9c4cfdae5f0fb06111c27323d48535e69747f8a95a0abb6c1ccd7e2edf8030e19242f3a45505b66717c87929da8b3bec9d4dfeaf5000b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e2934"
+  },
+  {
+   "shape": "rx_frame_evt",
+   "class": "RxFrameEvt",
+   "variant": "min",
+   "fields": {
+    "rx_time_us": 0,
+    "profile": 0,
+    "rssi_dbm": -32768,
+    "snr_q4": -128,
+    "freq_error_hz": -2147483648,
+    "status": 0,
+    "frame": ""
+   },
+   "bytes_fields": [
+    "frame"
+   ],
+   "hex": "000000000000000000008080000000800000"
+  },
+  {
+   "shape": "rx_frame_evt",
+   "class": "RxFrameEvt",
+   "variant": "max",
+   "fields": {
+    "rx_time_us": 18446744073709551615,
+    "profile": 255,
+    "rssi_dbm": 32767,
+    "snr_q4": 127,
+    "freq_error_hz": 2147483647,
+    "status": 255,
+    "frame": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
+   },
+   "bytes_fields": [
+    "frame"
+   ],
+   "hex": "ffffffffffffffffffff7f7fffffff7fffffa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
+  },
+  {
+   "shape": "tx_result_evt",
+   "class": "TxResultEvt",
+   "variant": "pattern",
+   "fields": {
+    "tx_id": 25406,
+    "result": 162,
+    "airtime_calc_us": 1234003723,
+    "airtime_measured_us": 1740529217,
+    "tx_end_us": 16033897282913530648
+   },
+   "bytes_fields": [],
+   "hex": "3e63a20b678d49415ebe67187329a9a0d883de"
+  },
+  {
+   "shape": "tx_result_evt",
+   "class": "TxResultEvt",
+   "variant": "min",
+   "fields": {
+    "tx_id": 0,
+    "result": 0,
+    "airtime_calc_us": 0,
+    "airtime_measured_us": 0,
+    "tx_end_us": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000000000000000000000000000000000"
+  },
+  {
+   "shape": "tx_result_evt",
+   "class": "TxResultEvt",
+   "variant": "max",
+   "fields": {
+    "tx_id": 65535,
+    "result": 255,
+    "airtime_calc_us": 4294967295,
+    "airtime_measured_us": 4294967295,
+    "tx_end_us": 18446744073709551615
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "shape": "radio_event_evt",
+   "class": "RadioEventEvt",
+   "variant": "pattern",
+   "fields": {
+    "kind": 35,
+    "value": 192,
+    "cause": 2
+   },
+   "bytes_fields": [],
+   "hex": "23c002"
+  },
+  {
+   "shape": "radio_event_evt",
+   "class": "RadioEventEvt",
+   "variant": "min",
+   "fields": {
+    "kind": 0,
+    "value": 0,
+    "cause": 0
+   },
+   "bytes_fields": [],
+   "hex": "000000"
+  },
+  {
+   "shape": "radio_event_evt",
+   "class": "RadioEventEvt",
+   "variant": "max",
+   "fields": {
+    "kind": 255,
+    "value": 255,
+    "cause": 255
+   },
+   "bytes_fields": [],
+   "hex": "ffffff"
+  }
+ ]
+}

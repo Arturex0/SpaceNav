@@ -1,0 +1,23 @@
+# SpaceNav ground station settings (/etc/spacenav/station.toml).
+# After changing anything:  sudo systemctl restart spacenav-station
+# Every setting is described in docs/ground-station-service.md.
+
+# The vehicle key commands are signed with - the same key as on the flight
+# computer. Without it the station can watch but not command.
+key_file = "/etc/spacenav/vehicle1.key"
+
+# Listen on every network, port 8765.
+listen = "0.0.0.0"
+port = 8765
+
+# Who may send commands; everyone else can only watch. The Pi itself (which
+# includes SSH tunnels into it) and the station's own Wi-Fi network.
+command_from = ["127.0.0.0/8", "::1/128", "192.168.4.0/24"]
+
+# The modem's link port. Unset: whichever modem (or handheld) is plugged in.
+# modem = "/dev/spacenav/modem-link"
+
+# The station's own GPS receiver (NMEA over a serial port): the station's
+# position for pointing, and the time (the Pi has no battery-backed clock).
+# gps = "/dev/serial0"
+# gps_baud = 9600

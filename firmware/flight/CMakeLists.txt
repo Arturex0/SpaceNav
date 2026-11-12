@@ -2,6 +2,9 @@
 add_executable(spacenav_flight
     main.c
     commands.c
+    fc_config.c
+    telemetry.c
+    uplink.c
     mode_manager.c
     sensor_reset.c
     baro.c
@@ -18,6 +21,10 @@ target_compile_definitions(spacenav_flight PRIVATE
 target_link_libraries(spacenav_flight
     spacenav_board
     spacenav_radio
+    spacenav_link
+    spacenav_proto
+    pico_rand
+    hardware_flash
     spacenav_core
     spacenav_usb
     pico_stdlib

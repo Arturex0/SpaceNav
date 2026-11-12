@@ -5,8 +5,8 @@
 
 // Longest accepted command line, including its NUL terminator - shared by
 // the line assembler in cdc_device.c and the queue here so the two can't
-// disagree. Sized for "RADIO TX <text>" with room for a useful payload.
-#define USB_CMD_MAX_LEN 64
+// disagree. Sized for "CONFIG KEY <64 hex digits>" plus margin.
+#define USB_CMD_MAX_LEN 96
 
 // Must be called once on boot, before core1 (which runs tud_task() and
 // can start receiving bytes immediately) starts - same ordering

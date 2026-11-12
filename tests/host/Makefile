@@ -1,0 +1,41 @@
+# Host-side tests for code shared with the firmware. Built with the
+# system compiler under AddressSanitizer + UndefinedBehaviorSanitizer.
+#
+#   make -C tests/host          build and run everything
+#   make -C tests/host clean
+
+ROOT     := ../..
+CC       ?= cc
+CFLAGS   := -std=c11 -Wall -Wextra -Werror -g -O1 -fno-omit-frame-pointer \
+            -fsanitize=address,undefined -fno-sanitize-recover=all
+INCLUDES := -I$(ROOT)/common/core -I$(ROOT)/common/proto -I$(ROOT)/common/proto/generated
+BUILD    := build
+
+PROTO_SRCS := test_proto.c \
+              generated/golden_rl.c generated/golden_dl.c \
+              $(ROOT)/common/proto/generated/rl_msgs.c $(ROOT)/common/proto/generated/dl_msgs.c \
+              $(ROOT)/common/proto/radio_frame.c $(ROOT)/common/proto/cobs.c \
+              $(ROOT)/common/proto/dl_framing.c $(ROOT)/common/proto/command_auth.c \
+              $(ROOT)/common/core/sha256.c $(ROOT)/common/core/crc32.c
+
+# test_radio compiles radio.c / sx127x.c against a simulated SX1276 (stub/).
+RADIO_SRCS := test_radio.c
+RADIO_INCLUDES := -Istub -I$(ROOT)/common/core -I$(ROOT)/common/usb -I$(ROOT)/common/radio
+
+.PHONY: all run clean
+all: run
+
+$(BUILD)/test_proto: $(PROTO_SRCS) $(wildcard $(ROOT)/common/proto/*.h $(ROOT)/common/proto/generated/*.h $(ROOT)/common/core/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $(PROTO_SRCS)
+
+$(BUILD)/test_radio: $(RADIO_SRCS) $(wildcard stub/*/*.h stub/*.h) $(ROOT)/common/radio/radio.c $(ROOT)/common/radio/sx127x.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Wno-unused-function -Wno-unused-parameter $(RADIO_INCLUDES) -o $@ $(RADIO_SRCS)
+
+run: $(BUILD)/test_proto $(BUILD)/test_radio
+	./$(BUILD)/test_proto
+	./$(BUILD)/test_radio
+
+clean:
+	rm -rf $(BUILD)

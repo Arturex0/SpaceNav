@@ -45,9 +45,14 @@ tusb_desc_device_t const desc_device =
 // Configuration Descriptor
 //--------------------------------------------------------------------+
 
+// Interface 0/1: console CDC, 2/3: device link CDC (cdc_device.h), then
+// mass storage when enabled. The console stays first so tools that just
+// open "the" serial port of the device keep getting the human console.
 enum {
-  ITF_NUM_CDC_CONTROL = 0,
-  ITF_NUM_CDC_DATA,
+  ITF_NUM_CDC_CONSOLE = 0,
+  ITF_NUM_CDC_CONSOLE_DATA,
+  ITF_NUM_CDC_LINK,
+  ITF_NUM_CDC_LINK_DATA,
 #if CFG_TUD_MSC
   ITF_NUM_MSC,
 #endif
@@ -55,18 +60,22 @@ enum {
 };
 
 
-#define EPNUM_CDC_NOTIF   0x81
-#define EPNUM_CDC_OUT     0x02
-#define EPNUM_CDC_IN      0x82
+#define EPNUM_CONSOLE_NOTIF 0x81
+#define EPNUM_CONSOLE_OUT   0x02
+#define EPNUM_CONSOLE_IN    0x82
 
-#define EPNUM_MSC_OUT     0x03
-#define EPNUM_MSC_IN      0x83
+#define EPNUM_LINK_NOTIF    0x83
+#define EPNUM_LINK_OUT      0x04
+#define EPNUM_LINK_IN       0x84
+
+#define EPNUM_MSC_OUT       0x05
+#define EPNUM_MSC_IN        0x85
 
 
 #if CFG_TUD_MSC
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN + TUD_MSC_DESC_LEN)
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + 2 * TUD_CDC_DESC_LEN + TUD_MSC_DESC_LEN)
 #else
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN)
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + 2 * TUD_CDC_DESC_LEN)
 #endif
 
 
@@ -76,7 +85,8 @@ uint8_t const desc_configuration[] =
   TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, TUSB_DESC_CONFIG_ATT_SELF_POWERED, 100),
 
   // Interface number, string index, EP notification address and size, EP data address (out, in) and size.
-  TUD_CDC_DESCRIPTOR(ITF_NUM_CDC_CONTROL, 4, EPNUM_CDC_NOTIF, 8, EPNUM_CDC_OUT, EPNUM_CDC_IN, 64),
+  TUD_CDC_DESCRIPTOR(ITF_NUM_CDC_CONSOLE, 4, EPNUM_CONSOLE_NOTIF, 8, EPNUM_CONSOLE_OUT, EPNUM_CONSOLE_IN, 64),
+  TUD_CDC_DESCRIPTOR(ITF_NUM_CDC_LINK, 6, EPNUM_LINK_NOTIF, 8, EPNUM_LINK_OUT, EPNUM_LINK_IN, 64),
 
 #if CFG_TUD_MSC
   // Interface number, string index, EP Out & EP In address, EP size
@@ -96,8 +106,9 @@ char const* string_desc_arr[] =
   "Atria Space",                      // 1: Manufacturer
   SPACENAV_USB_PRODUCT,               // 2: Product
   NULL,                               // 3: Serial - the chip's unique ID, filled in below
-  "CDC Interface",                    // 4: Interface description
-  "Mass Storage Interface"            // 5: Interface description
+  "SpaceNav Console",                 // 4: console CDC
+  "Mass Storage Interface",           // 5: MSC
+  "SpaceNav Link"                     // 6: device link CDC
 };
 
 // Unique per board, so several devices plugged into one host (e.g. two
