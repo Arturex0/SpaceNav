@@ -14,7 +14,7 @@ Last updated: 2026-11-11, end of phase 0-1.
 
 ## Toolchain notes
 
-- `xcode-select` points at the Command Line Tools. Without sudo, prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+- `xcode-select` points at Xcode 26.5 (switched 2026-11-11), so plain `xcodebuild` / `swift` work; the `DEVELOPER_DIR=...` prefixes below are no longer needed.
 - Package tests: `DEVELOPER_DIR=... swift test --package-path ios/SpaceNavKit` (7 tests, all pass).
 - App build: `DEVELOPER_DIR=... xcodebuild -project ios/SpaceNav.xcodeproj -scheme SpaceNav -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch>/dd build CODE_SIGNING_ALLOWED=NO`
 - Simulator: iPhone 17 Pro (iOS 26.5). The simulator on this Mac sees the real Pi station by Bonjour when the Mac is on its network.
