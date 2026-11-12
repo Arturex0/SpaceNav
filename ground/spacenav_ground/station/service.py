@@ -88,6 +88,8 @@ async def run(cfg: dict) -> None:
     station = build_station(cfg)
     await station.start(cfg["listen"], int(cfg["port"]))
     stop = asyncio.Event()
+    # A restart from the app: stop cleanly; systemd (Restart=always) starts it again.
+    station.on_restart = stop.set
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop.set)

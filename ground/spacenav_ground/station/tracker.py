@@ -327,7 +327,7 @@ class Tracker:
         A = dl.TrackerAxes
         if action == "status":
             return self.snapshot()
-        if action in ("jog", "goto", "home", "stop", "set_position", "point"):
+        if action in ("jog", "goto", "home", "stop", "set_position", "point", "reboot"):
             self.settings.follow_vehicle = 0                 # a manual command takes over
             self.settings.save(self.settings_path)
         if action == "enable":
@@ -395,6 +395,9 @@ class Tracker:
             return {"config": P.to_jsonable(self.config)}
         elif action == "save_config":
             await link.request(dl.MSG_TRACKER_SAVE_CONFIG)
+        elif action == "reboot":
+            from ..device_link import REBOOT_MAGIC
+            await link.request(dl.MSG_REBOOT, dl.RebootReq(magic=REBOOT_MAGIC))
         elif action == "drivers":
             out = []
             for axis in (0, 1):

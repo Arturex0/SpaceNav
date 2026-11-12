@@ -10,6 +10,7 @@ class ParseCommand(unittest.TestCase):
     def test_simple(self):
         self.assertEqual(parse_command(["ping"]), (rl.Command.PING, b""))
         self.assertEqual(parse_command(["STATUS"]), (rl.Command.REQUEST_STATUS, b""))
+        self.assertEqual(parse_command(["reboot"]), (rl.Command.REBOOT, b""))
         self.assertEqual(parse_command(["arm"]), "arm")
 
     def test_with_arguments(self):

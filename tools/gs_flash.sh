@@ -12,7 +12,8 @@ HOST="${2:-spacenav-gs}"
 UF2="${3:-$(cd "$(dirname "$0")/.." && pwd)/build/firmware/$TYPE/spacenav_$TYPE.uf2}"
 [ -f "$UF2" ] || { echo "no $UF2 - build first" >&2; exit 1; }
 scp -q "$UF2" "$HOST:/tmp/flash.uf2"
-ssh "$HOST" TYPE="$TYPE" 'set -e
+ssh "$HOST" "TYPE=$TYPE bash -s" <<'EOS'
+set -e
     LINK=/dev/spacenav/$TYPE-link
     paused=0
     if [ "$TYPE" = modem ] && systemctl is-active --quiet spacenav-station; then
@@ -28,7 +29,7 @@ ssh "$HOST" TYPE="$TYPE" 'set -e
         sleep 0.25
     done
     if [ -z "$DEV" ]; then
-        echo "no RPI-RP2 drive: the $TYPE is not on the Pi'"'"'s USB (or hold BOOTSEL while plugging it in)" >&2
+        echo "no RPI-RP2 drive: the $TYPE is not on the Pi's USB (or hold BOOTSEL while plugging it in)" >&2
         [ $paused = 1 ] && sudo systemctl start spacenav-station
         exit 1
     fi
@@ -39,4 +40,5 @@ ssh "$HOST" TYPE="$TYPE" 'set -e
     sudo umount /mnt/rp2 2>/dev/null || true
     for i in $(seq 1 60); do [ -e "$LINK" ] && break; sleep 0.25; done
     [ $paused = 1 ] && sudo systemctl start spacenav-station
-    ls -l "$LINK" >/dev/null && echo "$TYPE flashed"'
+    ls -l "$LINK" >/dev/null && echo "$TYPE flashed"
+EOS

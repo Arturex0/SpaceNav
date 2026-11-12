@@ -15,6 +15,7 @@ class DevicePanel(QWidget):
     # (message type, request object | None, human description)
     request = Signal(int, object, str)
     bootloader_requested = Signal()
+    restart_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -90,6 +91,15 @@ class DevicePanel(QWidget):
         c.addLayout(row)
         layout.addWidget(self.controls)
 
+        restart_row = QHBoxLayout()
+        self.restart_btn = QPushButton("Restart device…")
+        self.restart_btn.setToolTip("Restarts the connected board (through a ground station: its modem). "
+                                    "A flight computer only restarts in STANDBY.")
+        self.restart_btn.clicked.connect(self.restart_requested.emit)
+        restart_row.addWidget(self.restart_btn)
+        restart_row.addStretch()
+        layout.addLayout(restart_row)
+
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setStyleSheet(f"color: {MUTED};")
@@ -101,6 +111,7 @@ class DevicePanel(QWidget):
         self.identity.clear()
         self.status.clear()
         self.station.setVisible(station)
+        self.restart_btn.setEnabled(bool(source) and not replay and (info is not None))
         if not source:
             self.identity.set("source", "not connected")
             self.controls.setVisible(False)

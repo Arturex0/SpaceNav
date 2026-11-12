@@ -12,7 +12,7 @@ name = "device_link"
 c_prefix = "dl"
 py_module = "device_link_msgs"
 major = 1
-minor = 1
+minor = 2
 
 # ---------------------------------------------------------------- enums
 
@@ -233,6 +233,14 @@ response = []
 name = "enter_bootloader"
 id = 0x05
 request = [ { name = "magic", type = "u32", doc = "must be 0x53504E42" } ]
+response = []
+
+# Restarts the device as if power-cycled, after answering. A device may
+# refuse with NOT_PERMITTED: the flight computer only restarts in STANDBY.
+[[messages]]
+name = "reboot"
+id = 0x06
+request = [ { name = "magic", type = "u32", doc = "must be 0x52424F54 (\"RBOT\")" } ]
 response = []
 
 # ---------------------------------------------------------------- radio

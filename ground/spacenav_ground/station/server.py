@@ -23,7 +23,7 @@ from websockets.exceptions import ConnectionClosed
 from .. import __version__, rawlog
 from ..cli import parse_command, run_command
 from ..core import CommandError, CommandTimeout, StationCore, Telemetry
-from ..device_link import DeviceLink, DeviceLinkError
+from ..device_link import REBOOT_MAGIC, DeviceLink, DeviceLinkError
 from ..proto import device_link_msgs as dl
 from ..proto import radio_msgs as rl
 from . import protocol as P
@@ -111,6 +111,7 @@ class Station:
         self.started_at = time.time()
         self._command_lock = asyncio.Lock()
         self._record_error_logged = False
+        self.on_restart: Callable[[], None] | None = None     # set by the service: stop so systemd restarts it
         self._tasks: list[asyncio.Task] = []
         self._server = None
 
@@ -317,6 +318,8 @@ class Station:
             asyncio.get_running_loop().create_task(self._reply(client, msg, self._tracker(client, msg)))
         elif kind == P.SETTINGS:
             asyncio.get_running_loop().create_task(self._reply(client, msg, self._settings(client, msg)))
+        elif kind == P.STATION:
+            asyncio.get_running_loop().create_task(self._reply(client, msg, self._station_action(client, msg)))
         else:
             client.send({"type": P.REPLY, "id": msg.get("id"), "ok": False, "kind": P.E_BAD_REQUEST,
                          "error": f"unknown message type {kind!r}"})
@@ -385,6 +388,8 @@ class Station:
         msg_type, cls = P.DEVICE_REQUESTS[name]
         try:
             req = P.from_jsonable(cls, msg.get("fields") or {}) if cls else None
+            if name == "reboot":
+                req = dl.RebootReq(magic=REBOOT_MAGIC)
         except (KeyError, TypeError, ValueError) as exc:
             raise _Refused(P.E_BAD_REQUEST, f"bad fields for {name}: {exc}") from exc
         link = self.link
@@ -436,6 +441,16 @@ class Station:
             self.settings.save(self.settings_path)
             log.info("settings changed by %s: %s", client.peer, ", ".join(sorted(values)))
         return {"settings": dataclasses.asdict(self.settings)}
+
+    async def _station_action(self, client: _Client, msg: dict) -> dict:
+        self._require_command_rights(client)
+        if msg.get("action") != "restart":
+            raise _Refused(P.E_BAD_REQUEST, f"unknown station action {msg.get('action')!r}")
+        if self.on_restart is None:
+            raise _Refused(P.E_FAILED, "this station can't restart itself (not running as a service)")
+        log.warning("restart requested by %s", client.peer)
+        asyncio.get_running_loop().call_later(0.5, self.on_restart)      # after the reply is out
+        return {"restarting": True}
 
     async def _set_time(self, client: _Client, msg: dict) -> dict:
         self._require_command_rights(client)

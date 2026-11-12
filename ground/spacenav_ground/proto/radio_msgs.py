@@ -8,7 +8,7 @@ from enum import IntEnum, IntFlag
 from ._wire import Reader, Writer
 
 PROTO_MAJOR = 1
-PROTO_MINOR = 0
+PROTO_MINOR = 1
 
 
 class FlightState(IntEnum):
@@ -106,6 +106,7 @@ class Command(IntEnum):
     GET_CONFIG = 49
     SET_CONFIG = 50
     SAVE_CONFIG = 51
+    REBOOT = 52
 
 
 class Sensor(IntEnum):

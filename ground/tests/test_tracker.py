@@ -130,6 +130,9 @@ class FakeTracker:
         elif T == dl.MSG_TRACKER_HOME:
             self.homed_calls += 1
             await self._respond(header)
+        elif T == dl.MSG_REBOOT:
+            self.reboots = getattr(self, "reboots", 0) + 1
+            await self._respond(header)
         elif T in (dl.MSG_TRACKER_STOP, dl.MSG_TRACKER_ENABLE, dl.MSG_TRACKER_SET_POSITION):
             await self._respond(header)
         else:
@@ -202,6 +205,8 @@ class StationWithTracker(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.fake.config.az_max_speed, 15000)
         await self.client.request("tracker", action="save_config")
         self.assertTrue(self.fake.saved)
+        await self.client.request("tracker", action="reboot")
+        self.assertEqual(self.fake.reboots, 1)
         from spacenav_ground.station.client import StationError
         with self.assertRaises(StationError):
             await self.client.request("tracker", action="set_config", fields={"no_such": 1})

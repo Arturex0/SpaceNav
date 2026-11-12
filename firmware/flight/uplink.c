@@ -8,6 +8,7 @@
 #include "rl_msgs.h"
 #include "health.h"
 #include "buzzer.h"
+#include "device_link.h"
 #include "status_indicator.h"
 #include "cdc_device.h"
 
@@ -42,6 +43,7 @@ static const struct {
     { RL_COMMAND_GET_CONFIG,          M(STANDBY_MODE) },
     { RL_COMMAND_SET_CONFIG,          M(STANDBY_MODE) },
     { RL_COMMAND_SAVE_CONFIG,         M(STANDBY_MODE) },
+    { RL_COMMAND_REBOOT,              M(STANDBY_MODE) },
 };
 #undef M
 
@@ -50,6 +52,10 @@ static uint32_t arm_token = 0;
 static uint64_t arm_token_at_us = 0;
 static uint64_t last_auth_fail_ack_us = 0;
 static bool     have_auth_fail_ack = false;
+
+// REBOOT: restart this long after accepting it, so the ACK gets out first.
+#define REBOOT_DELAY_US (2500 * 1000ULL)
+static uint64_t reboot_at_us = 0;
 
 static bool     locate_on = false;
 static uint64_t locate_period_start_us = 0;
@@ -221,6 +227,11 @@ static exec_result_t execute(uint8_t command, const uint8_t *args, uint8_t args_
             }
             break;
 
+        case RL_COMMAND_REBOOT:
+            reboot_at_us = time_us_64() + REBOOT_DELAY_US;
+            cdc_printf("Restart requested by radio - restarting in 2.5 s\n");
+            break;
+
         default:
             r.result = RL_ACK_RESULT_UNKNOWN_COMMAND;
             break;
@@ -320,9 +331,16 @@ void uplink_on_packet(const radio_packet_t *pkt) {
 }
 
 void uplink_task(void) {
+    uint64_t now = time_us_64();
+    if (reboot_at_us != 0 && now >= reboot_at_us) {
+        reboot_at_us = 0;
+        if (get_flight_mode() == STANDBY_MODE) {      // not if it was armed meanwhile
+            device_link_reboot_now();                // flushes the log first; never returns
+        }
+        cdc_printf("Restart cancelled - no longer in STANDBY\n");
+    }
     if (!locate_on) return;
 
-    uint64_t now = time_us_64();
     uint64_t phase = (now - locate_period_start_us) % LOCATE_PERIOD_US;
     bool should_beep = phase < LOCATE_ON_US;
     if (should_beep != locate_beeping) {

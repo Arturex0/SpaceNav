@@ -201,6 +201,7 @@ Defined in `schema/device_link.toml` (device link protocol 1.1). The tracker enu
 | `TRACKER_ENABLE` | Motors on or off (on also clears a fault) |
 | `TRACKER_DRIVER_STATUS` | One driver's registers |
 | `TRACKER_PROBE_UART` | Find the UART wiring and addresses |
+| `REBOOT` (common to all boards) | Restart the controller (app: **Restart tracker…**) |
 | `TRACKER_GET_STATUS`, `TRACKER_STATUS` (event, 20 Hz) | State, fault, flags (homed, switch, moving, drivers OK, over-temperature, at limit, tracking), positions, targets, speeds, step counts |
 
 ## Troubleshooting

@@ -12,7 +12,7 @@ name = "radio"
 c_prefix = "rl"      # "radio link" - radio_* is radio.c's namespace
 py_module = "radio_msgs"
 major = 1
-minor = 0
+minor = 1
 
 # ---------------------------------------------------------------- enums
 
@@ -60,7 +60,7 @@ values = { OK = 0, PENDING_CONFIRM = 1, REFUSED_STATE = 2, BAD_ARGS = 3, AUTH_FA
 
 [[enums]]
 name = "command"
-values = { PING = 0x01, REQUEST_STATUS = 0x02, REQUEST_ID = 0x03, ARM_REQUEST = 0x10, ARM_CONFIRM = 0x11, DISARM = 0x12, SET_RADIO = 0x20, SET_BEACON_INTERVAL = 0x21, LOCATE_BUZZER = 0x22, CAMERA = 0x23, RESET_SENSOR = 0x30, GET_CONFIG = 0x31, SET_CONFIG = 0x32, SAVE_CONFIG = 0x33 }
+values = { PING = 0x01, REQUEST_STATUS = 0x02, REQUEST_ID = 0x03, ARM_REQUEST = 0x10, ARM_CONFIRM = 0x11, DISARM = 0x12, SET_RADIO = 0x20, SET_BEACON_INTERVAL = 0x21, LOCATE_BUZZER = 0x22, CAMERA = 0x23, RESET_SENSOR = 0x30, GET_CONFIG = 0x31, SET_CONFIG = 0x32, SAVE_CONFIG = 0x33, REBOOT = 0x34 }
 
 [[enums]]
 name = "sensor"

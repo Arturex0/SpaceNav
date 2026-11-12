@@ -8,7 +8,7 @@
 #include <stddef.h>
 
 #define DL_PROTO_MAJOR 1
-#define DL_PROTO_MINOR 1
+#define DL_PROTO_MINOR 2
 
 /* header_flags (bit flags) */
 #define DL_HEADER_FLAGS_RESPONSE 0x1
@@ -121,6 +121,7 @@
 #define DL_MSG_PING 0x03
 #define DL_MSG_RESET_STATS 0x04
 #define DL_MSG_ENTER_BOOTLOADER 0x05
+#define DL_MSG_REBOOT 0x06
 #define DL_MSG_SET_PROFILE 0x10
 #define DL_MSG_SET_TX_POWER 0x11
 #define DL_MSG_SET_REST_MODE 0x12
@@ -327,6 +328,19 @@ bool dl_enter_bootloader_req_decode(dl_enter_bootloader_req_t *m, const uint8_t 
 /* enter_bootloader_resp - response, type 0x05 */
 #define DL_ENTER_BOOTLOADER_RESP_MIN_SIZE 0
 #define DL_ENTER_BOOTLOADER_RESP_MAX_SIZE 0
+
+/* reboot_req - request, type 0x06 */
+#define DL_REBOOT_REQ_MIN_SIZE 4
+#define DL_REBOOT_REQ_MAX_SIZE 4
+typedef struct {
+    uint32_t magic;  /* must be 0x52424F54 ("RBOT") */
+} dl_reboot_req_t;
+int  dl_reboot_req_encode(const dl_reboot_req_t *m, uint8_t *buf, size_t cap);
+bool dl_reboot_req_decode(dl_reboot_req_t *m, const uint8_t *buf, size_t len);
+
+/* reboot_resp - response, type 0x06 */
+#define DL_REBOOT_RESP_MIN_SIZE 0
+#define DL_REBOOT_RESP_MAX_SIZE 0
 
 /* set_profile_req - request, type 0x10 */
 #define DL_SET_PROFILE_REQ_MIN_SIZE 1

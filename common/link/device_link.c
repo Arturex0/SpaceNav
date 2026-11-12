@@ -8,6 +8,7 @@
 #include "pico/time.h"
 #include "pico/unique_id.h"
 #include "pico/bootrom.h"
+#include "hardware/watchdog.h"
 
 #include <string.h>
 
@@ -18,6 +19,7 @@ _Static_assert(DL_MAX_ENCODED <= CDC_LINK_MAX_MESSAGE, "a device link frame must
 #define DL_BOOTLOADER_MAGIC      0x53504E42u
 // Long enough for core1 to push the ENTER_BOOTLOADER response out first.
 #define DL_BOOTLOADER_DELAY_US   (100 * 1000ULL)
+#define DL_REBOOT_MAGIC          0x52424F54u    // "RBOT"
 
 typedef struct {
     uint8_t type;
@@ -37,6 +39,9 @@ static uint16_t event_seq = 0;
 static uint16_t events_dropped = 0;
 static uint64_t next_heartbeat_us = 0;
 static uint64_t bootloader_at_us = 0;   // 0 = not requested
+static uint64_t reboot_at_us = 0;       // 0 = not requested
+static bool (*reboot_allowed)(void) = NULL;
+static void (*before_reboot)(void) = NULL;
 
 // ---------------------------------------------------------------------------
 
@@ -155,6 +160,39 @@ static void handle_enter_bootloader(const dl_message_t *req) {
     bootloader_at_us = time_us_64() + DL_BOOTLOADER_DELAY_US;
 }
 
+static void handle_reboot(const dl_message_t *req) {
+    dl_reboot_req_t b;
+    if (!dl_reboot_req_decode(&b, req->payload, req->payload_len)) {
+        device_link_respond_error(req, DL_ERROR_BAD_LENGTH);
+        return;
+    }
+    if (b.magic != DL_REBOOT_MAGIC) {
+        device_link_respond_error(req, DL_ERROR_BAD_PARAM);
+        return;
+    }
+    if (reboot_allowed != NULL && !reboot_allowed()) {
+        device_link_respond_error(req, DL_ERROR_NOT_PERMITTED);
+        return;
+    }
+    device_link_respond(req, NULL, 0);
+    reboot_at_us = time_us_64() + DL_BOOTLOADER_DELAY_US;
+}
+
+void device_link_set_reboot_hooks(bool (*allowed)(void), void (*before)(void)) {
+    reboot_allowed = allowed;
+    before_reboot = before;
+}
+
+void device_link_reboot_now(void) {
+    if (before_reboot != NULL) {
+        before_reboot();
+    }
+    watchdog_reboot(0, 0, 0);
+    while (true) {
+        tight_loop_contents();
+    }
+}
+
 // ---------------------------------------------------------------------------
 
 void device_link_init(const dl_device_info_t *device_info) {
@@ -168,6 +206,7 @@ void device_link_init(const dl_device_info_t *device_info) {
     device_link_register(DL_MSG_PING, handle_ping);
     device_link_register(DL_MSG_RESET_STATS, handle_reset_stats);
     device_link_register(DL_MSG_ENTER_BOOTLOADER, handle_enter_bootloader);
+    device_link_register(DL_MSG_REBOOT, handle_reboot);
 }
 
 bool device_link_register(uint8_t type, dl_request_handler_t handler) {
@@ -226,5 +265,11 @@ void device_link_task(void) {
 
     if (bootloader_at_us != 0 && now >= bootloader_at_us) {
         reset_usb_boot(0, 0); // never returns
+    }
+    if (reboot_at_us != 0 && now >= reboot_at_us) {
+        reboot_at_us = 0;
+        if (reboot_allowed == NULL || reboot_allowed()) {   // still allowed (e.g. not armed meanwhile)
+            device_link_reboot_now();
+        }
     }
 }

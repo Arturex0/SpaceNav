@@ -137,10 +137,21 @@ class TrackerPanel(QWidget):
         self.settings_btn = QPushButton("Station && tracker settings…")
         self.settings_btn.clicked.connect(self.settings_requested.emit)
         row_w.addWidget(self.settings_btn)
+        self.restart_btn = QPushButton("Restart tracker…")
+        self.restart_btn.setToolTip("Restarts the motion controller (elevation must be homed again)")
+        self.restart_btn.clicked.connect(self._confirm_restart)
+        row_w.addWidget(self.restart_btn)
         row_w.addStretch()
         layout.addLayout(row_w)
         layout.addStretch()
         self.show_tracker(None, False)
+
+    def _confirm_restart(self) -> None:
+        from PySide6.QtWidgets import QMessageBox
+        if QMessageBox.question(self, "Restart the tracker?",
+                                "The motion controller restarts and comes back in a few seconds, with the motors "
+                                "off and elevation not homed.") == QMessageBox.StandardButton.Yes:
+            self.action_requested.emit("reboot", {}, "restart the tracker")
 
     @staticmethod
     def _spin(lo, hi, value, prefix) -> QDoubleSpinBox:
@@ -154,6 +165,7 @@ class TrackerPanel(QWidget):
 
     def show_tracker(self, t: dict | None, may_command: bool) -> None:
         self.controls.setEnabled(bool(t and t.get("connected") and may_command))
+        self.restart_btn.setEnabled(bool(t and t.get("connected") and may_command))
         self.settings_btn.setEnabled(t is not None)
         if not t or not t.get("connected"):
             self.state.setText("no tracker")

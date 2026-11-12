@@ -166,6 +166,7 @@ The commands:
 | `radio flight DBM` / `radio beacon DBM` | Switches the radio profile and transmit power (2–20 dBm). The rocket announces it, the modem follows, and if your next command doesn't arrive within 10 s the rocket switches back by itself. | STANDBY, RECOVERY |
 | `reset gnss` / `reset radio` / `reset imu` | Hardware-resets a sensor (`imu` isn't wired to a reset pin yet, so it answers FAILED) | STANDBY |
 | `save-config` | Writes settings changed over radio to flash (they apply after a reboot) | STANDBY |
+| `reboot` | Restarts the flight computer about 2.5 s after acknowledging. It saves the flight log first, and cancels itself if the vehicle left STANDBY meanwhile. | STANDBY |
 
 The answer is printed as `<command>: <RESULT>`. Exit code 0 only for `OK`.
 
@@ -247,6 +248,23 @@ spacenav bootloader --device modem
 ```
 
 The board reappears as the **RPI-RP2** drive. Copy a `.uf2` onto it, or use picotool ([setup.md](setup.md#3-flash-a-board)).
+
+## spacenav reboot
+
+Restarts a board, as if its power was cycled:
+
+```bash
+spacenav reboot --device modem
+```
+
+- **A board on your USB:** `--port` / `--device` as usual. A **flight computer only restarts in STANDBY**; otherwise it refuses, and the command says so. The modem, handheld and tracker always restart.
+- **Through a ground station:** restarts the station's modem (`--what modem`, the default), its tracker (`--what tracker`), or the station service itself (`--what station`). Restarting needs command rights, the same as commands.
+
+```bash
+spacenav reboot --station 192.168.4.1 --what tracker
+```
+
+The station picks a restarted modem or tracker up again by itself, within a few seconds. To restart the **flight computer by radio**, use the `reboot` vehicle command: `spacenav command --vehicle 1 reboot` (STANDBY only).
 
 ## Files spacenav uses
 

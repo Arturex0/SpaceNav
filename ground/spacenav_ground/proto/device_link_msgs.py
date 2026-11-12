@@ -8,7 +8,7 @@ from enum import IntEnum, IntFlag
 from ._wire import Reader, Writer
 
 PROTO_MAJOR = 1
-PROTO_MINOR = 1
+PROTO_MINOR = 2
 
 
 class HeaderFlags(IntFlag):
@@ -136,6 +136,7 @@ MSG_GET_STATUS = 0x02
 MSG_PING = 0x03
 MSG_RESET_STATS = 0x04
 MSG_ENTER_BOOTLOADER = 0x05
+MSG_REBOOT = 0x06
 MSG_SET_PROFILE = 0x10
 MSG_SET_TX_POWER = 0x11
 MSG_SET_REST_MODE = 0x12
@@ -684,6 +685,45 @@ class EnterBootloaderResp:
 
     @classmethod
     def decode(cls, data: bytes) -> "EnterBootloaderResp":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class RebootReq:
+    """reboot_req - request, type 0x06"""
+
+    MIN_SIZE = 4
+    MAX_SIZE = 4
+
+    magic: int = 0  # must be 0x52424F54 ("RBOT")
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u32(self.magic)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "RebootReq":
+        r = Reader(data)
+        return cls(
+            magic=r.u32(),
+        )
+
+
+@dataclass
+class RebootResp:
+    """reboot_resp - response, type 0x06"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "RebootResp":
         r = Reader(data)
         return cls()
 
@@ -1551,6 +1591,7 @@ REQUESTS = {
     MSG_PING: PingReq,
     MSG_RESET_STATS: ResetStatsReq,
     MSG_ENTER_BOOTLOADER: EnterBootloaderReq,
+    MSG_REBOOT: RebootReq,
     MSG_SET_PROFILE: SetProfileReq,
     MSG_SET_TX_POWER: SetTxPowerReq,
     MSG_SET_REST_MODE: SetRestModeReq,
@@ -1579,6 +1620,7 @@ RESPONSES = {
     MSG_PING: PingResp,
     MSG_RESET_STATS: ResetStatsResp,
     MSG_ENTER_BOOTLOADER: EnterBootloaderResp,
+    MSG_REBOOT: RebootResp,
     MSG_SET_PROFILE: SetProfileResp,
     MSG_SET_TX_POWER: SetTxPowerResp,
     MSG_SET_REST_MODE: SetRestModeResp,
@@ -1616,6 +1658,7 @@ MESSAGE_NAMES = {
     MSG_PING: "ping",
     MSG_RESET_STATS: "reset_stats",
     MSG_ENTER_BOOTLOADER: "enter_bootloader",
+    MSG_REBOOT: "reboot",
     MSG_SET_PROFILE: "set_profile",
     MSG_SET_TX_POWER: "set_tx_power",
     MSG_SET_REST_MODE: "set_rest_mode",

@@ -95,6 +95,7 @@ target_link_libraries(spacenav_link INTERFACE
     pico_stdlib
     pico_unique_id
     pico_bootrom       # reset_usb_boot() for ENTER_BOOTLOADER
+    hardware_watchdog  # watchdog_reboot() for REBOOT
 )
 
 add_library(spacenav_radio_service INTERFACE)

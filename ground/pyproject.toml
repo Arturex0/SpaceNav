@@ -1,6 +1,6 @@
 [project]
 name = "spacenav-ground"
-version = "0.2.0"
+version = "0.3.0"
 description = "SpaceNav ground software: protocol codecs, device link client, station core"
 requires-python = ">=3.11"
 dependencies = []

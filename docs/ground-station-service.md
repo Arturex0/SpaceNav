@@ -73,7 +73,7 @@ It runs as a systemd service named `spacenav-station`, under its own account `sp
 |---|---|
 | See whether it's running, and its last messages | `systemctl status spacenav-station` |
 | Follow its log live | `journalctl -u spacenav-station -f` |
-| Restart it (after changing settings) | `sudo systemctl restart spacenav-station` |
+| Restart it (after changing settings) | `sudo systemctl restart spacenav-station`, or from the app: **Settings → Restart ground station service…** |
 | Stop it (to use the modem directly with `spacenav monitor`) | `sudo systemctl stop spacenav-station` |
 | Start it again | `sudo systemctl start spacenav-station` |
 | Stop it starting at boot | `sudo systemctl disable spacenav-station` |
@@ -206,9 +206,10 @@ One WebSocket connection per laptop. Each message is one JSON object with a `"ty
 |---|---|---|
 | `subscribe` | `since`: a record time, or null | Starts the record stream, beginning with the history newer than `since`. After a dropout, the app passes the time of the last record it has, so nothing is missed or repeated. |
 | `command` | `id`, `vehicle`, `words` (e.g. `["locate", "on"]`) | Signs and sends a vehicle command (the words `spacenav command` takes). The result has `result` and `result_name` (OK, REFUSED_STATE, …), `data`, `attempts`. |
-| `device` | `id`, `request`, `fields` | A modem request: `get_status`, `reset_stats`, `set_profile` {profile}, `set_tx_power` {dbm}, `set_auto_follow` {enabled, vehicle_id}. Raw transmissions and the bootloader aren't available over the network. |
+| `device` | `id`, `request`, `fields` | A modem request: `get_status`, `reset_stats`, `set_profile` {profile}, `set_tx_power` {dbm}, `set_auto_follow` {enabled, vehicle_id}, `reboot` (restart the modem; the station adds the magic number). Raw transmissions and the bootloader aren't available over the network. |
+| `station` | `id`, `action: "restart"` | Restarts the station service: it stops cleanly and systemd starts it again. |
 | `set_time` | `id`, `unix` | Offers the laptop's clock (see [The clock](#the-clock)) |
-| `tracker` | `id`, `action`, then the action's fields | The antenna tracker. Actions:<br>• `enable` {enabled}, `stop` {emergency}, `home`<br>• `jog` {axis: az/el, deg}<br>• `goto` {az, el} in mount angles, `point` {az, el} as a sky direction<br>• `set_position` {axis, deg}, `calibrate_north` {true_az}<br>• `follow` {vehicle}<br>• `probe`, `get_config`, `set_config` {fields}, `save_config`, `drivers`, `status`<br>Only `status`, `get_config` and `drivers` are allowed for watch-only clients. Any command that moves it ends following. |
+| `tracker` | `id`, `action`, then the action's fields | The antenna tracker. Actions:<br>• `enable` {enabled}, `stop` {emergency}, `home`<br>• `jog` {axis: az/el, deg}<br>• `goto` {az, el} in mount angles, `point` {az, el} as a sky direction<br>• `set_position` {axis, deg}, `calibrate_north` {true_az}<br>• `follow` {vehicle}<br>• `probe`, `get_config`, `set_config` {fields}, `save_config`, `drivers`, `status`, `reboot`<br>Only `status`, `get_config` and `drivers` are allowed for watch-only clients. Any command that moves it ends following. |
 | `settings` | `id`, `values` (object, or null to read) | Reads or changes the [station settings](#station-settings) |
 
 Error kinds in a failed reply: `not_allowed` (watch only), `no_modem`, `no_key`, `bad_request`, `timeout` (the vehicle never acknowledged), `failed`.

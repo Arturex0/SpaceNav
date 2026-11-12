@@ -1165,6 +1165,75 @@ static int golden_dl_enter_bootloader_req_max(void) {
     return 0;
 }
 
+static int golden_dl_reboot_req_pattern(void) {
+    static const uint8_t expected[4] = {
+        0x85, 0xE4, 0x5E, 0x49,
+    };
+    dl_reboot_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.magic = 1230955653u;
+    uint8_t buf[4 + 8];
+    int n = dl_reboot_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_reboot_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_reboot_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_reboot_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.magic != m.magic) { printf("FAIL %s: field magic\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_reboot_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_reboot_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_reboot_req_min(void) {
+    static const uint8_t expected[4] = {
+        0x00, 0x00, 0x00, 0x00,
+    };
+    dl_reboot_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.magic = 0u;
+    uint8_t buf[4 + 8];
+    int n = dl_reboot_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_reboot_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_reboot_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_reboot_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.magic != m.magic) { printf("FAIL %s: field magic\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_reboot_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_reboot_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_reboot_req_max(void) {
+    static const uint8_t expected[4] = {
+        0xFF, 0xFF, 0xFF, 0xFF,
+    };
+    dl_reboot_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.magic = 4294967295u;
+    uint8_t buf[4 + 8];
+    int n = dl_reboot_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_reboot_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_reboot_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_reboot_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.magic != m.magic) { printf("FAIL %s: field magic\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_reboot_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_reboot_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
 static int golden_dl_set_profile_req_pattern(void) {
     static const uint8_t expected[1] = {
         0x4A,
@@ -2860,6 +2929,9 @@ int golden_dl_run(void) {
     failures += golden_dl_enter_bootloader_req_pattern();
     failures += golden_dl_enter_bootloader_req_min();
     failures += golden_dl_enter_bootloader_req_max();
+    failures += golden_dl_reboot_req_pattern();
+    failures += golden_dl_reboot_req_min();
+    failures += golden_dl_reboot_req_max();
     failures += golden_dl_set_profile_req_pattern();
     failures += golden_dl_set_profile_req_min();
     failures += golden_dl_set_profile_req_max();
@@ -2920,7 +2992,7 @@ int golden_dl_run(void) {
     failures += golden_dl_radio_event_evt_pattern();
     failures += golden_dl_radio_event_evt_min();
     failures += golden_dl_radio_event_evt_max();
-    printf("golden dl: %d vectors, %d failed\n", 87, failures);
+    printf("golden dl: %d vectors, %d failed\n", 90, failures);
     return failures;
 }
 
@@ -2936,6 +3008,7 @@ void golden_dl_fuzz(const uint8_t *buf, size_t len) {
     { dl_ping_req_t m; (void)dl_ping_req_decode(&m, buf, len); }
     { dl_ping_resp_t m; (void)dl_ping_resp_decode(&m, buf, len); }
     { dl_enter_bootloader_req_t m; (void)dl_enter_bootloader_req_decode(&m, buf, len); }
+    { dl_reboot_req_t m; (void)dl_reboot_req_decode(&m, buf, len); }
     { dl_set_profile_req_t m; (void)dl_set_profile_req_decode(&m, buf, len); }
     { dl_set_tx_power_req_t m; (void)dl_set_tx_power_req_decode(&m, buf, len); }
     { dl_set_rest_mode_req_t m; (void)dl_set_rest_mode_req_decode(&m, buf, len); }

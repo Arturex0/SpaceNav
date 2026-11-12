@@ -522,6 +522,36 @@
    "hex": "ffffffff"
   },
   {
+   "shape": "reboot_req",
+   "class": "RebootReq",
+   "variant": "pattern",
+   "fields": {
+    "magic": 1230955653
+   },
+   "bytes_fields": [],
+   "hex": "85e45e49"
+  },
+  {
+   "shape": "reboot_req",
+   "class": "RebootReq",
+   "variant": "min",
+   "fields": {
+    "magic": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000"
+  },
+  {
+   "shape": "reboot_req",
+   "class": "RebootReq",
+   "variant": "max",
+   "fields": {
+    "magic": 4294967295
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff"
+  },
+  {
    "shape": "set_profile_req",
    "class": "SetProfileReq",
    "variant": "pattern",

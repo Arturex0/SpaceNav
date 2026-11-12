@@ -26,6 +26,7 @@ HEADER_SIZE = dl.Header.MIN_SIZE
 CRC_SIZE = 4
 MAX_MESSAGE = 512
 BOOTLOADER_MAGIC = 0x53504E42
+REBOOT_MAGIC = 0x52424F54          # "RBOT"
 
 EventHandler = Callable[[int, object, dl.Header], None]
 
@@ -278,6 +279,11 @@ class DeviceLink:
 
     async def enter_bootloader(self) -> None:
         await self.request(dl.MSG_ENTER_BOOTLOADER, dl.EnterBootloaderReq(magic=BOOTLOADER_MAGIC))
+
+    async def reboot(self) -> None:
+        """Restarts the device (after it answers). The flight computer refuses
+        with NOT_PERMITTED unless it's in STANDBY."""
+        await self.request(dl.MSG_REBOOT, dl.RebootReq(magic=REBOOT_MAGIC))
 
 
 # ---------------------------------------------------------------------- transports

@@ -27,6 +27,7 @@ client -> station
              probe, get_config, set_config, save_config, drivers, status
   settings   {"id", "values": {...} | null}: read (null) or change the
              station settings (tracker calibration, follow, manual position)
+  station    {"id", "action": "restart"}: restart the station service
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ DEFAULT_PORT = 8765
 HELLO, HISTORY, RECORD, MODEM, STATUS, REPLY = "hello", "history", "record", "modem", "status", "reply"
 TRACKER_STATUS = "tracker_status"
 SUBSCRIBE, COMMAND, DEVICE, SET_TIME = "subscribe", "command", "device", "set_time"
-TRACKER, SETTINGS = "tracker", "settings"
+TRACKER, SETTINGS, STATION = "tracker", "settings", "station"
 
 # Tracker actions anyone may use; the rest need command rights.
 TRACKER_READ_ONLY = {"status", "get_config", "drivers"}
@@ -58,6 +59,7 @@ DEVICE_REQUESTS: dict[str, tuple[int, type | None]] = {
     "set_profile": (dl.MSG_SET_PROFILE, dl.SetProfileReq),
     "set_tx_power": (dl.MSG_SET_TX_POWER, dl.SetTxPowerReq),
     "set_auto_follow": (dl.MSG_SET_AUTO_FOLLOW, dl.SetAutoFollowReq),
+    "reboot": (dl.MSG_REBOOT, None),             # the station adds the magic number itself
 }
 DEVICE_REQUEST_NAMES = {msg_type: name for name, (msg_type, _) in DEVICE_REQUESTS.items()}
 

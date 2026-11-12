@@ -39,6 +39,14 @@ void device_link_set_reset_stats_hook(void (*hook)(void));
 
 void device_link_task(void);
 
+// REBOOT (and the flight computer's radio REBOOT command): `allowed` may
+// refuse it (NULL = always allowed; checked again just before restarting),
+// `before` runs right before the restart (e.g. flush the flight log).
+void device_link_set_reboot_hooks(bool (*allowed)(void), void (*before)(void));
+
+// Runs the `before` hook, then restarts the chip. Never returns.
+void device_link_reboot_now(void);
+
 bool device_link_respond(const dl_message_t *req, const uint8_t *payload, size_t len);
 bool device_link_respond_error(const dl_message_t *req, uint8_t code);
 

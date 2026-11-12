@@ -164,6 +164,8 @@ The board plugged into this computer (a tab next to the Vehicle panel):
   - **Reset counters:** zero the modem's packet counters.
   - **Bootloader…:** reboot the board into USB flashing mode (the RPI-RP2 drive). See [setup.md](setup.md#3-flash-a-board).
 
+**Restart device…** (under the Device panel) restarts the board you're connected to, after asking. Over USB, the app reconnects by itself once the board is back. A flight computer only restarts in STANDBY: anything else is refused, with that reason. Through a ground station it restarts the station's modem.
+
 ### Link quality panel
 
 One row per vehicle heard:
@@ -196,6 +198,7 @@ The command buttons are greyed out, with the reason shown above them, when comma
 | Locate on / off | `locate on` / `locate off` | The locator buzzer, for finding the rocket after landing |
 | Save config | `save-config` | Saves the staged configuration to the rocket's flash |
 | Disarm | `disarm` | Back to STANDBY |
+| Restart vehicle… | `reboot` | Asks for confirmation. Restarts the flight computer about 2.5 s after it acknowledges (its log is saved first). **STANDBY only**: armed, in flight or recovering, it's refused. |
 | **ARM…** | `arm` | Asks for confirmation first. Only on the pad with everyone clear. |
 | Reset sensor | `reset gnss` / `radio` / `imu` | Restarts that sensor |
 | Set beacon interval | `beacon N` | How often the rocket beacons after landing. RECOVERY state only. |
@@ -228,6 +231,7 @@ Shown when connected to a ground station (a tab next to Commands). It controls t
 | **Follow vehicle** / **Stop following** | Track that vehicle continuously |
 | **Front faces … Calibrate north** | After pointing the mount's front at something of known true azimuth |
 | **Station & tracker settings…** | Every station and tracker setting (also **Settings → Station & tracker…**). Save writes the tracker's settings to its flash and the station's to its settings file. |
+| **Restart tracker…** | Restarts the motion controller. It comes back in a few seconds with the motors off and elevation not homed. |
 
 ### Frames panel
 
@@ -260,7 +264,8 @@ Everything then works as with a USB modem, with these differences:
   - Clients: how many laptops are connected
 - **The clock:** when the app connects from the station's Wi-Fi, it gives the station its own time. The Pi has no clock battery, so this matters without internet or GPS.
 - **Record** saves a copy on the laptop as well, named `…-station.jsonl`.
-- **Bootloader…** doesn't work through the station. Reflash boards over USB.
+- **Bootloader…** doesn't work through the station. Reflash boards with `tools/gs_flash.sh` ([ground-station.md](ground-station.md#flashing-boards-on-the-pi)).
+- **Restart device…** restarts the station's modem; the station picks it up again by itself. **Settings → Restart ground station service…** restarts the station's software (about 5 s, then the app reconnects).
 
 ## Typical uses
 

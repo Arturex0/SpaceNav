@@ -237,6 +237,16 @@ class StationEndToEnd(unittest.IsolatedAsyncioTestCase):
         on_disk = [json.loads(line) for line in files[0].read_text().splitlines()]
         self.assertEqual(on_disk, list(self.station.history))
 
+    async def test_restarts(self):
+        c, _, _ = await self.client()
+        self.assertIsNone(await c.device("reboot"))                 # the station adds the magic number
+        self.assertEqual(self.device.reboots, 1)
+        restarted = []
+        self.station.on_restart = lambda: restarted.append(1)
+        r = await c.request("station", action="restart")
+        self.assertTrue(r["restarting"])
+        await self.until(lambda: restarted == [1])
+
     async def test_bad_requests(self):
         from spacenav_ground.station.client import StationError
         c, _, _ = await self.client()
@@ -369,7 +379,7 @@ class ThroughTheStation(StationEndToEnd):
         self.assertEqual(self.vehicle.executed, [rl.Command.LOCATE_BUZZER])
 
     test_bad_requests = test_command_timeout_is_a_command_timeout = test_resume_and_modem_unplugged = None
-    test_status_and_pointing = None
+    test_status_and_pointing = test_restarts = None
 
 
 @unittest.skipUnless(HAVE_WEBSOCKETS, "websockets not installed")
@@ -393,7 +403,7 @@ class WatchOnly(StationEndToEnd):
         self.assertEqual(self.vehicle.executed, [])
 
     test_bad_requests = test_command_timeout_is_a_command_timeout = test_resume_and_modem_unplugged = None
-    test_status_and_pointing = None
+    test_status_and_pointing = test_restarts = None
 
 
 if __name__ == "__main__":

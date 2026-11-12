@@ -57,6 +57,7 @@ There are four firmwares, built from this one repository:
 | `spacenav keygen` | Create the secret key that commands are signed with | [spacenav-cli.md](spacenav-cli.md#spacenav-keygen) |
 | `spacenav replay` | Play back a recorded session | [spacenav-cli.md](spacenav-cli.md#spacenav-replay) |
 | `spacenav bootloader` | Reboot a board into USB flashing mode | [spacenav-cli.md](spacenav-cli.md#spacenav-bootloader) |
+| `spacenav reboot` | Restart a board on USB (flight computer: STANDBY only), or a ground station's modem, tracker or service | [spacenav-cli.md](spacenav-cli.md#spacenav-reboot) |
 | Console commands | Configure and test a board by hand | [console.md](console.md) |
 | `log_analyzer/gps_trajectory.py` | Plot and animate the GPS track of a flight log | [log-tools.md](log-tools.md) |
 | `log_analyzer/gps_map.py` | Show a flight log on a satellite map, in 2D and interactive 3D | [log-tools.md](log-tools.md) |

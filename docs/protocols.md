@@ -291,6 +291,7 @@ The vehicle always talks first. The ground only transmits right after hearing th
 | 0x31 | GET_CONFIG | `key` u16 | STANDBY | `value` (≤ 8 B) |
 | 0x32 | SET_CONFIG | `key` u16, `value` (≤ 8 B) | STANDBY | - (staged in RAM) |
 | 0x33 | SAVE_CONFIG | - | STANDBY | - (written to flash) |
+| 0x34 | REBOOT | - | STANDBY | - (restarts 2.5 s after the ACK; the log is flushed first; cancelled if no longer in STANDBY by then) |
 
 - The allowed-state check lives in **one** table on the flight computer, shared with the USB console commands - the vehicle is always the final authority, whatever the ground believes the state is.
 - Arming requires no critical fault (`health_has_critical_fault()`), checked again at ARM_CONFIRM.
@@ -394,6 +395,7 @@ Separating them means debug text can never corrupt the binary stream, and a huma
 | 0x03 | PING | `host_time` u64 (opaque to the device) | `host_time` echoed, `device_time_us` u64 (device clock when the request was handled) |
 | 0x04 | RESET_STATS | - | - |
 | 0x05 | ENTER_BOOTLOADER | `magic` u32 = 0x5350_4E42 | - (sent, then the device reboots into BOOTSEL for a `picotool` firmware update, so the Pi can update a modem in the field) |
+| 0x06 | REBOOT | `magic` u32 = 0x5242_4F54 ("RBOT") | - (sent, then the device restarts normally). The flight computer answers NOT_PERMITTED unless it's in STANDBY. (Device link 1.2) |
 | 0x80 | HEARTBEAT | - | Every 1 s: `device_time_us` u64, `faults` u32, `usb_events_dropped` u16, plus the radio block |
 
 **Radio block** (in GET_STATUS and HEARTBEAT):

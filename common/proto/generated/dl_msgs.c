@@ -455,6 +455,20 @@ bool dl_enter_bootloader_req_decode(dl_enter_bootloader_req_t *m, const uint8_t 
     return true; /* trailing bytes from a newer minor version are ignored */
 }
 
+int dl_reboot_req_encode(const dl_reboot_req_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->magic); o += 4;
+    return (int)o;
+}
+
+bool dl_reboot_req_decode(dl_reboot_req_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 4 > len) return false;
+    m->magic = wire_get_u32(buf + o); o += 4;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
 int dl_set_profile_req_encode(const dl_set_profile_req_t *m, uint8_t *buf, size_t cap) {
     size_t o = 0;
     if (o + 1 > cap) return -1;

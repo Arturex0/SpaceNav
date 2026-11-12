@@ -7,6 +7,7 @@
   spacenav command    [--port PORT] [--device TYPE] --vehicle N --key-file FILE CMD [ARGS...]
   spacenav linktest   [--port PORT] [--device TYPE] --key-file FILE [--vehicle N] [--count N]
   spacenav bootloader [--port PORT] [--device TYPE]
+  spacenav reboot     [--port PORT] [--device TYPE] | --station ADDRESS [--what modem|tracker|station]
   spacenav replay     FILE
   spacenav keygen     FILE
 
@@ -39,7 +40,7 @@ from .proto import radio_msgs as rl
 DEFAULT_SEQ_FILE = Path.home() / ".spacenav" / "uplink_seq"
 
 COMMAND_HELP = ("ping | status | id | arm | disarm | locate on|off | beacon SECONDS | "
-                "radio flight|beacon DBM | reset gnss|imu|radio | save-config")
+                "radio flight|beacon DBM | reset gnss|imu|radio | save-config | reboot")
 
 
 def _fmt_message(msg) -> str:
@@ -84,7 +85,7 @@ def parse_command(words: list[str]) -> tuple[int, bytes] | str:
     name, rest = words[0].lower(), [w.lower() for w in words[1:]]
     C = rl.Command
     simple = {"ping": C.PING, "status": C.REQUEST_STATUS, "id": C.REQUEST_ID,
-              "disarm": C.DISARM, "save-config": C.SAVE_CONFIG}
+              "disarm": C.DISARM, "save-config": C.SAVE_CONFIG, "reboot": C.REBOOT}
     try:
         if name == "arm":
             return "arm"
@@ -146,6 +147,39 @@ async def cmd_bootloader(args) -> int:
     finally:
         await link.close()
     print(f"{port}: rebooting into the USB bootloader - it reappears as the RPI-RP2 drive")
+    return 0
+
+
+async def cmd_reboot(args) -> int:
+    """Restarts a board on USB, or through a ground station its modem,
+    tracker, or the station service itself."""
+    from .device_link import DeviceLinkError
+    if args.station:
+        from .station.client import StationClient
+        client = StationClient(args.station)
+        await client.connect()
+        try:
+            if args.what == "tracker":
+                await client.request("tracker", action="reboot")
+            elif args.what == "station":
+                await client.request("station", action="restart")
+            else:
+                await client.device("reboot")
+        finally:
+            await client.close()
+        name = {"station": "service"}.get(args.what, args.what)
+        print(f"the ground station's {name} is restarting")
+        return 0
+    port = _port(args)
+    link = await open_serial(port)
+    try:
+        await link.reboot()
+    except DeviceLinkError as exc:
+        print(f"{port}: refused ({exc}) - a flight computer only restarts in STANDBY", file=sys.stderr)
+        return 1
+    finally:
+        await link.close()
+    print(f"{port}: restarting")
     return 0
 
 
@@ -509,6 +543,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("bootloader", help="reboot a device into its USB bootloader for flashing")
     device_args(p)
 
+    p = sub.add_parser("reboot", help="restart a board (flight computer: only in STANDBY), or a station's "
+                                      "modem/tracker/service")
+    device_args(p, station=True)
+    p.add_argument("--what", choices=["modem", "tracker", "station"], default="modem",
+                   help="with --station: what to restart (default: its modem)")
+
     p = sub.add_parser("replay", help="decode a raw log as if it were live")
     p.add_argument("file")
 
@@ -530,10 +570,10 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         if station:
             runner = {"info": cmd_info_station, "monitor": cmd_monitor_station, "command": cmd_command_station,
-                      "linktest": cmd_linktest}[args.action]
+                      "linktest": cmd_linktest, "reboot": cmd_reboot}[args.action]
         else:
             runner = {"info": cmd_info, "monitor": cmd_monitor, "command": cmd_command,
-                      "linktest": cmd_linktest, "bootloader": cmd_bootloader}[args.action]
+                      "linktest": cmd_linktest, "bootloader": cmd_bootloader, "reboot": cmd_reboot}[args.action]
         return asyncio.run(runner(args))
     except KeyboardInterrupt:
         return 130

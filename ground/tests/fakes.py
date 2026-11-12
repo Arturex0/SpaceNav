@@ -60,6 +60,10 @@ class FakeDevice:
             self.next_tx_id += 1
             if self.on_transmit:
                 self.on_transmit(req)
+        elif header.type == dl.MSG_REBOOT:
+            req = dl.RebootReq.decode(payload)
+            self.reboots = getattr(self, "reboots", 0) + 1
+            await self._respond(header, error=None if req.magic == 0x52424F54 else dl.Error.BAD_PARAM)
         elif header.type == dl.MSG_SET_PROFILE:
             req = dl.SetProfileReq.decode(payload)
             if req.profile > 1:

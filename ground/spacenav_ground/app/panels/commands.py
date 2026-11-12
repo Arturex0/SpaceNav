@@ -47,6 +47,11 @@ class CommandsPanel(QWidget):
             b.clicked.connect(lambda _=False, w=words: self.command_requested.emit(list(w)))
             grid.addWidget(b, i // 3, i % 3)
 
+        restart = QPushButton("Restart vehicle…")
+        restart.setToolTip("Restarts the flight computer by radio - only accepted in STANDBY")
+        restart.clicked.connect(self._confirm_restart)
+        grid.addWidget(restart, 2, 2)
+
         self.arm_button = QPushButton("ARM…")
         self.arm_button.setStyleSheet("font-weight: bold; color: #c62828;")
         self.arm_button.clicked.connect(self._confirm_arm)
@@ -142,6 +147,15 @@ class CommandsPanel(QWidget):
             QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Cancel)
         if answer == QMessageBox.StandardButton.Yes:
             self.command_requested.emit(["arm"])
+
+    def _confirm_restart(self) -> None:
+        answer = QMessageBox.question(
+            self, "Restart the vehicle?",
+            "The flight computer restarts about 2.5 s after acknowledging (its flight log is saved first). "
+            "It's only accepted in STANDBY - armed, in flight or recovering, it's refused.",
+            QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Cancel)
+        if answer == QMessageBox.StandardButton.Yes:
+            self.command_requested.emit(["reboot"])
 
     def _confirm_radio(self) -> None:
         profile, power = self.profile.currentText(), self.power.value()

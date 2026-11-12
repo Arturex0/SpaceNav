@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
         self.commands.choose_key.connect(self._choose_key)
         self.device.request.connect(self._device_request)
         self.device.bootloader_requested.connect(self._bootloader)
+        self.device.restart_requested.connect(self._restart_device)
         self.tracker.action_requested.connect(self._tracker_action)
         self.tracker.settings_requested.connect(self._open_station_settings)
 
@@ -199,6 +200,9 @@ class MainWindow(QMainWindow):
         station_settings = QAction("Station && tracker…", self)
         station_settings.triggered.connect(self._open_station_settings)
         settings_menu.addAction(station_settings)
+        restart_station = QAction("Restart ground station service…", self)
+        restart_station.triggered.connect(self._restart_station)
+        settings_menu.addAction(restart_station)
         self.settings_menu = settings_menu
 
         view = self.menuBar().addMenu("&View")
@@ -381,6 +385,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(reason, 15000)
         self.model.note("ended", reason)
         self._apply_capabilities(self.model.device_info, replay=was_replay, connected=False)
+        if getattr(self, "_reconnect_port", None):
+            self.statusBar().showMessage("restarting - reconnecting when it's back…", 20000)
+            QTimer.singleShot(2500, self._try_reconnect)
         if was_replay:
             self.connect_button.setEnabled(self.port_combo.currentData() is not None)
 
@@ -519,6 +526,50 @@ class MainWindow(QMainWindow):
             station, tracker = dlg.changes()
             self.bridge.submit(self.session.save_settings(station, tracker), tag=("request", "settings"))
 
+    def _restart_device(self) -> None:
+        s = self.session
+        if isinstance(s, StationSession):
+            what = "the ground station's modem"
+        elif isinstance(s, LiveSession) and s.info is not None:
+            what = f"the {dl.DeviceType(s.info.device_type).name.lower()} on {s.port}"
+        else:
+            return
+        extra = (" A flight computer only restarts in STANDBY." if isinstance(s, LiveSession)
+                 and s.info.device_type == dl.DeviceType.FLIGHT else "")
+        if QMessageBox.question(self, "Restart?", f"Restart {what}? It comes back in a few seconds."
+                                + extra) != QMessageBox.StandardButton.Yes:
+            return
+        if isinstance(s, StationSession):
+            self.bridge.submit(s.request(dl.MSG_REBOOT, dl.RebootReq(magic=0)), tag=("request", f"restart {what}"))
+        else:
+            self._reconnect_port = s.port          # reconnect once it's back
+            self._reconnect_until = time.time() + 20
+            self.bridge.submit(s.link.reboot(), tag=("restart", what))
+
+    def _restart_station(self) -> None:
+        if not isinstance(self.session, StationSession):
+            QMessageBox.information(self, "SpaceNav", "Connect to the ground station first.")
+            return
+        if QMessageBox.question(self, "Restart the station service?",
+                                "The ground station's service restarts (about 5 s). The app reconnects by itself; "
+                                "recording continues in a new file.") == QMessageBox.StandardButton.Yes:
+            self.bridge.submit(self.session.client.request("station", action="restart"),
+                               tag=("request", "restart the ground station service"))
+
+    def _try_reconnect(self) -> None:
+        port = getattr(self, "_reconnect_port", None)
+        if port is None or self.session is not None:
+            return
+        if time.time() > self._reconnect_until:
+            self._reconnect_port = None
+            self.statusBar().showMessage(f"{port} didn't come back after the restart", 15000)
+            return
+        if port in [p.device for p in find_ports() if p.kind == "link"]:
+            self._reconnect_port = None
+            self.connect_to(port, self._new_log_path(self.port_combo.currentText().split()[0]))
+        else:
+            QTimer.singleShot(1000, self._try_reconnect)
+
     def _bootloader(self) -> None:
         if isinstance(self.session, StationSession):
             self.statusBar().showMessage("Rebooting a device into its bootloader works over USB only, "
@@ -551,6 +602,14 @@ class MainWindow(QMainWindow):
                 self.commands.add_log(f"✗ {words}: {exc}")
             else:
                 self.commands.add_log(f"✗ {words}: {type(exc).__name__}: {exc}")
+        elif kind == "restart":
+            if exc is None:
+                self.statusBar().showMessage(f"{tag[1]} is restarting", 10000)
+                self.model.note("device", f"restart {tag[1]}")
+            else:
+                self._reconnect_port = None
+                QMessageBox.warning(self, "SpaceNav", f"Couldn't restart {tag[1]}: {exc}"
+                                    + ("\n\nA flight computer only restarts in STANDBY." if "NOT_PERMITTED" in str(exc) else ""))
         elif kind == "settings_loaded":
             if exc is None:
                 self._show_settings_dialog(result)

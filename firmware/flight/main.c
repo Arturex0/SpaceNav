@@ -53,6 +53,18 @@ void core1_task(){
 }
 
 
+// Restarting (REBOOT over USB, or the radio REBOOT command) only in STANDBY:
+// never armed, in flight or in recovery.
+static bool fc_reboot_allowed(void) {
+    return get_flight_mode() == STANDBY_MODE;
+}
+
+// The log's last page and metadata to flash, the radio quiet, then restart.
+static void fc_before_reboot(void) {
+    radio_shutdown();
+    log_flush();
+}
+
 // Radio bench-test commands are only safe on the ground, never armed or
 // in flight - same gate as sensor resets.
 static bool radio_test_allowed(void) {
@@ -318,6 +330,7 @@ void init (){
         .capabilities = DL_CAPABILITY_MSC | DL_CAPABILITY_GNSS,
     };
     device_link_init(&info);
+    device_link_set_reboot_hooks(fc_reboot_allowed, fc_before_reboot);
 
     // Health summary + boot-ready chime (if nothing critical).
     spacenav_board_post_report();

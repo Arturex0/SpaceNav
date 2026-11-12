@@ -8,7 +8,7 @@
 #include <stddef.h>
 
 #define RL_PROTO_MAJOR 1
-#define RL_PROTO_MINOR 0
+#define RL_PROTO_MINOR 1
 
 /* flight_state */
 #define RL_FLIGHT_STATE_CONFIG 0
@@ -96,6 +96,7 @@
 #define RL_COMMAND_GET_CONFIG 49
 #define RL_COMMAND_SET_CONFIG 50
 #define RL_COMMAND_SAVE_CONFIG 51
+#define RL_COMMAND_REBOOT 52
 
 /* sensor */
 #define RL_SENSOR_GNSS 0
