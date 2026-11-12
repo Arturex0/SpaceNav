@@ -19,3 +19,16 @@ To see the gallery as an image (macOS):
 ```bash
 qlmanage -t -s 2000 -o /tmp docs/brand/drafts.svg
 ```
+
+## Beacon family (second round)
+
+`beacons.png`: six minimal variants of B, the direction picked from the first round (`beacon-*.svg`, drawn by `make_beacons.py`).
+
+| Variant | Idea |
+|---|---|
+| 1 · Pure | B reduced to the rocket and its signal: no window, no flame |
+| 2 · Broadcast | Upright and symmetric, the rocket as a radio mast |
+| 3 · Ping | The rocket inside a radar ping: tracked, located, found |
+| 4 · Daylight | A light icon: orange rocket, blue signal on white |
+| 5 · Fan | The signal as a bold fan, rocket in front (too close to the RSS feed icon) |
+| 6 · Glass | Pure with an iOS 26 Liquid Glass feel: light from above, glass-like waves |
