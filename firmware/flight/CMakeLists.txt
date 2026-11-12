@@ -6,6 +6,7 @@ add_executable(spacenav_flight
     telemetry.c
     uplink.c
     mode_manager.c
+    armed_alert.c
     sensor_reset.c
     baro.c
     camera_control.c

@@ -56,6 +56,48 @@ class Formatting(unittest.TestCase):
         self.assertIn("LOCATE_BUZZER", f.message_summary(rl.AckMsg(command=0x22, result=0)))
 
 
+class Battery(unittest.TestCase):
+    def test_soc_and_cells(self):
+        from spacenav_ground.app import battery as b
+        self.assertEqual(b.soc_percent(4.25), 100)
+        self.assertEqual(b.soc_percent(3.0), 0)
+        self.assertAlmostEqual(b.soc_percent(3.84), 50)
+        self.assertEqual([b.detect_cells(v) for v in (4.2, 3.4, 8.4, 6.6, 12.6, 10.5)], [1, 1, 2, 2, 3, 3])
+
+    def test_time_left(self):
+        from spacenav_ground.app import battery as b
+        # A 2S pack falling from 7.80 V to 7.70 V over 10 minutes.
+        times = [i * 10.0 for i in range(61)]
+        volts = [7.80 - 0.10 * i / 60 for i in range(61)]
+        e = b.estimate(times, volts)
+        self.assertTrue(e.plausible)
+        self.assertEqual(e.cells, 2)
+        self.assertGreater(e.remaining_s, 0)
+        self.assertIn("left", e.summary())
+        self.assertIsNone(b.estimate(times[:3], volts[:3]).remaining_s)          # too little data
+        self.assertFalse(b.estimate([0.0], [4.98], cells=2).plausible)          # USB power, not a 2S pack
+        self.assertIn("not a LiPo", b.estimate([0.0], [4.98], cells=2).summary())
+        flat = b.estimate(times, [7.6] * 61)
+        self.assertIsNone(flat.remaining_s)
+        self.assertIn("not discharging", flat.summary())
+
+
+@unittest.skipUnless(HAVE_QT, "PySide6 not installed")
+class TimeAxisTest(unittest.TestCase):
+    def test_clock_labels(self):
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtWidgets import QApplication
+        QApplication.instance() or QApplication([])
+        from spacenav_ground.app.panels.plots import TimeAxis
+        ax = TimeAxis(orientation="bottom")
+        self.assertEqual(ax.tickStrings([0, 60, 125], 1, 5), ["0:00", "1:00", "2:05"])
+        self.assertEqual(ax.tickStrings([3600, 5400], 1, 1800), ["1:00:00", "1:30:00"])
+        self.assertEqual(ax.tickStrings([1.5], 1, 0.5), ["0:01.5"])
+        (major, _), (minor, _) = ax.tickSpacing(0, 3000, 600)
+        self.assertIn(major, TimeAxis.STEPS)
+        self.assertEqual(major % 60, 0)                         # minutes, not "ks"
+
+
 class Model(unittest.TestCase):
     def test_series_frames_and_events(self):
         core, model = StationCore(), AppModel()

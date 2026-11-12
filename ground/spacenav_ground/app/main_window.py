@@ -21,7 +21,8 @@ from ..proto import device_link_msgs as dl
 from ..proto import radio_msgs as rl
 from .bridge import Bridge
 from .model import AppModel
-from .panels import CommandsPanel, DevicePanel, EventsPanel, FramesPanel, LinkPanel, PlotsPanel, VehiclePanel
+from .panels import (CommandsPanel, DevicePanel, EventsPanel, FramesPanel, LinkPanel, PlotsPanel,
+                     StationSettingsDialog, TrackerPanel, VehiclePanel)
 from .sessions import LiveSession, ReplaySession, StationSession
 
 REFRESH_MS = 200
@@ -49,6 +50,7 @@ class MainWindow(QMainWindow):
         if self.key_file and not Path(self.key_file).exists():
             self.key_file = None
 
+        self.model.battery_cells = self.settings.value("battery_cells", 0, type=int)
         self._build_panels()
         self._build_toolbar()
         self._build_menus()
@@ -97,12 +99,14 @@ class MainWindow(QMainWindow):
         self.commands = CommandsPanel()
         self.frames = FramesPanel()
         self.events = EventsPanel()
+        self.tracker = TrackerPanel()
 
         L, R, B = Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea, Qt.DockWidgetArea.BottomDockWidgetArea
         self.vehicle_dock = self._dock("Vehicle", self.vehicle, L, "vehicle")
         self.device_dock = self._dock("Device", self.device, L, "device")
         self.link_dock = self._dock("Link quality", self.link, R, "link")
         self.commands_dock = self._dock("Commands", self.commands, R, "commands")
+        self.tracker_dock = self._dock("Tracker", self.tracker, R, "tracker")
         self.frames_dock = self._dock("Frames", self.frames, B, "frames")
         self.events_dock = self._dock("Events", self.events, B, "events")
         self.radio_docks = [self.vehicle_dock, self.link_dock, self.commands_dock, self.frames_dock]
@@ -116,6 +120,8 @@ class MainWindow(QMainWindow):
         self.commands.choose_key.connect(self._choose_key)
         self.device.request.connect(self._device_request)
         self.device.bootloader_requested.connect(self._bootloader)
+        self.tracker.action_requested.connect(self._tracker_action)
+        self.tracker.settings_requested.connect(self._open_station_settings)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -128,6 +134,8 @@ class MainWindow(QMainWindow):
         self.vehicle_dock.raise_()
         self.tabifyDockWidget(self.frames_dock, self.events_dock)
         self.frames_dock.raise_()
+        self.tabifyDockWidget(self.commands_dock, self.tracker_dock)
+        self.commands_dock.raise_()
         self.resizeDocks([self.vehicle_dock, self.link_dock], [400, 470], Qt.Orientation.Horizontal)
 
     def _build_toolbar(self) -> None:
@@ -184,9 +192,18 @@ class MainWindow(QMainWindow):
         quit_action.triggered.connect(self.close)
         file_menu.addAction(quit_action)
 
+        settings_menu = self.menuBar().addMenu("&Settings")
+        battery_action = QAction("Vehicle battery…", self)
+        battery_action.triggered.connect(self._ask_battery_cells)
+        settings_menu.addAction(battery_action)
+        station_settings = QAction("Station && tracker…", self)
+        station_settings.triggered.connect(self._open_station_settings)
+        settings_menu.addAction(station_settings)
+        self.settings_menu = settings_menu
+
         view = self.menuBar().addMenu("&View")
         for dock in (self.vehicle_dock, self.device_dock, self.link_dock, self.commands_dock,
-                     self.frames_dock, self.events_dock):
+                     self.tracker_dock, self.frames_dock, self.events_dock):
             view.addAction(dock.toggleViewAction())
         view.addSeparator()
         view.addMenu(self.plots.add_menu).setText("Add plot")
@@ -254,6 +271,16 @@ class MainWindow(QMainWindow):
             self.connect_station(port[len(STATION_PREFIX):])
             return
         self.connect_to(port, self._new_log_path(self.port_combo.currentText().split()[0]))
+
+    def _ask_battery_cells(self) -> None:
+        options = ["Detect from the voltage"] + [f"{n}S LiPo ({n} cells, {3.7 * n:.1f} V nominal)" for n in range(1, 7)]
+        choice, ok = QInputDialog.getItem(
+            self, "Vehicle battery",
+            "The battery's cell count, for the charge and time-left estimate (LiPo / Li-ion):",
+            options, self.model.battery_cells, False)
+        if ok:
+            self.model.battery_cells = options.index(choice)
+            self.settings.setValue("battery_cells", self.model.battery_cells)
 
     def _ask_station(self) -> None:
         address, ok = QInputDialog.getText(
@@ -362,6 +389,7 @@ class MainWindow(QMainWindow):
         station = connected and isinstance(self.session, StationSession)
         # A station is a radio source even while its modem is unplugged.
         has_radio = replay or station or bool(info and info.capabilities & dl.Capability.RADIO)
+        self.tracker_dock.setVisible(station)
         if connected:
             for dock in self.radio_docks:
                 dock.setVisible(has_radio)
@@ -426,6 +454,9 @@ class MainWindow(QMainWindow):
         self.device.show_status(self.model.device_status)
         self.device.show_station(self.model.stats.get("station") if self.model.stats else None,
                                  self.vehicle.vehicle_id)
+        if isinstance(self.session, StationSession) and self.tracker_dock.isVisible():
+            self.tracker.show_tracker(self.model.stats.get("tracker") if self.model.stats else None,
+                                      self.session.may_command)
         self.link.refresh(self.model)
         self.plots.refresh(self.model)
         self.frames.refresh(self.model)
@@ -467,6 +498,27 @@ class MainWindow(QMainWindow):
             return
         self.bridge.submit(self.session.request(msg_type, req), tag=("request", description))
 
+    def _tracker_action(self, action: str, args: dict, description: str) -> None:
+        if not isinstance(self.session, StationSession):
+            return
+        if action == "follow" and args.get("vehicle"):
+            self.vehicle_spin.setValue(args["vehicle"])
+        self.bridge.submit(self.session.tracker_request(action, **args), tag=("request", f"tracker: {description}"))
+
+    def _open_station_settings(self) -> None:
+        if not isinstance(self.session, StationSession):
+            QMessageBox.information(self, "SpaceNav", "Connect to the ground station first.")
+            return
+        self.bridge.submit(self.session.load_settings(), tag=("settings_loaded",))
+
+    def _show_settings_dialog(self, data: dict) -> None:
+        if not isinstance(self.session, StationSession):
+            return
+        dlg = StationSettingsDialog(self, data, self.session.may_command)
+        if dlg.exec() == StationSettingsDialog.DialogCode.Accepted:
+            station, tracker = dlg.changes()
+            self.bridge.submit(self.session.save_settings(station, tracker), tag=("request", "settings"))
+
     def _bootloader(self) -> None:
         if isinstance(self.session, StationSession):
             self.statusBar().showMessage("Rebooting a device into its bootloader works over USB only, "
@@ -499,9 +551,14 @@ class MainWindow(QMainWindow):
                 self.commands.add_log(f"✗ {words}: {exc}")
             else:
                 self.commands.add_log(f"✗ {words}: {type(exc).__name__}: {exc}")
+        elif kind == "settings_loaded":
+            if exc is None:
+                self._show_settings_dialog(result)
+            else:
+                QMessageBox.warning(self, "SpaceNav", f"Couldn't read the settings: {exc}")
         elif kind == "request":
             if exc is None:
-                self.statusBar().showMessage(f"{tag[1]}: done", 5000)
+                self.statusBar().showMessage(f"{tag[1]}: {result if isinstance(result, str) else 'done'}", 5000)
                 self.model.note("device", f"{tag[1]}: done")
             else:
                 self.statusBar().showMessage(f"{tag[1]}: {exc}", 10000)

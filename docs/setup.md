@@ -57,6 +57,9 @@ The first build takes a few minutes because it also builds `picotool`. Afterward
 | `build/firmware/flight/spacenav_flight.uf2` | the flight computer (SpaceNav board) |
 | `build/firmware/modem/spacenav_modem.uf2` | the modem (Raspberry Pi Pico + RFM96W) |
 | `build/firmware/handheld/spacenav_handheld.uf2` | a handheld (second SpaceNav board) |
+| `build/firmware/tracker/spacenav_tracker.uf2` | the antenna tracker's motion controller (Pico + 2× TMC2209), see [tracker.md](tracker.md) |
+
+Boards plugged into the ground station Pi are flashed from your Mac with `tools/gs_flash.sh flight|modem|handheld|tracker` ([ground-station.md](ground-station.md#flashing-boards-on-the-pi)).
 
 To rebuild after a change, run `make -j8` in `build/` again. If you added a new source file, run `cmake ..` first.
 

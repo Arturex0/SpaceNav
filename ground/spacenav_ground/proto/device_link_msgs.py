@@ -8,7 +8,7 @@ from enum import IntEnum, IntFlag
 from ._wire import Reader, Writer
 
 PROTO_MAJOR = 1
-PROTO_MINOR = 0
+PROTO_MINOR = 1
 
 
 class HeaderFlags(IntFlag):
@@ -93,6 +93,44 @@ class RadioEventCause(IntEnum):
     INTERNAL = 4
 
 
+class TrackerState(IntEnum):
+    DISABLED = 0
+    IDLE = 1
+    MOVING = 2
+    HOMING = 3
+    FAULT = 4
+
+
+class TrackerFault(IntEnum):
+    NONE = 0
+    DRIVER_UART = 1
+    DRIVER_ERROR = 2
+    HOMING_FAILED = 3
+    ESTOP = 4
+
+
+class TrackerFlags(IntFlag):
+    AZ_HOMED = 0x1
+    EL_HOMED = 0x2
+    EL_SWITCH = 0x4
+    AZ_MOVING = 0x8
+    EL_MOVING = 0x10
+    ENABLED = 0x20
+    AZ_DRIVER_OK = 0x40
+    EL_DRIVER_OK = 0x80
+    AZ_AT_LIMIT = 0x100
+    EL_AT_LIMIT = 0x200
+    AZ_OVERTEMP = 0x400
+    EL_OVERTEMP = 0x800
+    TRACKING = 0x1000
+
+
+class TrackerAxes(IntFlag):
+    AZ = 0x1
+    EL = 0x2
+    RELATIVE = 0x4
+
+
 MSG_GET_INFO = 0x01
 MSG_GET_STATUS = 0x02
 MSG_PING = 0x03
@@ -106,10 +144,22 @@ MSG_TRANSMIT = 0x20
 MSG_CANCEL_TX = 0x21
 MSG_OPEN_RX_WINDOW = 0x22
 MSG_SET_RX_FORWARD_BAD = 0x23
+MSG_TRACKER_GET_CONFIG = 0x30
+MSG_TRACKER_SET_CONFIG = 0x31
+MSG_TRACKER_SAVE_CONFIG = 0x32
+MSG_TRACKER_TARGET = 0x33
+MSG_TRACKER_STOP = 0x34
+MSG_TRACKER_HOME = 0x35
+MSG_TRACKER_SET_POSITION = 0x36
+MSG_TRACKER_ENABLE = 0x37
+MSG_TRACKER_DRIVER_STATUS = 0x38
+MSG_TRACKER_PROBE_UART = 0x39
+MSG_TRACKER_GET_STATUS = 0x3A
 MSG_HEARTBEAT = 0x80
 MSG_RX_FRAME = 0x90
 MSG_TX_RESULT = 0x91
 MSG_RADIO_EVENT = 0x92
+MSG_TRACKER_STATUS = 0xA0
 
 
 @dataclass
@@ -226,6 +276,215 @@ class DeviceStatus:
             rx_no_crc=r.u32(),
             rx_dropped=r.u32(),
             recoveries=r.u32(),
+        )
+
+
+@dataclass
+class TrackerConfig:
+    """tracker_config - struct"""
+
+    MIN_SIZE = 101
+    MAX_SIZE = 101
+
+    az_motor_steps: int = 0  # full steps per motor revolution (200 for 1.8 degree motors)
+    az_microsteps: int = 0  # 1, 2, 4 ... 256; the driver interpolates to 256 internally
+    az_gear_num: int = 0  # motor turns per axis turn = gear_num / gear_den
+    az_gear_den: int = 0
+    az_invert: int = 0  # 1 = reverse the direction
+    az_max_speed: int = 0  # mdeg/s
+    az_accel: int = 0  # mdeg/s2
+    az_run_ma: int = 0  # mA; motor current while moving (RMS)
+    az_hold_ma: int = 0  # mA; motor current while standing still
+    az_min: int = 0  # mdeg
+    az_max: int = 0  # mdeg
+    az_limits: int = 0  # 1 = keep within az_min..az_max once the position is known
+    el_motor_steps: int = 0
+    el_microsteps: int = 0
+    el_gear_num: int = 0
+    el_gear_den: int = 0
+    el_invert: int = 0
+    el_max_speed: int = 0  # mdeg/s
+    el_accel: int = 0  # mdeg/s2
+    el_run_ma: int = 0  # mA
+    el_hold_ma: int = 0  # mA
+    el_min: int = 0  # mdeg
+    el_max: int = 0  # mdeg
+    el_limits: int = 0
+    home_dir: int = 0  # -1 / +1: which way elevation moves to find its switch
+    home_speed: int = 0  # mdeg/s; fast search
+    home_slow_speed: int = 0  # mdeg/s; final, precise approach
+    home_backoff: int = 0  # mdeg; how far to back off the switch
+    home_travel: int = 0  # mdeg; give up after searching this far
+    home_position: int = 0  # mdeg; elevation where the switch triggers
+    switch_active_low: int = 0  # 1 = switch connects the pin to GND when pressed
+    stealth_max_speed: int = 0  # mdeg/s; quiet StealthChop below this speed, SpreadCycle above; 0 = always StealthChop
+    target_timeout_ms: int = 0  # ms; a moving target (rate != 0) stops being extrapolated after this long without an update
+    uart_tx_pin: int = 0  # GPIO the driver UART transmits on
+    uart_rx_pin: int = 0  # GPIO the driver UART receives on (may equal tx)
+    az_uart_addr: int = 0  # TMC2209 address 0-3 (its MS1/MS2 pins), 255 = no UART
+    el_uart_addr: int = 0
+    rsense_mohm: int = 0  # mOhm; the driver module's sense resistors (110 on most)
+    az_step_pin: int = 0  # GPIO numbers; pin changes take effect after saving and a restart
+    az_dir_pin: int = 0
+    az_en_pin: int = 0  # active low
+    el_step_pin: int = 0
+    el_dir_pin: int = 0
+    el_en_pin: int = 0
+    el_switch_pin: int = 0  # elevation home switch input (internal pull-up)
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u16(self.az_motor_steps)
+        w.u16(self.az_microsteps)
+        w.u16(self.az_gear_num)
+        w.u16(self.az_gear_den)
+        w.u8(self.az_invert)
+        w.u32(self.az_max_speed)
+        w.u32(self.az_accel)
+        w.u16(self.az_run_ma)
+        w.u16(self.az_hold_ma)
+        w.i32(self.az_min)
+        w.i32(self.az_max)
+        w.u8(self.az_limits)
+        w.u16(self.el_motor_steps)
+        w.u16(self.el_microsteps)
+        w.u16(self.el_gear_num)
+        w.u16(self.el_gear_den)
+        w.u8(self.el_invert)
+        w.u32(self.el_max_speed)
+        w.u32(self.el_accel)
+        w.u16(self.el_run_ma)
+        w.u16(self.el_hold_ma)
+        w.i32(self.el_min)
+        w.i32(self.el_max)
+        w.u8(self.el_limits)
+        w.i8(self.home_dir)
+        w.u32(self.home_speed)
+        w.u32(self.home_slow_speed)
+        w.u32(self.home_backoff)
+        w.u32(self.home_travel)
+        w.i32(self.home_position)
+        w.u8(self.switch_active_low)
+        w.u32(self.stealth_max_speed)
+        w.u16(self.target_timeout_ms)
+        w.u8(self.uart_tx_pin)
+        w.u8(self.uart_rx_pin)
+        w.u8(self.az_uart_addr)
+        w.u8(self.el_uart_addr)
+        w.u16(self.rsense_mohm)
+        w.u8(self.az_step_pin)
+        w.u8(self.az_dir_pin)
+        w.u8(self.az_en_pin)
+        w.u8(self.el_step_pin)
+        w.u8(self.el_dir_pin)
+        w.u8(self.el_en_pin)
+        w.u8(self.el_switch_pin)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerConfig":
+        r = Reader(data)
+        return cls(
+            az_motor_steps=r.u16(),
+            az_microsteps=r.u16(),
+            az_gear_num=r.u16(),
+            az_gear_den=r.u16(),
+            az_invert=r.u8(),
+            az_max_speed=r.u32(),
+            az_accel=r.u32(),
+            az_run_ma=r.u16(),
+            az_hold_ma=r.u16(),
+            az_min=r.i32(),
+            az_max=r.i32(),
+            az_limits=r.u8(),
+            el_motor_steps=r.u16(),
+            el_microsteps=r.u16(),
+            el_gear_num=r.u16(),
+            el_gear_den=r.u16(),
+            el_invert=r.u8(),
+            el_max_speed=r.u32(),
+            el_accel=r.u32(),
+            el_run_ma=r.u16(),
+            el_hold_ma=r.u16(),
+            el_min=r.i32(),
+            el_max=r.i32(),
+            el_limits=r.u8(),
+            home_dir=r.i8(),
+            home_speed=r.u32(),
+            home_slow_speed=r.u32(),
+            home_backoff=r.u32(),
+            home_travel=r.u32(),
+            home_position=r.i32(),
+            switch_active_low=r.u8(),
+            stealth_max_speed=r.u32(),
+            target_timeout_ms=r.u16(),
+            uart_tx_pin=r.u8(),
+            uart_rx_pin=r.u8(),
+            az_uart_addr=r.u8(),
+            el_uart_addr=r.u8(),
+            rsense_mohm=r.u16(),
+            az_step_pin=r.u8(),
+            az_dir_pin=r.u8(),
+            az_en_pin=r.u8(),
+            el_step_pin=r.u8(),
+            el_dir_pin=r.u8(),
+            el_en_pin=r.u8(),
+            el_switch_pin=r.u8(),
+        )
+
+
+@dataclass
+class TrackerStatus:
+    """tracker_status - struct"""
+
+    MIN_SIZE = 44
+    MAX_SIZE = 44
+
+    device_time_us: int = 0  # us
+    state: int = 0  # enum tracker_state
+    fault: int = 0  # enum tracker_fault
+    flags: int = 0  # enum tracker_flags
+    az: int = 0  # mdeg
+    el: int = 0  # mdeg
+    az_target: int = 0  # mdeg
+    el_target: int = 0  # mdeg
+    az_speed: int = 0  # mdeg/s
+    el_speed: int = 0  # mdeg/s
+    az_steps: int = 0
+    el_steps: int = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u64(self.device_time_us)
+        w.u8(self.state)
+        w.u8(self.fault)
+        w.u16(self.flags)
+        w.i32(self.az)
+        w.i32(self.el)
+        w.i32(self.az_target)
+        w.i32(self.el_target)
+        w.i32(self.az_speed)
+        w.i32(self.el_speed)
+        w.i32(self.az_steps)
+        w.i32(self.el_steps)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerStatus":
+        r = Reader(data)
+        return cls(
+            device_time_us=r.u64(),
+            state=r.u8(),
+            fault=r.u8(),
+            flags=r.u16(),
+            az=r.i32(),
+            el=r.i32(),
+            az_target=r.i32(),
+            el_target=r.i32(),
+            az_speed=r.i32(),
+            el_speed=r.i32(),
+            az_steps=r.i32(),
+            el_steps=r.i32(),
         )
 
 
@@ -764,6 +1023,418 @@ class SetRxForwardBadResp:
 
 
 @dataclass
+class TrackerGetConfigReq:
+    """tracker_get_config_req - request, type 0x30"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerGetConfigReq":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerSetConfigResp:
+    """tracker_set_config_resp - response, type 0x31"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerSetConfigResp":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerSaveConfigReq:
+    """tracker_save_config_req - request, type 0x32"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerSaveConfigReq":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerSaveConfigResp:
+    """tracker_save_config_resp - response, type 0x32"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerSaveConfigResp":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerTargetReq:
+    """tracker_target_req - request, type 0x33"""
+
+    MIN_SIZE = 17
+    MAX_SIZE = 17
+
+    axes: int = 0  # enum tracker_axes
+    az: int = 0  # mdeg
+    el: int = 0  # mdeg
+    az_rate: int = 0  # mdeg/s
+    el_rate: int = 0  # mdeg/s
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u8(self.axes)
+        w.i32(self.az)
+        w.i32(self.el)
+        w.i32(self.az_rate)
+        w.i32(self.el_rate)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerTargetReq":
+        r = Reader(data)
+        return cls(
+            axes=r.u8(),
+            az=r.i32(),
+            el=r.i32(),
+            az_rate=r.i32(),
+            el_rate=r.i32(),
+        )
+
+
+@dataclass
+class TrackerTargetResp:
+    """tracker_target_resp - response, type 0x33"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerTargetResp":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerStopReq:
+    """tracker_stop_req - request, type 0x34"""
+
+    MIN_SIZE = 1
+    MAX_SIZE = 1
+
+    emergency: int = 0  # 0 = decelerate smoothly, 1 = stop now and disable the drivers
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u8(self.emergency)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerStopReq":
+        r = Reader(data)
+        return cls(
+            emergency=r.u8(),
+        )
+
+
+@dataclass
+class TrackerStopResp:
+    """tracker_stop_resp - response, type 0x34"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerStopResp":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerHomeReq:
+    """tracker_home_req - request, type 0x35"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerHomeReq":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerHomeResp:
+    """tracker_home_resp - response, type 0x35"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerHomeResp":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerSetPositionReq:
+    """tracker_set_position_req - request, type 0x36"""
+
+    MIN_SIZE = 9
+    MAX_SIZE = 9
+
+    axes: int = 0  # enum tracker_axes
+    az: int = 0  # mdeg
+    el: int = 0  # mdeg
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u8(self.axes)
+        w.i32(self.az)
+        w.i32(self.el)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerSetPositionReq":
+        r = Reader(data)
+        return cls(
+            axes=r.u8(),
+            az=r.i32(),
+            el=r.i32(),
+        )
+
+
+@dataclass
+class TrackerSetPositionResp:
+    """tracker_set_position_resp - response, type 0x36"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerSetPositionResp":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerEnableReq:
+    """tracker_enable_req - request, type 0x37"""
+
+    MIN_SIZE = 1
+    MAX_SIZE = 1
+
+    enabled: int = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u8(self.enabled)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerEnableReq":
+        r = Reader(data)
+        return cls(
+            enabled=r.u8(),
+        )
+
+
+@dataclass
+class TrackerEnableResp:
+    """tracker_enable_resp - response, type 0x37"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerEnableResp":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerDriverStatusReq:
+    """tracker_driver_status_req - request, type 0x38"""
+
+    MIN_SIZE = 1
+    MAX_SIZE = 1
+
+    axis: int = 0  # 0 = azimuth, 1 = elevation
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u8(self.axis)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerDriverStatusReq":
+        r = Reader(data)
+        return cls(
+            axis=r.u8(),
+        )
+
+
+@dataclass
+class TrackerDriverStatusResp:
+    """tracker_driver_status_resp - response, type 0x38"""
+
+    MIN_SIZE = 34
+    MAX_SIZE = 34
+
+    found: int = 0  # 1 = the driver answered
+    address: int = 0
+    ioin: int = 0  # bits 31..24: version, 0x21
+    gconf: int = 0
+    chopconf: int = 0
+    drv_status: int = 0
+    gstat: int = 0
+    ifcnt: int = 0
+    sg_result: int = 0
+    tstep: int = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u8(self.found)
+        w.u8(self.address)
+        w.u32(self.ioin)
+        w.u32(self.gconf)
+        w.u32(self.chopconf)
+        w.u32(self.drv_status)
+        w.u32(self.gstat)
+        w.u32(self.ifcnt)
+        w.u32(self.sg_result)
+        w.u32(self.tstep)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerDriverStatusResp":
+        r = Reader(data)
+        return cls(
+            found=r.u8(),
+            address=r.u8(),
+            ioin=r.u32(),
+            gconf=r.u32(),
+            chopconf=r.u32(),
+            drv_status=r.u32(),
+            gstat=r.u32(),
+            ifcnt=r.u32(),
+            sg_result=r.u32(),
+            tstep=r.u32(),
+        )
+
+
+@dataclass
+class TrackerProbeUartReq:
+    """tracker_probe_uart_req - request, type 0x39"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerProbeUartReq":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
+class TrackerProbeUartResp:
+    """tracker_probe_uart_resp - response, type 0x39"""
+
+    MIN_SIZE = 4
+    MAX_SIZE = 4
+
+    tx_pin: int = 0
+    rx_pin: int = 0
+    addr_mask: int = 0  # bit n set: a driver answered at address n
+    echo: int = 0  # 1 = the receive pin also hears what is sent (one-wire hookup)
+
+    def encode(self) -> bytes:
+        w = Writer()
+        w.u8(self.tx_pin)
+        w.u8(self.rx_pin)
+        w.u8(self.addr_mask)
+        w.u8(self.echo)
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerProbeUartResp":
+        r = Reader(data)
+        return cls(
+            tx_pin=r.u8(),
+            rx_pin=r.u8(),
+            addr_mask=r.u8(),
+            echo=r.u8(),
+        )
+
+
+@dataclass
+class TrackerGetStatusReq:
+    """tracker_get_status_req - request, type 0x3A"""
+
+    MIN_SIZE = 0
+    MAX_SIZE = 0
+
+    def encode(self) -> bytes:
+        w = Writer()
+        return w.getvalue()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "TrackerGetStatusReq":
+        r = Reader(data)
+        return cls()
+
+
+@dataclass
 class RxFrameEvt:
     """rx_frame_evt - event, type 0x90"""
 
@@ -866,7 +1537,11 @@ class RadioEventEvt:
 
 
 GetStatusResp = DeviceStatus
+TrackerGetConfigResp = TrackerConfig
+TrackerSetConfigReq = TrackerConfig
+TrackerGetStatusResp = TrackerStatus
 HeartbeatEvt = DeviceStatus
+TrackerStatusEvt = TrackerStatus
 
 
 # message type -> request payload class
@@ -884,6 +1559,17 @@ REQUESTS = {
     MSG_CANCEL_TX: CancelTxReq,
     MSG_OPEN_RX_WINDOW: OpenRxWindowReq,
     MSG_SET_RX_FORWARD_BAD: SetRxForwardBadReq,
+    MSG_TRACKER_GET_CONFIG: TrackerGetConfigReq,
+    MSG_TRACKER_SET_CONFIG: TrackerSetConfigReq,
+    MSG_TRACKER_SAVE_CONFIG: TrackerSaveConfigReq,
+    MSG_TRACKER_TARGET: TrackerTargetReq,
+    MSG_TRACKER_STOP: TrackerStopReq,
+    MSG_TRACKER_HOME: TrackerHomeReq,
+    MSG_TRACKER_SET_POSITION: TrackerSetPositionReq,
+    MSG_TRACKER_ENABLE: TrackerEnableReq,
+    MSG_TRACKER_DRIVER_STATUS: TrackerDriverStatusReq,
+    MSG_TRACKER_PROBE_UART: TrackerProbeUartReq,
+    MSG_TRACKER_GET_STATUS: TrackerGetStatusReq,
 }
 
 # message type -> response payload class
@@ -901,6 +1587,17 @@ RESPONSES = {
     MSG_CANCEL_TX: CancelTxResp,
     MSG_OPEN_RX_WINDOW: OpenRxWindowResp,
     MSG_SET_RX_FORWARD_BAD: SetRxForwardBadResp,
+    MSG_TRACKER_GET_CONFIG: TrackerGetConfigResp,
+    MSG_TRACKER_SET_CONFIG: TrackerSetConfigResp,
+    MSG_TRACKER_SAVE_CONFIG: TrackerSaveConfigResp,
+    MSG_TRACKER_TARGET: TrackerTargetResp,
+    MSG_TRACKER_STOP: TrackerStopResp,
+    MSG_TRACKER_HOME: TrackerHomeResp,
+    MSG_TRACKER_SET_POSITION: TrackerSetPositionResp,
+    MSG_TRACKER_ENABLE: TrackerEnableResp,
+    MSG_TRACKER_DRIVER_STATUS: TrackerDriverStatusResp,
+    MSG_TRACKER_PROBE_UART: TrackerProbeUartResp,
+    MSG_TRACKER_GET_STATUS: TrackerGetStatusResp,
 }
 
 # message type -> event payload class
@@ -909,6 +1606,7 @@ EVENTS = {
     MSG_RX_FRAME: RxFrameEvt,
     MSG_TX_RESULT: TxResultEvt,
     MSG_RADIO_EVENT: RadioEventEvt,
+    MSG_TRACKER_STATUS: TrackerStatusEvt,
 }
 
 
@@ -926,8 +1624,20 @@ MESSAGE_NAMES = {
     MSG_CANCEL_TX: "cancel_tx",
     MSG_OPEN_RX_WINDOW: "open_rx_window",
     MSG_SET_RX_FORWARD_BAD: "set_rx_forward_bad",
+    MSG_TRACKER_GET_CONFIG: "tracker_get_config",
+    MSG_TRACKER_SET_CONFIG: "tracker_set_config",
+    MSG_TRACKER_SAVE_CONFIG: "tracker_save_config",
+    MSG_TRACKER_TARGET: "tracker_target",
+    MSG_TRACKER_STOP: "tracker_stop",
+    MSG_TRACKER_HOME: "tracker_home",
+    MSG_TRACKER_SET_POSITION: "tracker_set_position",
+    MSG_TRACKER_ENABLE: "tracker_enable",
+    MSG_TRACKER_DRIVER_STATUS: "tracker_driver_status",
+    MSG_TRACKER_PROBE_UART: "tracker_probe_uart",
+    MSG_TRACKER_GET_STATUS: "tracker_get_status",
     MSG_HEARTBEAT: "heartbeat",
     MSG_RX_FRAME: "rx_frame",
     MSG_TX_RESULT: "tx_result",
     MSG_RADIO_EVENT: "radio_event",
+    MSG_TRACKER_STATUS: "tracker_status",
 }

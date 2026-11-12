@@ -103,6 +103,7 @@ The middle of the window is a board of plots for the selected vehicle, with time
 
 - **Add plot:** adds a plot of the chosen kind. It takes half of the biggest plot, or, when there's no room for that, becomes a tab on it. Also in **View → Add plot**.
 - **Show:** how much history the time plots show: **all** (the whole session), or the last 30 s, 2 min or 10 min, scrolling with the newest data.
+- **Center all:** every plot shows all its data again and follows new data. Each plot's **⌖** button does the same for that plot.
 - **Reset layout:** back to the four default plots. Also in **View → Reset plot layout**.
 
 **The kinds of plot:**
@@ -122,7 +123,9 @@ The middle of the window is a board of plots for the selected vehicle, with time
 
 A value the rocket reports as "unknown" (no GPS fix yet, no barometer driver yet, no battery connected) isn't plotted, so an empty plot just means that sensor has nothing to report.
 
-The plots are interactive: scroll to zoom, drag to pan, right-click for options (including **View All** to reset the zoom and **Export** to save an image or CSV). With **Show: all**, zooming stops a plot from following new data until you pick View All, or click the small **A** button in its corner. With one of the "last …" choices, the time axis keeps scrolling, so use **all** when you want to zoom in on something.
+The plots are interactive: scroll to zoom, drag to pan, right-click for options (including **Export** to save an image or CSV). Zooming or panning stops a plot following new data. **⌖** (or **Center all**) brings it back. With one of the "last …" choices the time axis keeps scrolling, so use **all** when you want to zoom in on something.
+
+The time axis reads as a clock from the start of the session (`0:45`, `12:30`, `1:05:00` past an hour), with ticks on round seconds, minutes or hours. The plots follow the system's light or dark appearance, and switch when it changes.
 
 ### Vehicle panel
 
@@ -131,11 +134,22 @@ The rocket's latest values, decoded:
 - **The state** in large letters (STANDBY, ARMED, ASCENT, DESCENT, RECOVERY…), with **last heard N s ago** below it. That line turns red if nothing has arrived for more than 10 seconds.
 - **Position (GPS):** latitude, longitude, altitude, fix type and number of satellites, and how old the fix is.
 - **Flight:** barometric altitude, vertical speed, axial acceleration and the flight events that have happened (launch, apogee, …).
-- **System:** faults (red means a critical one such as IMU or GPS; orange is a warning such as low log space), battery voltage ("—" when no battery is connected), temperature, free log space, status flags, how strong our commands arrive at the rocket ("uplink heard"), and GPS time.
+- **System:** faults (red means a critical one such as IMU or GPS; orange is a warning such as low log space), battery (voltage, the pack's estimated charge and the estimated time left, see below), temperature, free log space, status flags, how strong our commands arrive at the rocket ("uplink heard"), and GPS time.
 - **Recovery:** after landing, how long ago it landed, the apogee, maximum acceleration, time to apogee and flight time.
 - **Identity:** the callsign, the rocket's firmware version and its current radio profile.
 
 "—" means not reported yet, or unknown. If more than one rocket is heard, the **Vehicle** list at the top switches between them. The plots, this panel and the vehicle that commands go to all follow that choice.
+
+**The battery estimate.** From the voltage the rocket reports, the app works out:
+- the pack's cell count
+- its charge, from a LiPo discharge curve
+- once it has a few minutes of readings, the time left at the rate the charge has been falling
+
+For example: `7.73 V, 2S LiPo ~58 %, ~1 h 20 min left`. It shows orange below 40 % and red below 20 %.
+
+The cell count is detected from the highest voltage seen. Set it yourself under **Settings → Vehicle battery…** if detection gets it wrong. A pack that's sitting on a charger, or a board powered from USB, shows "not a LiPo pack".
+
+Voltage sags under load and recovers at rest, so treat it as a guide, not a gauge.
 
 ### Device panel
 
@@ -190,6 +204,30 @@ The command buttons are greyed out, with the reason shown above them, when comma
 The text box below the buttons takes any command the `spacenav command` tool understands, typed the same way (e.g. `locate on`, `reset gnss`). Hover over the box for the full list. Press Enter or **Send**.
 
 The log at the bottom shows each command (`→`) and its answer (`←`): OK; REFUSED_STATE (the rocket won't do it in its current state, e.g. `beacon` in STANDBY); PENDING_CONFIRM (a radio switch waiting for your confirming command); BAD_ARGS; AUTH_FAILED (wrong key); BUSY; FAILED; or "no answer after every attempt". The app retries a command up to 4 times, waiting longer when the rocket's frames are further apart, and the rocket recognises retries, so a command never runs twice.
+
+### Tracker panel
+
+Shown when connected to a ground station (a tab next to Commands). It controls the antenna tracker through the station. The full guide is [tracker.md](tracker.md).
+
+**What it shows:**
+- **The state:** DISABLED, IDLE, MOVING, HOMING, FAULT, or FOLLOWING vehicle N. If following can't point yet, it says why: no station position, no vehicle position, elevation not homed…
+- **Azimuth and Elevation** in the mount's angles (elevation 0 = straight up, −90 = the switch side), each with its target and speed
+- **Aiming at:** the vehicle's true direction and distance while following
+- **Homed**, **Drivers** (OK, not answering, or hot) and **Fault**
+
+**Controls** (need command rights, like Commands):
+
+| Control | Does |
+|---|---|
+| **Enable / Disable** | Motor power on or off. Enable also clears a fault. Disabled, the axes turn by hand and elevation must be homed again. |
+| **Home elevation** | Finds the switch; that point becomes −90° |
+| **Stop** / **EMERGENCY STOP** | Smooth stop, or stop at once with the motors off |
+| **Jog by** + **Az − / Az + / El − / El +** | Move by that many degrees |
+| **Go to (mount)** | Mount angles |
+| **Point at (sky)** | A true direction: azimuth from true north, elevation above the horizon |
+| **Follow vehicle** / **Stop following** | Track that vehicle continuously |
+| **Front faces … Calibrate north** | After pointing the mount's front at something of known true azimuth |
+| **Station & tracker settings…** | Every station and tracker setting (also **Settings → Station & tracker…**). Save writes the tracker's settings to its flash and the station's to its settings file. |
 
 ### Frames panel
 

@@ -8,7 +8,7 @@
 #include <stddef.h>
 
 #define DL_PROTO_MAJOR 1
-#define DL_PROTO_MINOR 0
+#define DL_PROTO_MINOR 1
 
 /* header_flags (bit flags) */
 #define DL_HEADER_FLAGS_RESPONSE 0x1
@@ -81,6 +81,40 @@
 #define DL_RADIO_EVENT_CAUSE_SCAN 3
 #define DL_RADIO_EVENT_CAUSE_INTERNAL 4
 
+/* tracker_state */
+#define DL_TRACKER_STATE_DISABLED 0
+#define DL_TRACKER_STATE_IDLE 1
+#define DL_TRACKER_STATE_MOVING 2
+#define DL_TRACKER_STATE_HOMING 3
+#define DL_TRACKER_STATE_FAULT 4
+
+/* tracker_fault */
+#define DL_TRACKER_FAULT_NONE 0
+#define DL_TRACKER_FAULT_DRIVER_UART 1
+#define DL_TRACKER_FAULT_DRIVER_ERROR 2
+#define DL_TRACKER_FAULT_HOMING_FAILED 3
+#define DL_TRACKER_FAULT_ESTOP 4
+
+/* tracker_flags (bit flags) */
+#define DL_TRACKER_FLAGS_AZ_HOMED 0x1
+#define DL_TRACKER_FLAGS_EL_HOMED 0x2
+#define DL_TRACKER_FLAGS_EL_SWITCH 0x4
+#define DL_TRACKER_FLAGS_AZ_MOVING 0x8
+#define DL_TRACKER_FLAGS_EL_MOVING 0x10
+#define DL_TRACKER_FLAGS_ENABLED 0x20
+#define DL_TRACKER_FLAGS_AZ_DRIVER_OK 0x40
+#define DL_TRACKER_FLAGS_EL_DRIVER_OK 0x80
+#define DL_TRACKER_FLAGS_AZ_AT_LIMIT 0x100
+#define DL_TRACKER_FLAGS_EL_AT_LIMIT 0x200
+#define DL_TRACKER_FLAGS_AZ_OVERTEMP 0x400
+#define DL_TRACKER_FLAGS_EL_OVERTEMP 0x800
+#define DL_TRACKER_FLAGS_TRACKING 0x1000
+
+/* tracker_axes (bit flags) */
+#define DL_TRACKER_AXES_AZ 0x1
+#define DL_TRACKER_AXES_EL 0x2
+#define DL_TRACKER_AXES_RELATIVE 0x4
+
 /* message types */
 #define DL_MSG_GET_INFO 0x01
 #define DL_MSG_GET_STATUS 0x02
@@ -95,10 +129,22 @@
 #define DL_MSG_CANCEL_TX 0x21
 #define DL_MSG_OPEN_RX_WINDOW 0x22
 #define DL_MSG_SET_RX_FORWARD_BAD 0x23
+#define DL_MSG_TRACKER_GET_CONFIG 0x30
+#define DL_MSG_TRACKER_SET_CONFIG 0x31
+#define DL_MSG_TRACKER_SAVE_CONFIG 0x32
+#define DL_MSG_TRACKER_TARGET 0x33
+#define DL_MSG_TRACKER_STOP 0x34
+#define DL_MSG_TRACKER_HOME 0x35
+#define DL_MSG_TRACKER_SET_POSITION 0x36
+#define DL_MSG_TRACKER_ENABLE 0x37
+#define DL_MSG_TRACKER_DRIVER_STATUS 0x38
+#define DL_MSG_TRACKER_PROBE_UART 0x39
+#define DL_MSG_TRACKER_GET_STATUS 0x3A
 #define DL_MSG_HEARTBEAT 0x80
 #define DL_MSG_RX_FRAME 0x90
 #define DL_MSG_TX_RESULT 0x91
 #define DL_MSG_RADIO_EVENT 0x92
+#define DL_MSG_TRACKER_STATUS 0xA0
 
 /* header - struct */
 #define DL_HEADER_MIN_SIZE 4
@@ -143,6 +189,79 @@ typedef struct {
 } dl_device_status_t;
 int  dl_device_status_encode(const dl_device_status_t *m, uint8_t *buf, size_t cap);
 bool dl_device_status_decode(dl_device_status_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_config - struct */
+#define DL_TRACKER_CONFIG_MIN_SIZE 101
+#define DL_TRACKER_CONFIG_MAX_SIZE 101
+typedef struct {
+    uint16_t az_motor_steps;  /* full steps per motor revolution (200 for 1.8 degree motors) */
+    uint16_t az_microsteps;  /* 1, 2, 4 ... 256; the driver interpolates to 256 internally */
+    uint16_t az_gear_num;  /* motor turns per axis turn = gear_num / gear_den */
+    uint16_t az_gear_den;
+    uint8_t az_invert;  /* 1 = reverse the direction */
+    uint32_t az_max_speed;  /* mdeg/s */
+    uint32_t az_accel;  /* mdeg/s2 */
+    uint16_t az_run_ma;  /* mA; motor current while moving (RMS) */
+    uint16_t az_hold_ma;  /* mA; motor current while standing still */
+    int32_t az_min;  /* mdeg */
+    int32_t az_max;  /* mdeg */
+    uint8_t az_limits;  /* 1 = keep within az_min..az_max once the position is known */
+    uint16_t el_motor_steps;
+    uint16_t el_microsteps;
+    uint16_t el_gear_num;
+    uint16_t el_gear_den;
+    uint8_t el_invert;
+    uint32_t el_max_speed;  /* mdeg/s */
+    uint32_t el_accel;  /* mdeg/s2 */
+    uint16_t el_run_ma;  /* mA */
+    uint16_t el_hold_ma;  /* mA */
+    int32_t el_min;  /* mdeg */
+    int32_t el_max;  /* mdeg */
+    uint8_t el_limits;
+    int8_t home_dir;  /* -1 / +1: which way elevation moves to find its switch */
+    uint32_t home_speed;  /* mdeg/s; fast search */
+    uint32_t home_slow_speed;  /* mdeg/s; final, precise approach */
+    uint32_t home_backoff;  /* mdeg; how far to back off the switch */
+    uint32_t home_travel;  /* mdeg; give up after searching this far */
+    int32_t home_position;  /* mdeg; elevation where the switch triggers */
+    uint8_t switch_active_low;  /* 1 = switch connects the pin to GND when pressed */
+    uint32_t stealth_max_speed;  /* mdeg/s; quiet StealthChop below this speed, SpreadCycle above; 0 = always StealthChop */
+    uint16_t target_timeout_ms;  /* ms; a moving target (rate != 0) stops being extrapolated after this long without an update */
+    uint8_t uart_tx_pin;  /* GPIO the driver UART transmits on */
+    uint8_t uart_rx_pin;  /* GPIO the driver UART receives on (may equal tx) */
+    uint8_t az_uart_addr;  /* TMC2209 address 0-3 (its MS1/MS2 pins), 255 = no UART */
+    uint8_t el_uart_addr;
+    uint16_t rsense_mohm;  /* mOhm; the driver module's sense resistors (110 on most) */
+    uint8_t az_step_pin;  /* GPIO numbers; pin changes take effect after saving and a restart */
+    uint8_t az_dir_pin;
+    uint8_t az_en_pin;  /* active low */
+    uint8_t el_step_pin;
+    uint8_t el_dir_pin;
+    uint8_t el_en_pin;
+    uint8_t el_switch_pin;  /* elevation home switch input (internal pull-up) */
+} dl_tracker_config_t;
+int  dl_tracker_config_encode(const dl_tracker_config_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_config_decode(dl_tracker_config_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_status - struct */
+#define DL_TRACKER_STATUS_MIN_SIZE 44
+#define DL_TRACKER_STATUS_MAX_SIZE 44
+typedef struct {
+    uint64_t device_time_us;  /* us */
+    uint8_t state;  /* enum tracker_state */
+    uint8_t fault;  /* enum tracker_fault */
+    uint16_t flags;  /* enum tracker_flags */
+    int32_t az;  /* mdeg */
+    int32_t el;  /* mdeg */
+    int32_t az_target;  /* mdeg */
+    int32_t el_target;  /* mdeg */
+    int32_t az_speed;  /* mdeg/s */
+    int32_t el_speed;  /* mdeg/s */
+    int32_t az_steps;
+    int32_t el_steps;
+} dl_tracker_status_t;
+int  dl_tracker_status_encode(const dl_tracker_status_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_status_decode(dl_tracker_status_t *m, const uint8_t *buf, size_t len);
 
 /* get_info_req - request, type 0x01 */
 #define DL_GET_INFO_REQ_MIN_SIZE 0
@@ -328,6 +447,135 @@ bool dl_set_rx_forward_bad_req_decode(dl_set_rx_forward_bad_req_t *m, const uint
 #define DL_SET_RX_FORWARD_BAD_RESP_MIN_SIZE 0
 #define DL_SET_RX_FORWARD_BAD_RESP_MAX_SIZE 0
 
+/* tracker_get_config_req - request, type 0x30 */
+#define DL_TRACKER_GET_CONFIG_REQ_MIN_SIZE 0
+#define DL_TRACKER_GET_CONFIG_REQ_MAX_SIZE 0
+
+/* tracker_set_config_resp - response, type 0x31 */
+#define DL_TRACKER_SET_CONFIG_RESP_MIN_SIZE 0
+#define DL_TRACKER_SET_CONFIG_RESP_MAX_SIZE 0
+
+/* tracker_save_config_req - request, type 0x32 */
+#define DL_TRACKER_SAVE_CONFIG_REQ_MIN_SIZE 0
+#define DL_TRACKER_SAVE_CONFIG_REQ_MAX_SIZE 0
+
+/* tracker_save_config_resp - response, type 0x32 */
+#define DL_TRACKER_SAVE_CONFIG_RESP_MIN_SIZE 0
+#define DL_TRACKER_SAVE_CONFIG_RESP_MAX_SIZE 0
+
+/* tracker_target_req - request, type 0x33 */
+#define DL_TRACKER_TARGET_REQ_MIN_SIZE 17
+#define DL_TRACKER_TARGET_REQ_MAX_SIZE 17
+typedef struct {
+    uint8_t axes;  /* enum tracker_axes */
+    int32_t az;  /* mdeg */
+    int32_t el;  /* mdeg */
+    int32_t az_rate;  /* mdeg/s */
+    int32_t el_rate;  /* mdeg/s */
+} dl_tracker_target_req_t;
+int  dl_tracker_target_req_encode(const dl_tracker_target_req_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_target_req_decode(dl_tracker_target_req_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_target_resp - response, type 0x33 */
+#define DL_TRACKER_TARGET_RESP_MIN_SIZE 0
+#define DL_TRACKER_TARGET_RESP_MAX_SIZE 0
+
+/* tracker_stop_req - request, type 0x34 */
+#define DL_TRACKER_STOP_REQ_MIN_SIZE 1
+#define DL_TRACKER_STOP_REQ_MAX_SIZE 1
+typedef struct {
+    uint8_t emergency;  /* 0 = decelerate smoothly, 1 = stop now and disable the drivers */
+} dl_tracker_stop_req_t;
+int  dl_tracker_stop_req_encode(const dl_tracker_stop_req_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_stop_req_decode(dl_tracker_stop_req_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_stop_resp - response, type 0x34 */
+#define DL_TRACKER_STOP_RESP_MIN_SIZE 0
+#define DL_TRACKER_STOP_RESP_MAX_SIZE 0
+
+/* tracker_home_req - request, type 0x35 */
+#define DL_TRACKER_HOME_REQ_MIN_SIZE 0
+#define DL_TRACKER_HOME_REQ_MAX_SIZE 0
+
+/* tracker_home_resp - response, type 0x35 */
+#define DL_TRACKER_HOME_RESP_MIN_SIZE 0
+#define DL_TRACKER_HOME_RESP_MAX_SIZE 0
+
+/* tracker_set_position_req - request, type 0x36 */
+#define DL_TRACKER_SET_POSITION_REQ_MIN_SIZE 9
+#define DL_TRACKER_SET_POSITION_REQ_MAX_SIZE 9
+typedef struct {
+    uint8_t axes;  /* enum tracker_axes */
+    int32_t az;  /* mdeg */
+    int32_t el;  /* mdeg */
+} dl_tracker_set_position_req_t;
+int  dl_tracker_set_position_req_encode(const dl_tracker_set_position_req_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_set_position_req_decode(dl_tracker_set_position_req_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_set_position_resp - response, type 0x36 */
+#define DL_TRACKER_SET_POSITION_RESP_MIN_SIZE 0
+#define DL_TRACKER_SET_POSITION_RESP_MAX_SIZE 0
+
+/* tracker_enable_req - request, type 0x37 */
+#define DL_TRACKER_ENABLE_REQ_MIN_SIZE 1
+#define DL_TRACKER_ENABLE_REQ_MAX_SIZE 1
+typedef struct {
+    uint8_t enabled;
+} dl_tracker_enable_req_t;
+int  dl_tracker_enable_req_encode(const dl_tracker_enable_req_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_enable_req_decode(dl_tracker_enable_req_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_enable_resp - response, type 0x37 */
+#define DL_TRACKER_ENABLE_RESP_MIN_SIZE 0
+#define DL_TRACKER_ENABLE_RESP_MAX_SIZE 0
+
+/* tracker_driver_status_req - request, type 0x38 */
+#define DL_TRACKER_DRIVER_STATUS_REQ_MIN_SIZE 1
+#define DL_TRACKER_DRIVER_STATUS_REQ_MAX_SIZE 1
+typedef struct {
+    uint8_t axis;  /* 0 = azimuth, 1 = elevation */
+} dl_tracker_driver_status_req_t;
+int  dl_tracker_driver_status_req_encode(const dl_tracker_driver_status_req_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_driver_status_req_decode(dl_tracker_driver_status_req_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_driver_status_resp - response, type 0x38 */
+#define DL_TRACKER_DRIVER_STATUS_RESP_MIN_SIZE 34
+#define DL_TRACKER_DRIVER_STATUS_RESP_MAX_SIZE 34
+typedef struct {
+    uint8_t found;  /* 1 = the driver answered */
+    uint8_t address;
+    uint32_t ioin;  /* bits 31..24: version, 0x21 */
+    uint32_t gconf;
+    uint32_t chopconf;
+    uint32_t drv_status;
+    uint32_t gstat;
+    uint32_t ifcnt;
+    uint32_t sg_result;
+    uint32_t tstep;
+} dl_tracker_driver_status_resp_t;
+int  dl_tracker_driver_status_resp_encode(const dl_tracker_driver_status_resp_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_driver_status_resp_decode(dl_tracker_driver_status_resp_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_probe_uart_req - request, type 0x39 */
+#define DL_TRACKER_PROBE_UART_REQ_MIN_SIZE 0
+#define DL_TRACKER_PROBE_UART_REQ_MAX_SIZE 0
+
+/* tracker_probe_uart_resp - response, type 0x39 */
+#define DL_TRACKER_PROBE_UART_RESP_MIN_SIZE 4
+#define DL_TRACKER_PROBE_UART_RESP_MAX_SIZE 4
+typedef struct {
+    uint8_t tx_pin;
+    uint8_t rx_pin;
+    uint8_t addr_mask;  /* bit n set: a driver answered at address n */
+    uint8_t echo;  /* 1 = the receive pin also hears what is sent (one-wire hookup) */
+} dl_tracker_probe_uart_resp_t;
+int  dl_tracker_probe_uart_resp_encode(const dl_tracker_probe_uart_resp_t *m, uint8_t *buf, size_t cap);
+bool dl_tracker_probe_uart_resp_decode(dl_tracker_probe_uart_resp_t *m, const uint8_t *buf, size_t len);
+
+/* tracker_get_status_req - request, type 0x3A */
+#define DL_TRACKER_GET_STATUS_REQ_MIN_SIZE 0
+#define DL_TRACKER_GET_STATUS_REQ_MAX_SIZE 0
+
 /* rx_frame_evt - event, type 0x90 */
 #define DL_RX_FRAME_EVT_MIN_SIZE 18
 #define DL_RX_FRAME_EVT_MAX_SIZE 273
@@ -374,10 +622,30 @@ typedef dl_device_status_t dl_get_status_resp_t;
 #define DL_GET_STATUS_RESP_MAX_SIZE 51
 #define dl_get_status_resp_encode dl_device_status_encode
 #define dl_get_status_resp_decode dl_device_status_decode
+typedef dl_tracker_config_t dl_tracker_get_config_resp_t;
+#define DL_TRACKER_GET_CONFIG_RESP_MIN_SIZE 101
+#define DL_TRACKER_GET_CONFIG_RESP_MAX_SIZE 101
+#define dl_tracker_get_config_resp_encode dl_tracker_config_encode
+#define dl_tracker_get_config_resp_decode dl_tracker_config_decode
+typedef dl_tracker_config_t dl_tracker_set_config_req_t;
+#define DL_TRACKER_SET_CONFIG_REQ_MIN_SIZE 101
+#define DL_TRACKER_SET_CONFIG_REQ_MAX_SIZE 101
+#define dl_tracker_set_config_req_encode dl_tracker_config_encode
+#define dl_tracker_set_config_req_decode dl_tracker_config_decode
+typedef dl_tracker_status_t dl_tracker_get_status_resp_t;
+#define DL_TRACKER_GET_STATUS_RESP_MIN_SIZE 44
+#define DL_TRACKER_GET_STATUS_RESP_MAX_SIZE 44
+#define dl_tracker_get_status_resp_encode dl_tracker_status_encode
+#define dl_tracker_get_status_resp_decode dl_tracker_status_decode
 typedef dl_device_status_t dl_heartbeat_evt_t;
 #define DL_HEARTBEAT_EVT_MIN_SIZE 51
 #define DL_HEARTBEAT_EVT_MAX_SIZE 51
 #define dl_heartbeat_evt_encode dl_device_status_encode
 #define dl_heartbeat_evt_decode dl_device_status_decode
+typedef dl_tracker_status_t dl_tracker_status_evt_t;
+#define DL_TRACKER_STATUS_EVT_MIN_SIZE 44
+#define DL_TRACKER_STATUS_EVT_MAX_SIZE 44
+#define dl_tracker_status_evt_encode dl_tracker_status_encode
+#define dl_tracker_status_evt_decode dl_tracker_status_decode
 
 #endif /* DL_MSGS_H */

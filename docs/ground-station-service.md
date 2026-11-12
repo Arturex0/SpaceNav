@@ -7,7 +7,8 @@
 - **serves it to any number of laptops** over the network: the desktop app and the `spacenav` command connect to it instead of to a USB modem
 - **sends commands** for those laptops, signed with the vehicle key it holds, one at a time
 - **keeps the Pi's clock right:** the Pi has no clock battery, so it takes the time from its GPS, or from a connected laptop
-- **works out where to point:** azimuth, elevation and range from the station to each vehicle, once the station has a GPS fix. This is what the antenna tracker will use ([tracker.md](tracker.md)).
+- **works out where to point:** azimuth, elevation and range from the station to each vehicle
+- **drives the antenna tracker:** finds the motion controller on USB, follows a vehicle 10 times a second, and takes manual commands from the app ([tracker.md](tracker.md))
 
 ```
  rocket ──LoRa──► modem ──USB──► Pi: spacenav-station ──Wi-Fi──► laptop: spacenav-app
@@ -140,7 +141,34 @@ With `gps` set and a fix, every status the station sends includes, for each vehi
 
 The app shows these for the selected vehicle in the Device panel's **Point at** row. The calculation is exact at any distance (WGS-84, local east/north/up frame).
 
-**Current state:** no GPS was found on the Pi when this was set up. Nothing answered on its serial port, SPI or I2C bus. Connect the module, find its port (for one on the header, `/dev/serial0`; enable the serial port with `sudo raspi-config` → Interface Options → Serial Port, login shell **no**, hardware **yes**), then set `gps` and restart. A GPS that only speaks SPI or I2C isn't supported yet.
+**On this station** the GPS module is on the Pi's serial port: GPS TX → header pin 10 (GPIO15, RX), GPS RX → pin 8 (GPIO14, TX). It's configured as `gps = "/dev/serial0"` at 9600 baud. Another module goes the same way: find its port and speed, set `gps` and `gps_baud`, and restart. A GPS that only speaks SPI or I2C isn't supported.
+
+**Without a GPS fix** (indoors, or no GPS), set the station's position by hand in the app: Settings → Station & tracker → Station → "Use this position instead of the GPS". It's also used if you'd rather not trust the GPS.
+
+## Station settings
+
+Besides `station.toml` (the service's own settings, above), the station keeps settings the app can change over the network: **Settings → Station & tracker…** in the app. They're stored in `/var/lib/spacenav/settings.json`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `tracker_north_deg` | 0 | The true azimuth the tracker's front faces when its azimuth reads 0. Set by **Calibrate north** ([tracker.md](tracker.md#calibrating)). |
+| `follow_vehicle` | 0 | The vehicle the tracker follows (0 = none). Set by Follow / Stop following. |
+| `follow_lead_s` | 0.3 | How far ahead to aim, to make up for the time a GPS position takes to arrive |
+| `follow_rate_hz` | 10 | How often the tracker gets a new target |
+| `min_elevation_deg` | −2 | Never aim lower than this |
+| `allow_flip` | yes | Lean over the top when that needs less azimuth movement |
+| `manual_position`, `station_lat`, `station_lon`, `station_alt_m` | off | The station's position, used instead of the GPS when on |
+
+Changing them needs command rights, the same as sending commands.
+
+## The antenna tracker
+
+When the tracker's Pico is plugged into the Pi, the station finds it (`/dev/spacenav/tracker-link`) and:
+- **forwards its live state** to every laptop, 10 times a second
+- **passes the app's commands on:** home, jog, go to, point, stop, follow, calibrate, settings
+- **follows the selected vehicle:** direction from the station's position and the vehicle's last two GPS positions, extrapolated slightly ahead, converted into the mount's angles, sent with angular rates
+
+Everything about the tracker (wiring, how it moves, calibration) is in [tracker.md](tracker.md). The log shows the tracker connecting and every command sent to it.
 
 ## How it works (for developers)
 
@@ -168,7 +196,8 @@ One WebSocket connection per laptop. Each message is one JSON object with a `"ty
 | `history` | after `subscribe` | `records`: earlier records, oldest first, up to 500 per message. `final`: true on the last one (sent even when there's no history). |
 | `record` | as it happens | `record`: one modem event in the recording format: `rx_frame` (a received radio frame, raw), `heartbeat`, `radio_event`, `tx_result` |
 | `modem` | when the modem comes or goes | `connected`, `port`, `info` |
-| `status` | once a second | `clock`, `gps`, `modem`, `recording`, `clients`, `key`, `pointing` (per vehicle: `azimuth_deg`, `elevation_deg`, `range_m`, `ground_m`, `age_s`), `uptime_s`, `time` |
+| `status` | once a second | `clock`, `gps`, `modem`, `recording`, `clients`, `key`, `pointing` (per vehicle: `azimuth_deg`, `elevation_deg`, `range_m`, `ground_m`, `age_s`), `position_source` (gps / manual), `tracker`, `uptime_s`, `time` |
+| `tracker_status` | 10 times a second while a tracker is connected, and when it comes or goes | `connected`, `port`, `status` (the tracker's TRACKER_STATUS fields), `follow`, `follow_note` (what following is doing or waiting for), `flipped`, `aim` |
 | `reply` | answering a request | `id` (the request's), `ok`, then `result`, or `kind` and `error` |
 
 **The laptop sends:**
@@ -179,6 +208,8 @@ One WebSocket connection per laptop. Each message is one JSON object with a `"ty
 | `command` | `id`, `vehicle`, `words` (e.g. `["locate", "on"]`) | Signs and sends a vehicle command (the words `spacenav command` takes). The result has `result` and `result_name` (OK, REFUSED_STATE, …), `data`, `attempts`. |
 | `device` | `id`, `request`, `fields` | A modem request: `get_status`, `reset_stats`, `set_profile` {profile}, `set_tx_power` {dbm}, `set_auto_follow` {enabled, vehicle_id}. Raw transmissions and the bootloader aren't available over the network. |
 | `set_time` | `id`, `unix` | Offers the laptop's clock (see [The clock](#the-clock)) |
+| `tracker` | `id`, `action`, then the action's fields | The antenna tracker. Actions:<br>• `enable` {enabled}, `stop` {emergency}, `home`<br>• `jog` {axis: az/el, deg}<br>• `goto` {az, el} in mount angles, `point` {az, el} as a sky direction<br>• `set_position` {axis, deg}, `calibrate_north` {true_az}<br>• `follow` {vehicle}<br>• `probe`, `get_config`, `set_config` {fields}, `save_config`, `drivers`, `status`<br>Only `status`, `get_config` and `drivers` are allowed for watch-only clients. Any command that moves it ends following. |
+| `settings` | `id`, `values` (object, or null to read) | Reads or changes the [station settings](#station-settings) |
 
 Error kinds in a failed reply: `not_allowed` (watch only), `no_modem`, `no_key`, `bad_request`, `timeout` (the vehicle never acknowledged), `failed`.
 

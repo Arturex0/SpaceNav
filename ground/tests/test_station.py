@@ -174,7 +174,8 @@ class StationEndToEnd(unittest.IsolatedAsyncioTestCase):
         self.gps = NmeaGps()
         self.station = Station(recordings_dir=Path(self.tmp.name) / "rec", key=KEY,
                                seq_file=Path(self.tmp.name) / "seq", opener=opener, finder=finder,
-                               gps=self.gps, command_networks=self.networks())
+                               gps=self.gps, command_networks=self.networks(),
+                               tracker_kwargs={"finder": lambda: None})
         self.port = await self.station.start("127.0.0.1", 0)
         await self.until(lambda: self.station.link is not None)
 

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLab
                                QVBoxLayout, QWidget)
 
 from ...proto import radio_msgs as rl
+from .. import battery
 from .. import formatting as f
 from ..model import AppModel
 from .common import BAD, GOOD, MUTED, WARN, ValueForm, big_label
@@ -128,7 +129,14 @@ class VehiclePanel(QWidget):
             self.flight.set("events", ", ".join(f.flag_names(rl.EventBits, m.events)) or "none")
 
         # Every frame type with a position carries the battery voltage too.
-        if pos_t is not None:
+        bs = v.series["battery"]
+        est = battery.estimate(list(bs.t), list(bs.v), model.battery_cells or None) if bs.v else None
+        if est is not None:
+            color = None
+            if est.plausible and est.soc is not None:
+                color = BAD if est.soc < 20 else (WARN if est.soc < 40 else None)
+            self.system.set("battery", est.summary(), color)
+        elif pos_t is not None:
             self.system.set("battery", f.fmt(f.battery_v(pos_t.message.battery_mv), "{:.2f}", "V"))
 
         st = v.latest_of("status")

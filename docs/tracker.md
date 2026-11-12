@@ -1,126 +1,217 @@
-# The antenna tracker (design)
+# The antenna tracker
 
-**Status: planned, not built yet.** This is how the tracker will work and how to wire it, so the hardware can be put together now. The firmware (`firmware/tracker`) and the station's tracker module come next.
+The tracker points the ground station's antenna at the rocket. It's two stepper motors (azimuth and elevation), each on a TMC2209 driver, controlled by a Raspberry Pi Pico running `firmware/tracker`: the **motion controller**. The Pico plugs into the ground station Pi by USB. The station service tells it where to point, and you control it from the app's **Tracker** panel.
+
+**Status:** built and tested on the bench tracker:
+- the driver UART (auto-detected)
+- motion on both axes, with smooth retargeting mid-move
+- tracking a moving target
+- elevation homing on the limit switch
+- control from the app through the station
+
+Following a real flight is untested so far.
+
+## The mount and its angles
+
+| Axis | Turns | Angle convention |
+|---|---|---|
+| **Azimuth** (horizontal) | Forever: there's a slip ring, so no end stops and no limits | Increases **clockwise** seen from above. The station adds a north calibration to turn this into true azimuth. |
+| **Elevation** (tilt) | −90° to +90° | **0° = straight up**, −90° and +90° = the two horizons. The home switch is at **−90°**. |
+
+Because elevation goes over the top, every direction can be reached two ways: leaning toward it, or turned round 180° and leaning back over the top. The station picks whichever needs less azimuth movement. A rocket passing almost overhead is then followed smoothly, instead of the mount spinning 180° in azimuth at the top.
 
 ## Who does what
 
-The tracker is split between the Pi and a Raspberry Pi Pico (RP2040), the **motion controller**, connected by USB.
-
-| | Pi (`spacenav-station`) | Pico motion controller |
+| | Ground station Pi (`spacenav-station`) | Pico motion controller (`firmware/tracker`) |
 |---|---|---|
-| Decides | **where** to point: azimuth/elevation from the station's and the rocket's GPS, predicting ahead when frames are lost | **how** to get there: smooth, acceleration-limited motion that never loses steps |
-| Knows | the station's position and heading, the rocket's track, calibration offsets | motor steps, gear ratios, limits, driver settings |
-| Timing | sends a target 10 to 20 times a second | generates step pulses in hardware (PIO), microsecond accurate |
-| Safety | stops sending targets when there's nothing to track | stops by itself if targets stop arriving, at limits, on a stall or driver fault, or on E-stop |
+| Decides | **Where** to point: from the station's GPS and the rocket's, predicting ahead between frames | **How** to get there: smooth motion within the speed and acceleration limits |
+| Knows | Station position, north calibration, which vehicle to follow | Steps per degree, limits, homing, driver settings |
+| Timing | Sends a target (position + rate) 10 times a second | Times every step pulse from a hardware timer, to about 1 µs |
+| Safety | Stops sending targets when there's nothing to follow | Stops by itself at its limits and when targets stop arriving. Turns the motors off on a driver fault or E-stop. |
 
-That split keeps everything time-critical on the Pico, which runs nothing else, and everything that needs the radio data, GPS, maths and configuration on the Pi. Linux on the Pi can't generate clean step pulses itself, which is one reason the old setup's stepper control from the Pi was rough.
+### Why not G-code
 
-### What the motion controller is responsible for
+The Pi talks to the Pico with the same binary USB link protocol as the modem and the flight computer, not G-code:
+- **Different shape of problem.** G-code is a queue of moves to positions. Tracking is a stream of targets with velocities that *replace* each other; a queued move to where the rocket *was* is wrong.
+- **Feedback.** The link carries typed status 20 times a second, plus faults and driver readings.
+- **Integrity.** Every frame has a CRC, requests are matched to responses, and there are heartbeats and version checks.
+- **Free tooling.** `spacenav ports` and `spacenav bootloader` work on it, and the existing Python link code drives it.
 
-- **Step generation** for two axes (azimuth, elevation) with the RP2040's PIO, so the timing is jitter-free whatever the CPU is doing
-- **Motion planning:** follows targets with acceleration and speed limits (a trapezoidal profile). It uses the target's rate (degrees per second, sent by the Pi) as feed-forward, so it tracks a moving rocket smoothly instead of chasing it in jumps.
-- **TMC2209 configuration over UART** at start-up: motor current, microstepping (16 with interpolation to 256), StealthChop for quiet slow tracking and SpreadCycle for fast slews, StallGuard sensitivity. It reads them back to confirm.
-- **Homing:** finds each axis's zero with a switch, or without one using StallGuard (the driver senses the motor stalling against an end stop), then sets position to zero
-- **Limits:** soft limits (elevation 0 to 90°; azimuth within a cable-wrap range such as ±270° unless there's a slip ring). It takes the shorter way round within the wrap.
-- **Faults and watchdog:**
-  - no target for 500 ms: it slows to a stop and holds
-  - driver over-temperature, short or stall: it disables the motors
-  - E-stop input: it disables the motors immediately
-- **Status** about 20 times a second: position, speed, target, state (idle, homing, tracking, fault), limit and fault flags, driver temperature warnings
+## Wiring
 
-## How the Pi talks to it: not G-code
+This is how the bench tracker is wired now (checked with the `PINTEST` console command, below):
 
-It uses **the same USB link protocol as the modem and the flight computer**: binary messages in COBS framing with a CRC, generated from `schema/` like every other message. G-code doesn't fit for these reasons:
-
-- **G-code is a queue of moves to positions.** Tracking is a continuous stream of *targets with velocities* that replace each other. A queued move to where the rocket *was* is exactly wrong.
-- **No structured feedback.** G-code answers `ok`. We want typed status at 20 Hz, faults and driver readings.
-- **No integrity or versioning.** Our link has a CRC on every frame, request/response matching, heartbeats and protocol version checks, all already written and tested on both sides.
-- **The tooling is free.** The Pico shows up in `spacenav ports`, reboots into its bootloader with `spacenav bootloader`, and the Pi uses the existing `DeviceLink` class. The same fake-device test approach works.
-
-The Pico enumerates like the other boards (USB vendor `0xCAFE`, product `0x4004`, device type TRACKER). On the Pi it appears as `/dev/spacenav/tracker-link` once the udev rule gets that line. The planned messages, added to `schema/device_link.toml`:
-
-| Message | Direction | Contents |
+| Pico pin | GPIO | Goes to |
 |---|---|---|
-| `SET_TARGET` | Pi → Pico | azimuth, elevation (0.01°), azimuth rate, elevation rate (0.01°/s), a validity time (ms) |
-| `JOG` | Pi → Pico | move by an offset (manual pointing, calibration) |
-| `HOME` | Pi → Pico | home one or both axes |
-| `STOP` | Pi → Pico | controlled stop; `ESTOP` cuts the motors |
-| `SET_LIMITS` / `SET_MECHANICS` | Pi → Pico | soft limits, steps per degree (gear ratio × microsteps), max speed/acceleration |
-| `DRIVER_CONFIG` | Pi → Pico | current, microsteps, StealthChop/SpreadCycle threshold, StallGuard threshold |
-| `TRACKER_STATUS` | Pico → Pi (event, 20 Hz) | position, speed, target, state, flags, driver status |
+| 1 | GP0 | UART TX → **1 kΩ resistor** → PDN_UART of **both** drivers |
+| 2 | GP1 | UART RX → PDN_UART of both drivers (directly) |
+| 4 | GP2 | **Elevation** driver STEP |
+| 5 | GP3 | Elevation driver DIR |
+| 6 | GP4 | Elevation driver EN (active low) |
+| 7 | GP5 | Elevation home switch (normally open) → GND (pin 8) |
+| 9 | GP6 | **Azimuth** driver STEP |
+| 10 | GP7 | Azimuth driver DIR |
+| 11 | GP8 | Azimuth driver EN (active low) |
+| 36 | 3V3 (OUT) | VIO / VDD of both drivers (logic supply) |
+| GND | GND | Both drivers' GND and the motor supply's negative: **one common ground** |
 
-Existing messages (`GET_INFO`, `PING` for clock sync, `HEARTBEAT`, `ENTER_BOOTLOADER`) work unchanged.
+**Driver addresses:** the two drivers share the UART and are told apart by their MS1/MS2 pins. On this tracker the azimuth driver is **address 2** (MS2 high) and elevation **address 0** (both low).
 
-On the Pi, the station gets a tracker module that:
-- picks the vehicle to follow
-- turns its latest GPS position and velocity into a predicted azimuth/elevation (the pointing maths already runs: see [ground-station-service.md](ground-station-service.md#station-gps-and-pointing))
-- applies the calibration offsets
-- sends `SET_TARGET`
-- reports the tracker's status to the app, which gets a Tracker panel (follow, stop, home, jog, calibrate)
+**Every pin is configurable** (app: Settings → Station & tracker → Drivers & pins). The firmware reads the pins from its saved settings at power-up, so a re-wired tracker needs no new firmware. Pin changes take effect after **Save** and a power cycle of the tracker.
 
-## Wiring: Pico + two TMC2209 drivers
+### ⚠ No pull-up resistors on EN yet
 
-This assumes common TMC2209 stepper driver modules ("StepStick" format, e.g. BigTreeTech or FYSETC) and two stepper motors (azimuth, elevation).
+The EN lines have no pull-ups. EN is active low, and the Pico's pins idle with weak pull-downs, so **the drivers are enabled whenever the Pico isn't actively holding EN high**: while it's unplugged, resetting, or in its bootloader. The motors don't move then (nothing sends steps), but they're powered at full current and get warm.
 
-### Signals
+The firmware drives both EN pins high as the very first thing it does. To close the gap, add a **10 kΩ resistor from each EN pin to 3V3**.
 
-| Pico pin | GPIO | Goes to | Notes |
-|---|---|---|---|
-| 1 | GP0 (UART0 TX) | **1 kΩ resistor** → PDN_UART of **both** drivers | The TMC2209 UART is one wire for both directions. The resistor lets the driver answer on the same wire. |
-| 2 | GP1 (UART0 RX) | PDN_UART of both drivers (directly, after the resistor) | The Pico hears its own transmissions too. The firmware discards that echo. |
-| 4 | GP2 | Azimuth driver STEP | |
-| 5 | GP3 | Azimuth driver DIR | |
-| 6 | GP4 | Elevation driver STEP | |
-| 7 | GP5 | Elevation driver DIR | |
-| 9 | GP6 | EN of **both** drivers, plus a **10 kΩ pull-up to 3V3** | Active low. The pull-up keeps the motors disabled while the Pico boots or is unplugged. |
-| 10 | GP7 | Azimuth driver DIAG | Stall/fault signal (for sensorless homing). Input. |
-| 11 | GP8 | Elevation driver DIAG | |
-| 12 | GP9 | Azimuth home switch → GND | Optional. Internal pull-up; switch closes to ground. |
-| 14 | GP10 | Elevation home switch → GND | Optional |
-| 15 | GP11 | E-stop sense → GND when pressed | Optional, plus the E-stop cutting motor power itself (below) |
-| 36 | 3V3 (OUT) | VIO (sometimes labelled VDD) of both drivers | Logic supply. The drivers then speak 3.3 V, matching the Pico. |
-| 3, 8, 13, 38… | GND | GND of both drivers, the motor supply's negative | **One common ground** for everything |
+### Power and motors
 
-**Driver addresses.** Two drivers share one UART, so each needs its own address, set by its MS1/MS2 pins (in UART mode they're address pins, and microstepping is set over UART instead):
+- **Motor supply (VM):** 12–24 V. Put a **100 µF or larger** capacitor across VM and GND at each driver, rated above the supply voltage.
+- **Pico:** powered by its USB cable from the Pi. Never feed the motor supply into the Pico.
+- **Never plug or unplug a motor while its driver is powered.** It destroys the driver.
+- **Motor current** is set in software, not with the module's potentiometer: 1000 mA RMS while moving, 400 mA standing still, for the 1.5 A motors.
 
-| Driver | MS1 | MS2 | Address |
-|---|---|---|---|
-| Azimuth | GND | GND | 0 |
-| Elevation | VIO (3.3 V) | GND | 1 |
+## Defaults (this tracker)
 
-**Leave unconnected:** CLK (the internal clock is used), SPREAD if your module has it (set over UART), INDEX.
+| | Azimuth | Elevation |
+|---|---|---|
+| Motor | 200 steps/turn, 16 microsteps (the driver interpolates to 256) | same |
+| Gearing (motor turns : axis turns) | 120 : 19 → 56.14 steps/° | 168 : 19 → 78.60 steps/° |
+| Max speed / acceleration | 30°/s, 60°/s² | 20°/s, 40°/s² |
+| Current moving / standing | 1000 / 400 mA | 1000 / 400 mA |
+| Limits | none (slip ring) | −90° … +90° |
+| Direction | reversed in software, so positive = clockwise | as wired, positive = away from the switch |
+| Homing | — (set by calibration) | toward the switch at 8°/s, back off 3°, return at 1.5°/s; switch = −90° |
 
-**Check your module first.** On some modules the PDN_UART pin isn't connected to the header until you close a solder jumper (some BigTreeTech versions), or it's labelled `UART` or `PDN`. Look at your module's documentation or schematic before wiring the UART.
+Other settings:
+- **Quiet mode:** StealthChop always on (`stealth_max_speed` 0)
+- **Moving-target watchdog:** 1 s (`target_timeout_ms`)
+- **Driver sense resistors:** 110 mΩ
 
-### Power
+All of these can be changed from the app.
 
-- **Motor supply (VM):** 12 to 24 V, enough current for both motors (roughly the sum of the configured motor currents, plus margin). Put a **100 µF or larger electrolytic capacitor** across VM and GND at each driver, rated above the supply voltage. Most modules have only a small one, and voltage spikes from the motors can destroy the driver.
-- **Pico:** powered by its USB cable from the Pi. **Don't** feed the motor supply into the Pico. If the Pico ever needs its own supply, use a 5 V regulator into VSYS through a Schottky diode.
-- **E-stop:** a switch that breaks the motor supply (VM), plus GP11 so the firmware knows. Cutting VM always stops the motors, whatever the software does.
-- **Never connect or disconnect a motor while the driver is powered.** It destroys the driver.
+## How the motion controller works
 
-### Motors
+**Step engine (`stepper.c`, `motion_plan.c`).** Each axis has a hardware timer alarm. Its interrupt fires exactly when a step is due: it pulses STEP, counts the step, and plans the next one. The two axes run at the same time and independently, and nothing in the main loop blocks them.
 
-Each driver's A1/A2 to one motor coil and B1/B2 to the other (check the motor's datasheet for the coil pairs: a multimeter shows a few ohms across a pair). If an axis turns the wrong way, the firmware's direction setting fixes it; no rewiring is needed.
+The planner runs after every step. It aims for
 
-### Setting the motor current
+    v_des = target_rate + sign(e) · √(2·A·|e|)     (e = target − position, clamped to ± max speed)
 
-With UART, the current is set in software (`DRIVER_CONFIG`), not with the module's potentiometer. Start at about 70% of the motor's rated current and raise it if the axis skips under load. The drivers get hot at high current: give them heatsinks and some airflow.
+`√(2·A·|e|)` is the fastest speed that can still stop in time, so the axis brakes onto the target instead of overshooting. Adding the target's own rate makes it follow a moving target at that target's speed, rather than chasing it in bursts. The speed changes toward `v_des` as fast as the acceleration limit allows: over one step, v² changes by at most 2A, and each step is timed for the speed changing linearly across it.
 
-## Pointing the right way: heading and level
+The result:
+- trapezoidal speed profiles between fixed points, arriving within one step of the target
+- **a new target takes effect on the very next step**, from the current position and speed: no stop, no detour to the old target
+- moving targets followed to within about 0.02°
 
-The tracker turns relative to its own base, but the rocket's azimuth is relative to true north. The Pi needs the base's heading. Options, best first:
+`tests/host/test_motion.c` simulates this planner step by step and checks:
+- the speed and acceleration limits always hold
+- moves settle without hunting
+- retargets, including direction reversals, stay smooth
+- tracking stays accurate
 
-1. **Sight a landmark or the Sun:** jog the dish onto something whose azimuth is known (a distant landmark from a map, or the Sun's azimuth computed for the time and place) and press "this is azimuth X". This is exact and needs no extra parts.
-2. **The BNO055 on the Pi:** there's one on the Pi's I2C bus (address 0x28), which the old setup used as a compass in its fusion (NDOF) mode. That's fine for a stationary ground station (the rocket's flight computer is a different case). But a magnetometer next to steppers, steel and a battery is easily off by many degrees, and it reads *magnetic* north, which needs your site's magnetic declination (look it up with the NOAA magnetic field calculator). Use it for a first rough heading and a tilt (level) check, then refine with option 1.
-3. **Two GPS antennas** (moving-baseline RTK) give heading directly. They're more expensive; something for later.
+**Drivers (`tmc2209.c`).** The drivers' one-wire UART runs on the Pico's PIO, so it works on any pins, in either order. At start-up each driver is configured:
+- UART control, microsteps from the register, interpolation to 256
+- StealthChop, motor currents (computed from the sense resistors), automatic hold current after 0.4 s
 
-The elevation zero comes from homing plus a known offset. A bubble level on the base, or the BNO055's tilt, confirms the base is level.
+Every write is verified with the driver's own write counter. Once a second the firmware reads each driver's status:
+- **over-temperature warning:** shown in the app
+- **over-temperature or short circuit:** a fault, and the motors are turned off
+- **a driver that reset** (motor power came on after the Pico): it's configured again
 
-## Build order
+If neither driver answers, the firmware searches every pin order and address again.
 
-1. Wire one driver and one motor; flash a bare test firmware that configures the driver over UART, reads its version register back, and turns the motor. This proves the UART and power wiring.
-2. Add the second axis, homing and limits.
-3. Add the device-link messages to the schema, `firmware/tracker`, and the station's tracker module, tested against a fake tracker first, then the real one.
-4. Calibration (heading, elevation offset), and the app's Tracker panel.
-5. Field test: track the flight computer carried by someone walking (its GPS on, telemetry running), then on a drone, then a rocket.
+**Homing (elevation).**
+1. Moves toward the switch at the search speed.
+2. Stops when the switch closes.
+3. Backs off.
+4. Approaches again at the slow speed.
+5. Calls that point `home_position` (−90°).
+
+The limits then take effect. If no switch turns up within `home_travel` (200°), or the switch is still pressed after backing off, it stops with a "homing failed" fault. Azimuth has no switch: its zero comes from calibration.
+
+**Safety:**
+- A moving target that isn't updated for `target_timeout_ms` stops being extrapolated, and the axis slows to a stop.
+- Absolute elevation moves are refused until elevation is homed (relative jogs still work).
+- Changing mechanical settings is refused while moving.
+- Saving to flash is refused while moving, because flash writes pause the step timers.
+
+## Calibrating
+
+1. **Home elevation:** Tracker panel → **Home elevation**.
+2. **Point the mount's front at something whose true azimuth you know:** a distant landmark (read its azimuth off a map), or the Sun (its azimuth for your time and place from any solar calculator). Use the jog buttons.
+3. Enter that azimuth next to **Front faces** and press **Calibrate north**. The station stores the offset in its settings.
+4. Check: **Point at (sky)** azimuth X, elevation Y should aim where you expect.
+
+## Using it
+
+**From the app** (connected to the ground station, see [app.md](app.md#tracker-panel)): the Tracker panel shows the state, both axes' position, target and speed, what it's aiming at, homing and driver health, and has the controls:
+- enable, disable, home, stop, emergency stop
+- jog
+- go to mount angles, or point at a sky direction
+- follow a vehicle
+- calibrate north
+
+**Settings → Station & tracker…** has every parameter.
+
+**Following a vehicle:** press **Follow** with the vehicle's number. 10 times a second the station:
+- works out the direction to the vehicle from its own position and the vehicle's last GPS positions, extrapolated `follow_lead_s` ahead
+- converts that to mount angles (shortest azimuth path, over the top when that's shorter)
+- sends it with the angular rates
+
+Any manual command ends following. Following needs:
+- elevation homed
+- the station's position: its GPS fix, or a manual position in the settings
+- a vehicle position less than 10 s old
+
+The Tracker panel says which of these is missing.
+
+**The console** (the tracker's text serial port, `/dev/spacenav/tracker-console` on the Pi):
+
+| Command | Does |
+|---|---|
+| `STATUS` | State, both axes, drivers, the switch |
+| `PROBE` | Finds the driver UART: which pin is TX/RX, which addresses answer, one-wire or not |
+| `REG <address> <register hex>` | Reads one raw TMC2209 register, e.g. `REG 2 6F` for the azimuth driver's DRV_STATUS |
+| `PINTEST` | Wiring check: pulses each STEP/DIR/EN pin and shows which driver input it reaches. The motors twitch by a few microsteps. |
+
+## Flashing it
+
+The Pico is on the Pi, so flash it from your Mac in one step (build first with `cmake --build build`):
+
+```bash
+tools/gs_flash.sh tracker
+```
+
+The script reboots the tracker into its bootloader over USB, copies the firmware onto it on the Pi, and waits for it to come back. A brand-new Pico, or one without SpaceNav firmware, needs its BOOTSEL button held while it's plugged in, once.
+
+## The protocol messages
+
+Defined in `schema/device_link.toml` (device link protocol 1.1). The tracker enumerates as USB product `0x4004`, device type TRACKER.
+
+| Message | What |
+|---|---|
+| `TRACKER_GET_CONFIG` / `TRACKER_SET_CONFIG` / `TRACKER_SAVE_CONFIG` | All the settings above. Set takes effect at once; save keeps them across power cycles. |
+| `TRACKER_TARGET` | Azimuth and/or elevation, absolute or relative, each with an optional rate. Replaces the previous target. |
+| `TRACKER_STOP` | Smooth stop, or emergency (stop now, motors off) |
+| `TRACKER_HOME` | Home elevation |
+| `TRACKER_SET_POSITION` | "This axis is at this angle now" |
+| `TRACKER_ENABLE` | Motors on or off (on also clears a fault) |
+| `TRACKER_DRIVER_STATUS` | One driver's registers |
+| `TRACKER_PROBE_UART` | Find the UART wiring and addresses |
+| `TRACKER_GET_STATUS`, `TRACKER_STATUS` (event, 20 Hz) | State, fault, flags (homed, switch, moving, drivers OK, over-temperature, at limit, tracking), positions, targets, speeds, step counts |
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| The Tracker panel says "no tracker" | Is the Pico on the Pi's USB? Does `ls /dev/spacenav/` on the Pi show `tracker-link`? Check `journalctl -u spacenav-station`. |
+| "Drivers: not answering" | Is the motor supply on? (The drivers' UART runs from VM.) Run `PROBE` on the console. Check the 1 kΩ resistor and that both PDN_UART pins are on the line. |
+| An axis moves the wrong way | Settings → Azimuth/Elevation → **Reverse direction** |
+| An axis goes the same way whether jogged + or − | Its DIR wire doesn't reach the driver: run `PINTEST` |
+| The wrong motor moves | Swap the axes' pins in Settings → Drivers & pins (then save and power-cycle), or swap the motor plugs (power off) |
+| Moves are the wrong size | Check the gear ratio and microsteps in the settings |
+| Homing fails "no switch within home_travel" | Is the switch connected to GP5 and GND, and does `STATUS` show it change when pressed? Is `home_dir` the way to the switch? |
+| Motors hot while idle | Lower the standing current. Add the EN pull-ups if it's while the Pico is unplugged. |

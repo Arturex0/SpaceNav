@@ -208,6 +208,7 @@ class StationSession:
         self.hello: dict = {}
         self.info: dl.GetInfoResp | None = None
         self.station_status: dict = {}
+        self.tracker: dict | None = None          # the station's tracker: snapshot + live status
         self.connection = "connecting"
         self.last_record_time: float | None = None
         self._log = None
@@ -247,6 +248,7 @@ class StationSession:
         from ..station import protocol as P
         self.hello = hello
         self.info = P.info_from_dict(hello["modem"]["info"])
+        self.tracker = hello.get("tracker")
 
     async def _offer_time(self) -> None:
         """The station's Pi has no battery-backed clock: our time helps if it
@@ -275,6 +277,8 @@ class StationSession:
         from ..station import protocol as P
         if msg["type"] == P.STATUS:
             self.station_status = msg
+        elif msg["type"] == P.TRACKER_STATUS:
+            self.tracker = msg
         elif msg["type"] == P.MODEM:
             self.info = P.info_from_dict(msg["info"])
             self._notice(f"the station's modem {'connected on ' + msg['port'] if msg['connected'] else 'disconnected'}")
@@ -291,6 +295,7 @@ class StationSession:
                            "name": self.hello.get("station", {}).get("name"),
                            "version": self.hello.get("station", {}).get("version"),
                            "may_command": self.may_command, "key": self.station_has_key}
+        snap["tracker"] = self.tracker
         return snap
 
     async def _stats_loop(self) -> None:
@@ -339,6 +344,31 @@ class StationSession:
     async def command(self, vehicle_id: int, words: list[str]) -> rl.AckMsg:
         r = await self.client.command(vehicle_id, words)
         return rl.AckMsg(ack_seq=0, command=r["command"], result=r["result"], data=bytes.fromhex(r["data"]))
+
+    async def tracker_request(self, action: str, **args) -> dict:
+        """An antenna tracker action through the station (protocol 'tracker')."""
+        return await self.client.request("tracker", action=action, timeout=15.0, **args)
+
+    async def station_settings(self, values: dict | None = None) -> dict:
+        return (await self.client.request("settings", values=values))["settings"]
+
+    async def load_settings(self) -> dict:
+        """Everything the settings dialog shows: station settings, and the tracker's config if there is one."""
+        out = {"station": await self.station_settings(), "tracker": None}
+        if self.tracker and self.tracker.get("connected"):
+            out["tracker"] = (await self.tracker_request("get_config"))["config"]
+        return out
+
+    async def save_settings(self, station: dict | None, tracker: dict | None) -> str:
+        done = []
+        if station:
+            await self.station_settings(station)
+            done.append("station settings")
+        if tracker:
+            await self.tracker_request("set_config", fields=tracker)
+            await self.tracker_request("save_config")
+            done.append("tracker settings (saved in the tracker)")
+        return "saved " + " and ".join(done) if done else "nothing changed"
 
     async def request(self, msg_type: int, req=None):
         from ..station import protocol as P

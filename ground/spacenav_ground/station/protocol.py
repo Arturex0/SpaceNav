@@ -9,7 +9,8 @@ station -> client
   record   one device link event as it happens, in the raw log format
            (spacenav_ground.rawlog) - an `rx_frame` is a received radio frame
   modem    the modem was connected or disconnected
-  status   once a second: clock, GPS, recording, clients, pointing
+  status   once a second: clock, GPS, recording, clients, pointing, tracker
+  tracker_status  the antenna tracker's live state, 10 times a second
   reply    the answer to a client request, matched by its "id"
 
 client -> station
@@ -21,6 +22,11 @@ client -> station
              one of DEVICE_REQUESTS, passed to the modem
   set_time   {"id", "unix": t}: the client's clock, used if the station
              has nothing better (no internet, no GPS fix)
+  tracker    {"id", "action": ..., ...}: the antenna tracker - enable, stop,
+             home, jog, goto, point, set_position, calibrate_north, follow,
+             probe, get_config, set_config, save_config, drivers, status
+  settings   {"id", "values": {...} | null}: read (null) or change the
+             station settings (tracker calibration, follow, manual position)
 """
 
 from __future__ import annotations
@@ -35,7 +41,12 @@ PROTOCOL_VERSION = 1
 DEFAULT_PORT = 8765
 
 HELLO, HISTORY, RECORD, MODEM, STATUS, REPLY = "hello", "history", "record", "modem", "status", "reply"
+TRACKER_STATUS = "tracker_status"
 SUBSCRIBE, COMMAND, DEVICE, SET_TIME = "subscribe", "command", "device", "set_time"
+TRACKER, SETTINGS = "tracker", "settings"
+
+# Tracker actions anyone may use; the rest need command rights.
+TRACKER_READ_ONLY = {"status", "get_config", "drivers"}
 
 HISTORY_CHUNK = 500          # records per history message
 

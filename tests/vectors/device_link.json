@@ -144,6 +144,231 @@
    "hex": "ffffffffffffffffffffffffffffffff7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
   },
   {
+   "shape": "tracker_config",
+   "class": "TrackerConfig",
+   "variant": "pattern",
+   "fields": {
+    "az_motor_steps": 64698,
+    "az_microsteps": 63063,
+    "az_gear_num": 12907,
+    "az_gear_den": 17474,
+    "az_invert": 224,
+    "az_max_speed": 3431230111,
+    "az_accel": 346212424,
+    "az_run_ma": 16684,
+    "az_hold_ma": 39422,
+    "az_min": 119979518,
+    "az_max": 1428970495,
+    "az_limits": 198,
+    "el_motor_steps": 13843,
+    "el_microsteps": 11386,
+    "el_gear_num": 20429,
+    "el_gear_den": 16007,
+    "el_invert": 42,
+    "el_max_speed": 2567318819,
+    "el_accel": 165882661,
+    "el_run_ma": 56130,
+    "el_hold_ma": 9205,
+    "el_min": -189853113,
+    "el_max": 1729212676,
+    "el_limits": 110,
+    "home_dir": 21,
+    "home_speed": 1425015294,
+    "home_slow_speed": 2600231592,
+    "home_backoff": 763941081,
+    "home_travel": 2068608617,
+    "home_position": 1131550046,
+    "switch_active_low": 51,
+    "stealth_max_speed": 117406994,
+    "target_timeout_ms": 1614,
+    "uart_tx_pin": 85,
+    "uart_rx_pin": 241,
+    "az_uart_addr": 137,
+    "el_uart_addr": 109,
+    "rsense_mohm": 27224,
+    "az_step_pin": 235,
+    "az_dir_pin": 85,
+    "az_en_pin": 171,
+    "el_step_pin": 195,
+    "el_dir_pin": 103,
+    "el_en_pin": 221,
+    "el_switch_pin": 54
+   },
+   "bytes_fields": [],
+   "hex": "bafc57f66b324244e09f6a84cc48c8a2142c41fe99febd2607ff5b2c55c613367a2ccd4f873e2a232d0699252be30942dbf5234712aff404b111676e15fe01f054a862fc9ad9d0882d69764c7b5e15724333127dff064e0655f1896d586aeb55abc367dd36"
+  },
+  {
+   "shape": "tracker_config",
+   "class": "TrackerConfig",
+   "variant": "min",
+   "fields": {
+    "az_motor_steps": 0,
+    "az_microsteps": 0,
+    "az_gear_num": 0,
+    "az_gear_den": 0,
+    "az_invert": 0,
+    "az_max_speed": 0,
+    "az_accel": 0,
+    "az_run_ma": 0,
+    "az_hold_ma": 0,
+    "az_min": -2147483648,
+    "az_max": -2147483648,
+    "az_limits": 0,
+    "el_motor_steps": 0,
+    "el_microsteps": 0,
+    "el_gear_num": 0,
+    "el_gear_den": 0,
+    "el_invert": 0,
+    "el_max_speed": 0,
+    "el_accel": 0,
+    "el_run_ma": 0,
+    "el_hold_ma": 0,
+    "el_min": -2147483648,
+    "el_max": -2147483648,
+    "el_limits": 0,
+    "home_dir": -128,
+    "home_speed": 0,
+    "home_slow_speed": 0,
+    "home_backoff": 0,
+    "home_travel": 0,
+    "home_position": -2147483648,
+    "switch_active_low": 0,
+    "stealth_max_speed": 0,
+    "target_timeout_ms": 0,
+    "uart_tx_pin": 0,
+    "uart_rx_pin": 0,
+    "az_uart_addr": 0,
+    "el_uart_addr": 0,
+    "rsense_mohm": 0,
+    "az_step_pin": 0,
+    "az_dir_pin": 0,
+    "az_en_pin": 0,
+    "el_step_pin": 0,
+    "el_dir_pin": 0,
+    "el_en_pin": 0,
+    "el_switch_pin": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000000000000000000000000000000000000000000000008000000080000000000000000000000000000000000000000000000000008000000080008000000000000000000000000000000000000000800000000000000000000000000000000000000000"
+  },
+  {
+   "shape": "tracker_config",
+   "class": "TrackerConfig",
+   "variant": "max",
+   "fields": {
+    "az_motor_steps": 65535,
+    "az_microsteps": 65535,
+    "az_gear_num": 65535,
+    "az_gear_den": 65535,
+    "az_invert": 255,
+    "az_max_speed": 4294967295,
+    "az_accel": 4294967295,
+    "az_run_ma": 65535,
+    "az_hold_ma": 65535,
+    "az_min": 2147483647,
+    "az_max": 2147483647,
+    "az_limits": 255,
+    "el_motor_steps": 65535,
+    "el_microsteps": 65535,
+    "el_gear_num": 65535,
+    "el_gear_den": 65535,
+    "el_invert": 255,
+    "el_max_speed": 4294967295,
+    "el_accel": 4294967295,
+    "el_run_ma": 65535,
+    "el_hold_ma": 65535,
+    "el_min": 2147483647,
+    "el_max": 2147483647,
+    "el_limits": 255,
+    "home_dir": 127,
+    "home_speed": 4294967295,
+    "home_slow_speed": 4294967295,
+    "home_backoff": 4294967295,
+    "home_travel": 4294967295,
+    "home_position": 2147483647,
+    "switch_active_low": 255,
+    "stealth_max_speed": 4294967295,
+    "target_timeout_ms": 65535,
+    "uart_tx_pin": 255,
+    "uart_rx_pin": 255,
+    "az_uart_addr": 255,
+    "el_uart_addr": 255,
+    "rsense_mohm": 65535,
+    "az_step_pin": 255,
+    "az_dir_pin": 255,
+    "az_en_pin": 255,
+    "el_step_pin": 255,
+    "el_dir_pin": 255,
+    "el_en_pin": 255,
+    "el_switch_pin": 255
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffffffffffffffffffffffffffffffffff7fffffff7fffffffffffffffffffffffffffffffffffffffffffffffffff7fffffff7fff7fffffffffffffffffffffffffffffffffffffff7fffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "shape": "tracker_status",
+   "class": "TrackerStatus",
+   "variant": "pattern",
+   "fields": {
+    "device_time_us": 4879900900732331418,
+    "state": 237,
+    "fault": 216,
+    "flags": 2893,
+    "az": -1229935072,
+    "el": 677738141,
+    "az_target": -2128972311,
+    "el_target": -1767794062,
+    "az_speed": -1059361235,
+    "el_speed": -945209701,
+    "az_steps": -418503234,
+    "el_steps": 1696086090
+   },
+   "bytes_fields": [],
+   "hex": "9a6542af03e4b843edd84d0b20aeb0b69d766528e9751a81729aa1962d6edbc09b3ea9c7be250ee74a381865"
+  },
+  {
+   "shape": "tracker_status",
+   "class": "TrackerStatus",
+   "variant": "min",
+   "fields": {
+    "device_time_us": 0,
+    "state": 0,
+    "fault": 0,
+    "flags": 0,
+    "az": -2147483648,
+    "el": -2147483648,
+    "az_target": -2147483648,
+    "el_target": -2147483648,
+    "az_speed": -2147483648,
+    "el_speed": -2147483648,
+    "az_steps": -2147483648,
+    "el_steps": -2147483648
+   },
+   "bytes_fields": [],
+   "hex": "0000000000000000000000000000008000000080000000800000008000000080000000800000008000000080"
+  },
+  {
+   "shape": "tracker_status",
+   "class": "TrackerStatus",
+   "variant": "max",
+   "fields": {
+    "device_time_us": 18446744073709551615,
+    "state": 255,
+    "fault": 255,
+    "flags": 65535,
+    "az": 2147483647,
+    "el": 2147483647,
+    "az_target": 2147483647,
+    "el_target": 2147483647,
+    "az_speed": 2147483647,
+    "el_speed": 2147483647,
+    "az_steps": 2147483647,
+    "el_steps": 2147483647
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffffffffffffffff7fffffff7fffffff7fffffff7fffffff7fffffff7fffffff7fffffff7f"
+  },
+  {
    "shape": "get_info_resp",
    "class": "GetInfoResp",
    "variant": "pattern",
@@ -613,6 +838,270 @@
    },
    "bytes_fields": [],
    "hex": "ff"
+  },
+  {
+   "shape": "tracker_target_req",
+   "class": "TrackerTargetReq",
+   "variant": "pattern",
+   "fields": {
+    "axes": 251,
+    "az": -929762755,
+    "el": 1674411299,
+    "az_rate": 754227197,
+    "el_rate": 317840834
+   },
+   "bytes_fields": [],
+   "hex": "fb3df294c8237dcd63fd97f42cc2ddf112"
+  },
+  {
+   "shape": "tracker_target_req",
+   "class": "TrackerTargetReq",
+   "variant": "min",
+   "fields": {
+    "axes": 0,
+    "az": -2147483648,
+    "el": -2147483648,
+    "az_rate": -2147483648,
+    "el_rate": -2147483648
+   },
+   "bytes_fields": [],
+   "hex": "0000000080000000800000008000000080"
+  },
+  {
+   "shape": "tracker_target_req",
+   "class": "TrackerTargetReq",
+   "variant": "max",
+   "fields": {
+    "axes": 255,
+    "az": 2147483647,
+    "el": 2147483647,
+    "az_rate": 2147483647,
+    "el_rate": 2147483647
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff7fffffff7fffffff7fffffff7f"
+  },
+  {
+   "shape": "tracker_stop_req",
+   "class": "TrackerStopReq",
+   "variant": "pattern",
+   "fields": {
+    "emergency": 17
+   },
+   "bytes_fields": [],
+   "hex": "11"
+  },
+  {
+   "shape": "tracker_stop_req",
+   "class": "TrackerStopReq",
+   "variant": "min",
+   "fields": {
+    "emergency": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "tracker_stop_req",
+   "class": "TrackerStopReq",
+   "variant": "max",
+   "fields": {
+    "emergency": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "tracker_set_position_req",
+   "class": "TrackerSetPositionReq",
+   "variant": "pattern",
+   "fields": {
+    "axes": 220,
+    "az": 668634054,
+    "el": 501841131
+   },
+   "bytes_fields": [],
+   "hex": "dcc68bda27eb7ce91d"
+  },
+  {
+   "shape": "tracker_set_position_req",
+   "class": "TrackerSetPositionReq",
+   "variant": "min",
+   "fields": {
+    "axes": 0,
+    "az": -2147483648,
+    "el": -2147483648
+   },
+   "bytes_fields": [],
+   "hex": "000000008000000080"
+  },
+  {
+   "shape": "tracker_set_position_req",
+   "class": "TrackerSetPositionReq",
+   "variant": "max",
+   "fields": {
+    "axes": 255,
+    "az": 2147483647,
+    "el": 2147483647
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff7fffffff7f"
+  },
+  {
+   "shape": "tracker_enable_req",
+   "class": "TrackerEnableReq",
+   "variant": "pattern",
+   "fields": {
+    "enabled": 103
+   },
+   "bytes_fields": [],
+   "hex": "67"
+  },
+  {
+   "shape": "tracker_enable_req",
+   "class": "TrackerEnableReq",
+   "variant": "min",
+   "fields": {
+    "enabled": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "tracker_enable_req",
+   "class": "TrackerEnableReq",
+   "variant": "max",
+   "fields": {
+    "enabled": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "tracker_driver_status_req",
+   "class": "TrackerDriverStatusReq",
+   "variant": "pattern",
+   "fields": {
+    "axis": 104
+   },
+   "bytes_fields": [],
+   "hex": "68"
+  },
+  {
+   "shape": "tracker_driver_status_req",
+   "class": "TrackerDriverStatusReq",
+   "variant": "min",
+   "fields": {
+    "axis": 0
+   },
+   "bytes_fields": [],
+   "hex": "00"
+  },
+  {
+   "shape": "tracker_driver_status_req",
+   "class": "TrackerDriverStatusReq",
+   "variant": "max",
+   "fields": {
+    "axis": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff"
+  },
+  {
+   "shape": "tracker_driver_status_resp",
+   "class": "TrackerDriverStatusResp",
+   "variant": "pattern",
+   "fields": {
+    "found": 28,
+    "address": 87,
+    "ioin": 1601458678,
+    "gconf": 1465075779,
+    "chopconf": 3731028512,
+    "drv_status": 544540012,
+    "gstat": 2411604886,
+    "ifcnt": 3083064160,
+    "sg_result": 1486984118,
+    "tstep": 2007218720
+   },
+   "bytes_fields": [],
+   "hex": "1c57f651745f4348535720fa62de6c057520962bbe8f60d3c3b7b693a15820baa377"
+  },
+  {
+   "shape": "tracker_driver_status_resp",
+   "class": "TrackerDriverStatusResp",
+   "variant": "min",
+   "fields": {
+    "found": 0,
+    "address": 0,
+    "ioin": 0,
+    "gconf": 0,
+    "chopconf": 0,
+    "drv_status": 0,
+    "gstat": 0,
+    "ifcnt": 0,
+    "sg_result": 0,
+    "tstep": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "shape": "tracker_driver_status_resp",
+   "class": "TrackerDriverStatusResp",
+   "variant": "max",
+   "fields": {
+    "found": 255,
+    "address": 255,
+    "ioin": 4294967295,
+    "gconf": 4294967295,
+    "chopconf": 4294967295,
+    "drv_status": 4294967295,
+    "gstat": 4294967295,
+    "ifcnt": 4294967295,
+    "sg_result": 4294967295,
+    "tstep": 4294967295
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "shape": "tracker_probe_uart_resp",
+   "class": "TrackerProbeUartResp",
+   "variant": "pattern",
+   "fields": {
+    "tx_pin": 222,
+    "rx_pin": 208,
+    "addr_mask": 53,
+    "echo": 139
+   },
+   "bytes_fields": [],
+   "hex": "ded0358b"
+  },
+  {
+   "shape": "tracker_probe_uart_resp",
+   "class": "TrackerProbeUartResp",
+   "variant": "min",
+   "fields": {
+    "tx_pin": 0,
+    "rx_pin": 0,
+    "addr_mask": 0,
+    "echo": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000"
+  },
+  {
+   "shape": "tracker_probe_uart_resp",
+   "class": "TrackerProbeUartResp",
+   "variant": "max",
+   "fields": {
+    "tx_pin": 255,
+    "rx_pin": 255,
+    "addr_mask": 255,
+    "echo": 255
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff"
   },
   {
    "shape": "rx_frame_evt",

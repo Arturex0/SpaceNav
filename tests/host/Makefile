@@ -22,6 +22,9 @@ PROTO_SRCS := test_proto.c \
 RADIO_SRCS := test_radio.c
 RADIO_INCLUDES := -Istub -I$(ROOT)/common/core -I$(ROOT)/common/usb -I$(ROOT)/common/radio
 
+# test_motion simulates the tracker's step planner.
+MOTION_SRCS := test_motion.c $(ROOT)/firmware/tracker/motion_plan.c
+
 .PHONY: all run clean
 all: run
 
@@ -33,9 +36,14 @@ $(BUILD)/test_radio: $(RADIO_SRCS) $(wildcard stub/*/*.h stub/*.h) $(ROOT)/commo
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Wno-unused-function -Wno-unused-parameter $(RADIO_INCLUDES) -o $@ $(RADIO_SRCS)
 
-run: $(BUILD)/test_proto $(BUILD)/test_radio
+$(BUILD)/test_motion: $(MOTION_SRCS) $(ROOT)/firmware/tracker/motion_plan.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -I$(ROOT)/firmware/tracker -o $@ $(MOTION_SRCS) -lm
+
+run: $(BUILD)/test_proto $(BUILD)/test_radio $(BUILD)/test_motion
 	./$(BUILD)/test_proto
 	./$(BUILD)/test_radio
+	./$(BUILD)/test_motion
 
 clean:
 	rm -rf $(BUILD)

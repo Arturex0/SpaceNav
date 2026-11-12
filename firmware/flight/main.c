@@ -29,6 +29,7 @@
 #include "tusb.h"
 #include "buzzer.h"
 #include "buzzer_chimes.h"
+#include "armed_alert.h"
 // #include "notes.h"
 #include "hardware/pwm.h"
 #include "hardware/clocks.h"
@@ -247,6 +248,7 @@ int main() {
 
         status_indicator_tick();
         buzzer_chime_tick();
+        armed_alert_tick();
         usb_command_task();
         //  2. Navigate - calculates rocket position
         //  3. transmit - telemetry downlink, uplink commands, radio upkeep.

@@ -34,6 +34,11 @@ if [ -f /etc/spacenav/vehicle1.key ]; then
     chmod 640 /etc/spacenav/vehicle1.key
 fi
 
+# Fixed /dev/spacenav/<device>-<console|link> names; ModemManager kept away.
+install -m 644 "$HERE/60-spacenav.rules" /etc/udev/rules.d/60-spacenav.rules
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=tty
+
 install -m 644 "$HERE/spacenav-station.service" /etc/systemd/system/spacenav-station.service
 install -d /etc/avahi/services
 install -m 644 "$HERE/spacenav-station.avahi" /etc/avahi/services/spacenav-station.service

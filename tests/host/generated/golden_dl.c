@@ -328,6 +328,507 @@ static int golden_dl_device_status_max(void) {
     return 0;
 }
 
+static int golden_dl_tracker_config_pattern(void) {
+    static const uint8_t expected[101] = {
+        0xBA, 0xFC, 0x57, 0xF6, 0x6B, 0x32, 0x42, 0x44, 0xE0, 0x9F, 0x6A, 0x84,
+        0xCC, 0x48, 0xC8, 0xA2, 0x14, 0x2C, 0x41, 0xFE, 0x99, 0xFE, 0xBD, 0x26,
+        0x07, 0xFF, 0x5B, 0x2C, 0x55, 0xC6, 0x13, 0x36, 0x7A, 0x2C, 0xCD, 0x4F,
+        0x87, 0x3E, 0x2A, 0x23, 0x2D, 0x06, 0x99, 0x25, 0x2B, 0xE3, 0x09, 0x42,
+        0xDB, 0xF5, 0x23, 0x47, 0x12, 0xAF, 0xF4, 0x04, 0xB1, 0x11, 0x67, 0x6E,
+        0x15, 0xFE, 0x01, 0xF0, 0x54, 0xA8, 0x62, 0xFC, 0x9A, 0xD9, 0xD0, 0x88,
+        0x2D, 0x69, 0x76, 0x4C, 0x7B, 0x5E, 0x15, 0x72, 0x43, 0x33, 0x12, 0x7D,
+        0xFF, 0x06, 0x4E, 0x06, 0x55, 0xF1, 0x89, 0x6D, 0x58, 0x6A, 0xEB, 0x55,
+        0xAB, 0xC3, 0x67, 0xDD, 0x36,
+    };
+    dl_tracker_config_t m;
+    memset(&m, 0, sizeof(m));
+    m.az_motor_steps = 64698u;
+    m.az_microsteps = 63063u;
+    m.az_gear_num = 12907u;
+    m.az_gear_den = 17474u;
+    m.az_invert = 224u;
+    m.az_max_speed = 3431230111u;
+    m.az_accel = 346212424u;
+    m.az_run_ma = 16684u;
+    m.az_hold_ma = 39422u;
+    m.az_min = 119979518;
+    m.az_max = 1428970495;
+    m.az_limits = 198u;
+    m.el_motor_steps = 13843u;
+    m.el_microsteps = 11386u;
+    m.el_gear_num = 20429u;
+    m.el_gear_den = 16007u;
+    m.el_invert = 42u;
+    m.el_max_speed = 2567318819u;
+    m.el_accel = 165882661u;
+    m.el_run_ma = 56130u;
+    m.el_hold_ma = 9205u;
+    m.el_min = -189853113;
+    m.el_max = 1729212676;
+    m.el_limits = 110u;
+    m.home_dir = 21;
+    m.home_speed = 1425015294u;
+    m.home_slow_speed = 2600231592u;
+    m.home_backoff = 763941081u;
+    m.home_travel = 2068608617u;
+    m.home_position = 1131550046;
+    m.switch_active_low = 51u;
+    m.stealth_max_speed = 117406994u;
+    m.target_timeout_ms = 1614u;
+    m.uart_tx_pin = 85u;
+    m.uart_rx_pin = 241u;
+    m.az_uart_addr = 137u;
+    m.el_uart_addr = 109u;
+    m.rsense_mohm = 27224u;
+    m.az_step_pin = 235u;
+    m.az_dir_pin = 85u;
+    m.az_en_pin = 171u;
+    m.el_step_pin = 195u;
+    m.el_dir_pin = 103u;
+    m.el_en_pin = 221u;
+    m.el_switch_pin = 54u;
+    uint8_t buf[101 + 8];
+    int n = dl_tracker_config_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_config_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_config_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_config_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.az_motor_steps != m.az_motor_steps) { printf("FAIL %s: field az_motor_steps\n", __func__); return 1; }
+    if (d.az_microsteps != m.az_microsteps) { printf("FAIL %s: field az_microsteps\n", __func__); return 1; }
+    if (d.az_gear_num != m.az_gear_num) { printf("FAIL %s: field az_gear_num\n", __func__); return 1; }
+    if (d.az_gear_den != m.az_gear_den) { printf("FAIL %s: field az_gear_den\n", __func__); return 1; }
+    if (d.az_invert != m.az_invert) { printf("FAIL %s: field az_invert\n", __func__); return 1; }
+    if (d.az_max_speed != m.az_max_speed) { printf("FAIL %s: field az_max_speed\n", __func__); return 1; }
+    if (d.az_accel != m.az_accel) { printf("FAIL %s: field az_accel\n", __func__); return 1; }
+    if (d.az_run_ma != m.az_run_ma) { printf("FAIL %s: field az_run_ma\n", __func__); return 1; }
+    if (d.az_hold_ma != m.az_hold_ma) { printf("FAIL %s: field az_hold_ma\n", __func__); return 1; }
+    if (d.az_min != m.az_min) { printf("FAIL %s: field az_min\n", __func__); return 1; }
+    if (d.az_max != m.az_max) { printf("FAIL %s: field az_max\n", __func__); return 1; }
+    if (d.az_limits != m.az_limits) { printf("FAIL %s: field az_limits\n", __func__); return 1; }
+    if (d.el_motor_steps != m.el_motor_steps) { printf("FAIL %s: field el_motor_steps\n", __func__); return 1; }
+    if (d.el_microsteps != m.el_microsteps) { printf("FAIL %s: field el_microsteps\n", __func__); return 1; }
+    if (d.el_gear_num != m.el_gear_num) { printf("FAIL %s: field el_gear_num\n", __func__); return 1; }
+    if (d.el_gear_den != m.el_gear_den) { printf("FAIL %s: field el_gear_den\n", __func__); return 1; }
+    if (d.el_invert != m.el_invert) { printf("FAIL %s: field el_invert\n", __func__); return 1; }
+    if (d.el_max_speed != m.el_max_speed) { printf("FAIL %s: field el_max_speed\n", __func__); return 1; }
+    if (d.el_accel != m.el_accel) { printf("FAIL %s: field el_accel\n", __func__); return 1; }
+    if (d.el_run_ma != m.el_run_ma) { printf("FAIL %s: field el_run_ma\n", __func__); return 1; }
+    if (d.el_hold_ma != m.el_hold_ma) { printf("FAIL %s: field el_hold_ma\n", __func__); return 1; }
+    if (d.el_min != m.el_min) { printf("FAIL %s: field el_min\n", __func__); return 1; }
+    if (d.el_max != m.el_max) { printf("FAIL %s: field el_max\n", __func__); return 1; }
+    if (d.el_limits != m.el_limits) { printf("FAIL %s: field el_limits\n", __func__); return 1; }
+    if (d.home_dir != m.home_dir) { printf("FAIL %s: field home_dir\n", __func__); return 1; }
+    if (d.home_speed != m.home_speed) { printf("FAIL %s: field home_speed\n", __func__); return 1; }
+    if (d.home_slow_speed != m.home_slow_speed) { printf("FAIL %s: field home_slow_speed\n", __func__); return 1; }
+    if (d.home_backoff != m.home_backoff) { printf("FAIL %s: field home_backoff\n", __func__); return 1; }
+    if (d.home_travel != m.home_travel) { printf("FAIL %s: field home_travel\n", __func__); return 1; }
+    if (d.home_position != m.home_position) { printf("FAIL %s: field home_position\n", __func__); return 1; }
+    if (d.switch_active_low != m.switch_active_low) { printf("FAIL %s: field switch_active_low\n", __func__); return 1; }
+    if (d.stealth_max_speed != m.stealth_max_speed) { printf("FAIL %s: field stealth_max_speed\n", __func__); return 1; }
+    if (d.target_timeout_ms != m.target_timeout_ms) { printf("FAIL %s: field target_timeout_ms\n", __func__); return 1; }
+    if (d.uart_tx_pin != m.uart_tx_pin) { printf("FAIL %s: field uart_tx_pin\n", __func__); return 1; }
+    if (d.uart_rx_pin != m.uart_rx_pin) { printf("FAIL %s: field uart_rx_pin\n", __func__); return 1; }
+    if (d.az_uart_addr != m.az_uart_addr) { printf("FAIL %s: field az_uart_addr\n", __func__); return 1; }
+    if (d.el_uart_addr != m.el_uart_addr) { printf("FAIL %s: field el_uart_addr\n", __func__); return 1; }
+    if (d.rsense_mohm != m.rsense_mohm) { printf("FAIL %s: field rsense_mohm\n", __func__); return 1; }
+    if (d.az_step_pin != m.az_step_pin) { printf("FAIL %s: field az_step_pin\n", __func__); return 1; }
+    if (d.az_dir_pin != m.az_dir_pin) { printf("FAIL %s: field az_dir_pin\n", __func__); return 1; }
+    if (d.az_en_pin != m.az_en_pin) { printf("FAIL %s: field az_en_pin\n", __func__); return 1; }
+    if (d.el_step_pin != m.el_step_pin) { printf("FAIL %s: field el_step_pin\n", __func__); return 1; }
+    if (d.el_dir_pin != m.el_dir_pin) { printf("FAIL %s: field el_dir_pin\n", __func__); return 1; }
+    if (d.el_en_pin != m.el_en_pin) { printf("FAIL %s: field el_en_pin\n", __func__); return 1; }
+    if (d.el_switch_pin != m.el_switch_pin) { printf("FAIL %s: field el_switch_pin\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_config_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_config_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_config_min(void) {
+    static const uint8_t expected[101] = {
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80, 0x00,
+        0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00,
+    };
+    dl_tracker_config_t m;
+    memset(&m, 0, sizeof(m));
+    m.az_motor_steps = 0u;
+    m.az_microsteps = 0u;
+    m.az_gear_num = 0u;
+    m.az_gear_den = 0u;
+    m.az_invert = 0u;
+    m.az_max_speed = 0u;
+    m.az_accel = 0u;
+    m.az_run_ma = 0u;
+    m.az_hold_ma = 0u;
+    m.az_min = (-2147483647 - 1);
+    m.az_max = (-2147483647 - 1);
+    m.az_limits = 0u;
+    m.el_motor_steps = 0u;
+    m.el_microsteps = 0u;
+    m.el_gear_num = 0u;
+    m.el_gear_den = 0u;
+    m.el_invert = 0u;
+    m.el_max_speed = 0u;
+    m.el_accel = 0u;
+    m.el_run_ma = 0u;
+    m.el_hold_ma = 0u;
+    m.el_min = (-2147483647 - 1);
+    m.el_max = (-2147483647 - 1);
+    m.el_limits = 0u;
+    m.home_dir = (-127 - 1);
+    m.home_speed = 0u;
+    m.home_slow_speed = 0u;
+    m.home_backoff = 0u;
+    m.home_travel = 0u;
+    m.home_position = (-2147483647 - 1);
+    m.switch_active_low = 0u;
+    m.stealth_max_speed = 0u;
+    m.target_timeout_ms = 0u;
+    m.uart_tx_pin = 0u;
+    m.uart_rx_pin = 0u;
+    m.az_uart_addr = 0u;
+    m.el_uart_addr = 0u;
+    m.rsense_mohm = 0u;
+    m.az_step_pin = 0u;
+    m.az_dir_pin = 0u;
+    m.az_en_pin = 0u;
+    m.el_step_pin = 0u;
+    m.el_dir_pin = 0u;
+    m.el_en_pin = 0u;
+    m.el_switch_pin = 0u;
+    uint8_t buf[101 + 8];
+    int n = dl_tracker_config_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_config_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_config_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_config_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.az_motor_steps != m.az_motor_steps) { printf("FAIL %s: field az_motor_steps\n", __func__); return 1; }
+    if (d.az_microsteps != m.az_microsteps) { printf("FAIL %s: field az_microsteps\n", __func__); return 1; }
+    if (d.az_gear_num != m.az_gear_num) { printf("FAIL %s: field az_gear_num\n", __func__); return 1; }
+    if (d.az_gear_den != m.az_gear_den) { printf("FAIL %s: field az_gear_den\n", __func__); return 1; }
+    if (d.az_invert != m.az_invert) { printf("FAIL %s: field az_invert\n", __func__); return 1; }
+    if (d.az_max_speed != m.az_max_speed) { printf("FAIL %s: field az_max_speed\n", __func__); return 1; }
+    if (d.az_accel != m.az_accel) { printf("FAIL %s: field az_accel\n", __func__); return 1; }
+    if (d.az_run_ma != m.az_run_ma) { printf("FAIL %s: field az_run_ma\n", __func__); return 1; }
+    if (d.az_hold_ma != m.az_hold_ma) { printf("FAIL %s: field az_hold_ma\n", __func__); return 1; }
+    if (d.az_min != m.az_min) { printf("FAIL %s: field az_min\n", __func__); return 1; }
+    if (d.az_max != m.az_max) { printf("FAIL %s: field az_max\n", __func__); return 1; }
+    if (d.az_limits != m.az_limits) { printf("FAIL %s: field az_limits\n", __func__); return 1; }
+    if (d.el_motor_steps != m.el_motor_steps) { printf("FAIL %s: field el_motor_steps\n", __func__); return 1; }
+    if (d.el_microsteps != m.el_microsteps) { printf("FAIL %s: field el_microsteps\n", __func__); return 1; }
+    if (d.el_gear_num != m.el_gear_num) { printf("FAIL %s: field el_gear_num\n", __func__); return 1; }
+    if (d.el_gear_den != m.el_gear_den) { printf("FAIL %s: field el_gear_den\n", __func__); return 1; }
+    if (d.el_invert != m.el_invert) { printf("FAIL %s: field el_invert\n", __func__); return 1; }
+    if (d.el_max_speed != m.el_max_speed) { printf("FAIL %s: field el_max_speed\n", __func__); return 1; }
+    if (d.el_accel != m.el_accel) { printf("FAIL %s: field el_accel\n", __func__); return 1; }
+    if (d.el_run_ma != m.el_run_ma) { printf("FAIL %s: field el_run_ma\n", __func__); return 1; }
+    if (d.el_hold_ma != m.el_hold_ma) { printf("FAIL %s: field el_hold_ma\n", __func__); return 1; }
+    if (d.el_min != m.el_min) { printf("FAIL %s: field el_min\n", __func__); return 1; }
+    if (d.el_max != m.el_max) { printf("FAIL %s: field el_max\n", __func__); return 1; }
+    if (d.el_limits != m.el_limits) { printf("FAIL %s: field el_limits\n", __func__); return 1; }
+    if (d.home_dir != m.home_dir) { printf("FAIL %s: field home_dir\n", __func__); return 1; }
+    if (d.home_speed != m.home_speed) { printf("FAIL %s: field home_speed\n", __func__); return 1; }
+    if (d.home_slow_speed != m.home_slow_speed) { printf("FAIL %s: field home_slow_speed\n", __func__); return 1; }
+    if (d.home_backoff != m.home_backoff) { printf("FAIL %s: field home_backoff\n", __func__); return 1; }
+    if (d.home_travel != m.home_travel) { printf("FAIL %s: field home_travel\n", __func__); return 1; }
+    if (d.home_position != m.home_position) { printf("FAIL %s: field home_position\n", __func__); return 1; }
+    if (d.switch_active_low != m.switch_active_low) { printf("FAIL %s: field switch_active_low\n", __func__); return 1; }
+    if (d.stealth_max_speed != m.stealth_max_speed) { printf("FAIL %s: field stealth_max_speed\n", __func__); return 1; }
+    if (d.target_timeout_ms != m.target_timeout_ms) { printf("FAIL %s: field target_timeout_ms\n", __func__); return 1; }
+    if (d.uart_tx_pin != m.uart_tx_pin) { printf("FAIL %s: field uart_tx_pin\n", __func__); return 1; }
+    if (d.uart_rx_pin != m.uart_rx_pin) { printf("FAIL %s: field uart_rx_pin\n", __func__); return 1; }
+    if (d.az_uart_addr != m.az_uart_addr) { printf("FAIL %s: field az_uart_addr\n", __func__); return 1; }
+    if (d.el_uart_addr != m.el_uart_addr) { printf("FAIL %s: field el_uart_addr\n", __func__); return 1; }
+    if (d.rsense_mohm != m.rsense_mohm) { printf("FAIL %s: field rsense_mohm\n", __func__); return 1; }
+    if (d.az_step_pin != m.az_step_pin) { printf("FAIL %s: field az_step_pin\n", __func__); return 1; }
+    if (d.az_dir_pin != m.az_dir_pin) { printf("FAIL %s: field az_dir_pin\n", __func__); return 1; }
+    if (d.az_en_pin != m.az_en_pin) { printf("FAIL %s: field az_en_pin\n", __func__); return 1; }
+    if (d.el_step_pin != m.el_step_pin) { printf("FAIL %s: field el_step_pin\n", __func__); return 1; }
+    if (d.el_dir_pin != m.el_dir_pin) { printf("FAIL %s: field el_dir_pin\n", __func__); return 1; }
+    if (d.el_en_pin != m.el_en_pin) { printf("FAIL %s: field el_en_pin\n", __func__); return 1; }
+    if (d.el_switch_pin != m.el_switch_pin) { printf("FAIL %s: field el_switch_pin\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_config_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_config_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_config_max(void) {
+    static const uint8_t expected[101] = {
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF,
+        0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    };
+    dl_tracker_config_t m;
+    memset(&m, 0, sizeof(m));
+    m.az_motor_steps = 65535u;
+    m.az_microsteps = 65535u;
+    m.az_gear_num = 65535u;
+    m.az_gear_den = 65535u;
+    m.az_invert = 255u;
+    m.az_max_speed = 4294967295u;
+    m.az_accel = 4294967295u;
+    m.az_run_ma = 65535u;
+    m.az_hold_ma = 65535u;
+    m.az_min = 2147483647;
+    m.az_max = 2147483647;
+    m.az_limits = 255u;
+    m.el_motor_steps = 65535u;
+    m.el_microsteps = 65535u;
+    m.el_gear_num = 65535u;
+    m.el_gear_den = 65535u;
+    m.el_invert = 255u;
+    m.el_max_speed = 4294967295u;
+    m.el_accel = 4294967295u;
+    m.el_run_ma = 65535u;
+    m.el_hold_ma = 65535u;
+    m.el_min = 2147483647;
+    m.el_max = 2147483647;
+    m.el_limits = 255u;
+    m.home_dir = 127;
+    m.home_speed = 4294967295u;
+    m.home_slow_speed = 4294967295u;
+    m.home_backoff = 4294967295u;
+    m.home_travel = 4294967295u;
+    m.home_position = 2147483647;
+    m.switch_active_low = 255u;
+    m.stealth_max_speed = 4294967295u;
+    m.target_timeout_ms = 65535u;
+    m.uart_tx_pin = 255u;
+    m.uart_rx_pin = 255u;
+    m.az_uart_addr = 255u;
+    m.el_uart_addr = 255u;
+    m.rsense_mohm = 65535u;
+    m.az_step_pin = 255u;
+    m.az_dir_pin = 255u;
+    m.az_en_pin = 255u;
+    m.el_step_pin = 255u;
+    m.el_dir_pin = 255u;
+    m.el_en_pin = 255u;
+    m.el_switch_pin = 255u;
+    uint8_t buf[101 + 8];
+    int n = dl_tracker_config_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_config_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_config_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_config_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.az_motor_steps != m.az_motor_steps) { printf("FAIL %s: field az_motor_steps\n", __func__); return 1; }
+    if (d.az_microsteps != m.az_microsteps) { printf("FAIL %s: field az_microsteps\n", __func__); return 1; }
+    if (d.az_gear_num != m.az_gear_num) { printf("FAIL %s: field az_gear_num\n", __func__); return 1; }
+    if (d.az_gear_den != m.az_gear_den) { printf("FAIL %s: field az_gear_den\n", __func__); return 1; }
+    if (d.az_invert != m.az_invert) { printf("FAIL %s: field az_invert\n", __func__); return 1; }
+    if (d.az_max_speed != m.az_max_speed) { printf("FAIL %s: field az_max_speed\n", __func__); return 1; }
+    if (d.az_accel != m.az_accel) { printf("FAIL %s: field az_accel\n", __func__); return 1; }
+    if (d.az_run_ma != m.az_run_ma) { printf("FAIL %s: field az_run_ma\n", __func__); return 1; }
+    if (d.az_hold_ma != m.az_hold_ma) { printf("FAIL %s: field az_hold_ma\n", __func__); return 1; }
+    if (d.az_min != m.az_min) { printf("FAIL %s: field az_min\n", __func__); return 1; }
+    if (d.az_max != m.az_max) { printf("FAIL %s: field az_max\n", __func__); return 1; }
+    if (d.az_limits != m.az_limits) { printf("FAIL %s: field az_limits\n", __func__); return 1; }
+    if (d.el_motor_steps != m.el_motor_steps) { printf("FAIL %s: field el_motor_steps\n", __func__); return 1; }
+    if (d.el_microsteps != m.el_microsteps) { printf("FAIL %s: field el_microsteps\n", __func__); return 1; }
+    if (d.el_gear_num != m.el_gear_num) { printf("FAIL %s: field el_gear_num\n", __func__); return 1; }
+    if (d.el_gear_den != m.el_gear_den) { printf("FAIL %s: field el_gear_den\n", __func__); return 1; }
+    if (d.el_invert != m.el_invert) { printf("FAIL %s: field el_invert\n", __func__); return 1; }
+    if (d.el_max_speed != m.el_max_speed) { printf("FAIL %s: field el_max_speed\n", __func__); return 1; }
+    if (d.el_accel != m.el_accel) { printf("FAIL %s: field el_accel\n", __func__); return 1; }
+    if (d.el_run_ma != m.el_run_ma) { printf("FAIL %s: field el_run_ma\n", __func__); return 1; }
+    if (d.el_hold_ma != m.el_hold_ma) { printf("FAIL %s: field el_hold_ma\n", __func__); return 1; }
+    if (d.el_min != m.el_min) { printf("FAIL %s: field el_min\n", __func__); return 1; }
+    if (d.el_max != m.el_max) { printf("FAIL %s: field el_max\n", __func__); return 1; }
+    if (d.el_limits != m.el_limits) { printf("FAIL %s: field el_limits\n", __func__); return 1; }
+    if (d.home_dir != m.home_dir) { printf("FAIL %s: field home_dir\n", __func__); return 1; }
+    if (d.home_speed != m.home_speed) { printf("FAIL %s: field home_speed\n", __func__); return 1; }
+    if (d.home_slow_speed != m.home_slow_speed) { printf("FAIL %s: field home_slow_speed\n", __func__); return 1; }
+    if (d.home_backoff != m.home_backoff) { printf("FAIL %s: field home_backoff\n", __func__); return 1; }
+    if (d.home_travel != m.home_travel) { printf("FAIL %s: field home_travel\n", __func__); return 1; }
+    if (d.home_position != m.home_position) { printf("FAIL %s: field home_position\n", __func__); return 1; }
+    if (d.switch_active_low != m.switch_active_low) { printf("FAIL %s: field switch_active_low\n", __func__); return 1; }
+    if (d.stealth_max_speed != m.stealth_max_speed) { printf("FAIL %s: field stealth_max_speed\n", __func__); return 1; }
+    if (d.target_timeout_ms != m.target_timeout_ms) { printf("FAIL %s: field target_timeout_ms\n", __func__); return 1; }
+    if (d.uart_tx_pin != m.uart_tx_pin) { printf("FAIL %s: field uart_tx_pin\n", __func__); return 1; }
+    if (d.uart_rx_pin != m.uart_rx_pin) { printf("FAIL %s: field uart_rx_pin\n", __func__); return 1; }
+    if (d.az_uart_addr != m.az_uart_addr) { printf("FAIL %s: field az_uart_addr\n", __func__); return 1; }
+    if (d.el_uart_addr != m.el_uart_addr) { printf("FAIL %s: field el_uart_addr\n", __func__); return 1; }
+    if (d.rsense_mohm != m.rsense_mohm) { printf("FAIL %s: field rsense_mohm\n", __func__); return 1; }
+    if (d.az_step_pin != m.az_step_pin) { printf("FAIL %s: field az_step_pin\n", __func__); return 1; }
+    if (d.az_dir_pin != m.az_dir_pin) { printf("FAIL %s: field az_dir_pin\n", __func__); return 1; }
+    if (d.az_en_pin != m.az_en_pin) { printf("FAIL %s: field az_en_pin\n", __func__); return 1; }
+    if (d.el_step_pin != m.el_step_pin) { printf("FAIL %s: field el_step_pin\n", __func__); return 1; }
+    if (d.el_dir_pin != m.el_dir_pin) { printf("FAIL %s: field el_dir_pin\n", __func__); return 1; }
+    if (d.el_en_pin != m.el_en_pin) { printf("FAIL %s: field el_en_pin\n", __func__); return 1; }
+    if (d.el_switch_pin != m.el_switch_pin) { printf("FAIL %s: field el_switch_pin\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_config_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_config_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_status_pattern(void) {
+    static const uint8_t expected[44] = {
+        0x9A, 0x65, 0x42, 0xAF, 0x03, 0xE4, 0xB8, 0x43, 0xED, 0xD8, 0x4D, 0x0B,
+        0x20, 0xAE, 0xB0, 0xB6, 0x9D, 0x76, 0x65, 0x28, 0xE9, 0x75, 0x1A, 0x81,
+        0x72, 0x9A, 0xA1, 0x96, 0x2D, 0x6E, 0xDB, 0xC0, 0x9B, 0x3E, 0xA9, 0xC7,
+        0xBE, 0x25, 0x0E, 0xE7, 0x4A, 0x38, 0x18, 0x65,
+    };
+    dl_tracker_status_t m;
+    memset(&m, 0, sizeof(m));
+    m.device_time_us = 4879900900732331418ULL;
+    m.state = 237u;
+    m.fault = 216u;
+    m.flags = 2893u;
+    m.az = -1229935072;
+    m.el = 677738141;
+    m.az_target = -2128972311;
+    m.el_target = -1767794062;
+    m.az_speed = -1059361235;
+    m.el_speed = -945209701;
+    m.az_steps = -418503234;
+    m.el_steps = 1696086090;
+    uint8_t buf[44 + 8];
+    int n = dl_tracker_status_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_status_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_status_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_status_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.device_time_us != m.device_time_us) { printf("FAIL %s: field device_time_us\n", __func__); return 1; }
+    if (d.state != m.state) { printf("FAIL %s: field state\n", __func__); return 1; }
+    if (d.fault != m.fault) { printf("FAIL %s: field fault\n", __func__); return 1; }
+    if (d.flags != m.flags) { printf("FAIL %s: field flags\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    if (d.az_target != m.az_target) { printf("FAIL %s: field az_target\n", __func__); return 1; }
+    if (d.el_target != m.el_target) { printf("FAIL %s: field el_target\n", __func__); return 1; }
+    if (d.az_speed != m.az_speed) { printf("FAIL %s: field az_speed\n", __func__); return 1; }
+    if (d.el_speed != m.el_speed) { printf("FAIL %s: field el_speed\n", __func__); return 1; }
+    if (d.az_steps != m.az_steps) { printf("FAIL %s: field az_steps\n", __func__); return 1; }
+    if (d.el_steps != m.el_steps) { printf("FAIL %s: field el_steps\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_status_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_status_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_status_min(void) {
+    static const uint8_t expected[44] = {
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80,
+        0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80,
+        0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80,
+    };
+    dl_tracker_status_t m;
+    memset(&m, 0, sizeof(m));
+    m.device_time_us = 0ULL;
+    m.state = 0u;
+    m.fault = 0u;
+    m.flags = 0u;
+    m.az = (-2147483647 - 1);
+    m.el = (-2147483647 - 1);
+    m.az_target = (-2147483647 - 1);
+    m.el_target = (-2147483647 - 1);
+    m.az_speed = (-2147483647 - 1);
+    m.el_speed = (-2147483647 - 1);
+    m.az_steps = (-2147483647 - 1);
+    m.el_steps = (-2147483647 - 1);
+    uint8_t buf[44 + 8];
+    int n = dl_tracker_status_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_status_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_status_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_status_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.device_time_us != m.device_time_us) { printf("FAIL %s: field device_time_us\n", __func__); return 1; }
+    if (d.state != m.state) { printf("FAIL %s: field state\n", __func__); return 1; }
+    if (d.fault != m.fault) { printf("FAIL %s: field fault\n", __func__); return 1; }
+    if (d.flags != m.flags) { printf("FAIL %s: field flags\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    if (d.az_target != m.az_target) { printf("FAIL %s: field az_target\n", __func__); return 1; }
+    if (d.el_target != m.el_target) { printf("FAIL %s: field el_target\n", __func__); return 1; }
+    if (d.az_speed != m.az_speed) { printf("FAIL %s: field az_speed\n", __func__); return 1; }
+    if (d.el_speed != m.el_speed) { printf("FAIL %s: field el_speed\n", __func__); return 1; }
+    if (d.az_steps != m.az_steps) { printf("FAIL %s: field az_steps\n", __func__); return 1; }
+    if (d.el_steps != m.el_steps) { printf("FAIL %s: field el_steps\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_status_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_status_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_status_max(void) {
+    static const uint8_t expected[44] = {
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F,
+        0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F,
+        0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F,
+    };
+    dl_tracker_status_t m;
+    memset(&m, 0, sizeof(m));
+    m.device_time_us = 18446744073709551615ULL;
+    m.state = 255u;
+    m.fault = 255u;
+    m.flags = 65535u;
+    m.az = 2147483647;
+    m.el = 2147483647;
+    m.az_target = 2147483647;
+    m.el_target = 2147483647;
+    m.az_speed = 2147483647;
+    m.el_speed = 2147483647;
+    m.az_steps = 2147483647;
+    m.el_steps = 2147483647;
+    uint8_t buf[44 + 8];
+    int n = dl_tracker_status_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_status_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_status_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_status_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.device_time_us != m.device_time_us) { printf("FAIL %s: field device_time_us\n", __func__); return 1; }
+    if (d.state != m.state) { printf("FAIL %s: field state\n", __func__); return 1; }
+    if (d.fault != m.fault) { printf("FAIL %s: field fault\n", __func__); return 1; }
+    if (d.flags != m.flags) { printf("FAIL %s: field flags\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    if (d.az_target != m.az_target) { printf("FAIL %s: field az_target\n", __func__); return 1; }
+    if (d.el_target != m.el_target) { printf("FAIL %s: field el_target\n", __func__); return 1; }
+    if (d.az_speed != m.az_speed) { printf("FAIL %s: field az_speed\n", __func__); return 1; }
+    if (d.el_speed != m.el_speed) { printf("FAIL %s: field el_speed\n", __func__); return 1; }
+    if (d.az_steps != m.az_steps) { printf("FAIL %s: field az_steps\n", __func__); return 1; }
+    if (d.el_steps != m.el_steps) { printf("FAIL %s: field el_steps\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_status_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_status_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
 static int golden_dl_get_info_resp_pattern(void) {
     static const uint8_t expected[21] = {
         0xF5, 0xF9, 0x92, 0x63, 0x85, 0x5F, 0x77, 0x68, 0x8D, 0xB2, 0xD7, 0xFC,
@@ -1411,6 +1912,606 @@ static int golden_dl_set_rx_forward_bad_req_max(void) {
     return 0;
 }
 
+static int golden_dl_tracker_target_req_pattern(void) {
+    static const uint8_t expected[17] = {
+        0xFB, 0x3D, 0xF2, 0x94, 0xC8, 0x23, 0x7D, 0xCD, 0x63, 0xFD, 0x97, 0xF4,
+        0x2C, 0xC2, 0xDD, 0xF1, 0x12,
+    };
+    dl_tracker_target_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axes = 251u;
+    m.az = -929762755;
+    m.el = 1674411299;
+    m.az_rate = 754227197;
+    m.el_rate = 317840834;
+    uint8_t buf[17 + 8];
+    int n = dl_tracker_target_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_target_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_target_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_target_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axes != m.axes) { printf("FAIL %s: field axes\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    if (d.az_rate != m.az_rate) { printf("FAIL %s: field az_rate\n", __func__); return 1; }
+    if (d.el_rate != m.el_rate) { printf("FAIL %s: field el_rate\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_target_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_target_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_target_req_min(void) {
+    static const uint8_t expected[17] = {
+        0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00,
+        0x80, 0x00, 0x00, 0x00, 0x80,
+    };
+    dl_tracker_target_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axes = 0u;
+    m.az = (-2147483647 - 1);
+    m.el = (-2147483647 - 1);
+    m.az_rate = (-2147483647 - 1);
+    m.el_rate = (-2147483647 - 1);
+    uint8_t buf[17 + 8];
+    int n = dl_tracker_target_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_target_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_target_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_target_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axes != m.axes) { printf("FAIL %s: field axes\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    if (d.az_rate != m.az_rate) { printf("FAIL %s: field az_rate\n", __func__); return 1; }
+    if (d.el_rate != m.el_rate) { printf("FAIL %s: field el_rate\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_target_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_target_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_target_req_max(void) {
+    static const uint8_t expected[17] = {
+        0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF,
+        0x7F, 0xFF, 0xFF, 0xFF, 0x7F,
+    };
+    dl_tracker_target_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axes = 255u;
+    m.az = 2147483647;
+    m.el = 2147483647;
+    m.az_rate = 2147483647;
+    m.el_rate = 2147483647;
+    uint8_t buf[17 + 8];
+    int n = dl_tracker_target_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_target_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_target_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_target_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axes != m.axes) { printf("FAIL %s: field axes\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    if (d.az_rate != m.az_rate) { printf("FAIL %s: field az_rate\n", __func__); return 1; }
+    if (d.el_rate != m.el_rate) { printf("FAIL %s: field el_rate\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_target_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_target_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_stop_req_pattern(void) {
+    static const uint8_t expected[1] = {
+        0x11,
+    };
+    dl_tracker_stop_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.emergency = 17u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_stop_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_stop_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_stop_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_stop_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.emergency != m.emergency) { printf("FAIL %s: field emergency\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_stop_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_stop_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_stop_req_min(void) {
+    static const uint8_t expected[1] = {
+        0x00,
+    };
+    dl_tracker_stop_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.emergency = 0u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_stop_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_stop_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_stop_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_stop_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.emergency != m.emergency) { printf("FAIL %s: field emergency\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_stop_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_stop_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_stop_req_max(void) {
+    static const uint8_t expected[1] = {
+        0xFF,
+    };
+    dl_tracker_stop_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.emergency = 255u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_stop_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_stop_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_stop_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_stop_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.emergency != m.emergency) { printf("FAIL %s: field emergency\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_stop_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_stop_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_set_position_req_pattern(void) {
+    static const uint8_t expected[9] = {
+        0xDC, 0xC6, 0x8B, 0xDA, 0x27, 0xEB, 0x7C, 0xE9, 0x1D,
+    };
+    dl_tracker_set_position_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axes = 220u;
+    m.az = 668634054;
+    m.el = 501841131;
+    uint8_t buf[9 + 8];
+    int n = dl_tracker_set_position_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_set_position_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_set_position_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_set_position_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axes != m.axes) { printf("FAIL %s: field axes\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_set_position_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_set_position_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_set_position_req_min(void) {
+    static const uint8_t expected[9] = {
+        0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80,
+    };
+    dl_tracker_set_position_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axes = 0u;
+    m.az = (-2147483647 - 1);
+    m.el = (-2147483647 - 1);
+    uint8_t buf[9 + 8];
+    int n = dl_tracker_set_position_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_set_position_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_set_position_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_set_position_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axes != m.axes) { printf("FAIL %s: field axes\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_set_position_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_set_position_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_set_position_req_max(void) {
+    static const uint8_t expected[9] = {
+        0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F,
+    };
+    dl_tracker_set_position_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axes = 255u;
+    m.az = 2147483647;
+    m.el = 2147483647;
+    uint8_t buf[9 + 8];
+    int n = dl_tracker_set_position_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_set_position_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_set_position_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_set_position_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axes != m.axes) { printf("FAIL %s: field axes\n", __func__); return 1; }
+    if (d.az != m.az) { printf("FAIL %s: field az\n", __func__); return 1; }
+    if (d.el != m.el) { printf("FAIL %s: field el\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_set_position_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_set_position_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_enable_req_pattern(void) {
+    static const uint8_t expected[1] = {
+        0x67,
+    };
+    dl_tracker_enable_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.enabled = 103u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_enable_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_enable_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_enable_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_enable_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.enabled != m.enabled) { printf("FAIL %s: field enabled\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_enable_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_enable_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_enable_req_min(void) {
+    static const uint8_t expected[1] = {
+        0x00,
+    };
+    dl_tracker_enable_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.enabled = 0u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_enable_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_enable_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_enable_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_enable_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.enabled != m.enabled) { printf("FAIL %s: field enabled\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_enable_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_enable_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_enable_req_max(void) {
+    static const uint8_t expected[1] = {
+        0xFF,
+    };
+    dl_tracker_enable_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.enabled = 255u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_enable_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_enable_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_enable_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_enable_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.enabled != m.enabled) { printf("FAIL %s: field enabled\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_enable_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_enable_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_driver_status_req_pattern(void) {
+    static const uint8_t expected[1] = {
+        0x68,
+    };
+    dl_tracker_driver_status_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axis = 104u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_driver_status_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_driver_status_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_driver_status_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_driver_status_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axis != m.axis) { printf("FAIL %s: field axis\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_driver_status_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_driver_status_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_driver_status_req_min(void) {
+    static const uint8_t expected[1] = {
+        0x00,
+    };
+    dl_tracker_driver_status_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axis = 0u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_driver_status_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_driver_status_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_driver_status_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_driver_status_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axis != m.axis) { printf("FAIL %s: field axis\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_driver_status_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_driver_status_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_driver_status_req_max(void) {
+    static const uint8_t expected[1] = {
+        0xFF,
+    };
+    dl_tracker_driver_status_req_t m;
+    memset(&m, 0, sizeof(m));
+    m.axis = 255u;
+    uint8_t buf[1 + 8];
+    int n = dl_tracker_driver_status_req_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_driver_status_req_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_driver_status_req_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_driver_status_req_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.axis != m.axis) { printf("FAIL %s: field axis\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_driver_status_req_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_driver_status_req_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_driver_status_resp_pattern(void) {
+    static const uint8_t expected[34] = {
+        0x1C, 0x57, 0xF6, 0x51, 0x74, 0x5F, 0x43, 0x48, 0x53, 0x57, 0x20, 0xFA,
+        0x62, 0xDE, 0x6C, 0x05, 0x75, 0x20, 0x96, 0x2B, 0xBE, 0x8F, 0x60, 0xD3,
+        0xC3, 0xB7, 0xB6, 0x93, 0xA1, 0x58, 0x20, 0xBA, 0xA3, 0x77,
+    };
+    dl_tracker_driver_status_resp_t m;
+    memset(&m, 0, sizeof(m));
+    m.found = 28u;
+    m.address = 87u;
+    m.ioin = 1601458678u;
+    m.gconf = 1465075779u;
+    m.chopconf = 3731028512u;
+    m.drv_status = 544540012u;
+    m.gstat = 2411604886u;
+    m.ifcnt = 3083064160u;
+    m.sg_result = 1486984118u;
+    m.tstep = 2007218720u;
+    uint8_t buf[34 + 8];
+    int n = dl_tracker_driver_status_resp_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_driver_status_resp_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_driver_status_resp_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_driver_status_resp_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.found != m.found) { printf("FAIL %s: field found\n", __func__); return 1; }
+    if (d.address != m.address) { printf("FAIL %s: field address\n", __func__); return 1; }
+    if (d.ioin != m.ioin) { printf("FAIL %s: field ioin\n", __func__); return 1; }
+    if (d.gconf != m.gconf) { printf("FAIL %s: field gconf\n", __func__); return 1; }
+    if (d.chopconf != m.chopconf) { printf("FAIL %s: field chopconf\n", __func__); return 1; }
+    if (d.drv_status != m.drv_status) { printf("FAIL %s: field drv_status\n", __func__); return 1; }
+    if (d.gstat != m.gstat) { printf("FAIL %s: field gstat\n", __func__); return 1; }
+    if (d.ifcnt != m.ifcnt) { printf("FAIL %s: field ifcnt\n", __func__); return 1; }
+    if (d.sg_result != m.sg_result) { printf("FAIL %s: field sg_result\n", __func__); return 1; }
+    if (d.tstep != m.tstep) { printf("FAIL %s: field tstep\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_driver_status_resp_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_driver_status_resp_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_driver_status_resp_min(void) {
+    static const uint8_t expected[34] = {
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    };
+    dl_tracker_driver_status_resp_t m;
+    memset(&m, 0, sizeof(m));
+    m.found = 0u;
+    m.address = 0u;
+    m.ioin = 0u;
+    m.gconf = 0u;
+    m.chopconf = 0u;
+    m.drv_status = 0u;
+    m.gstat = 0u;
+    m.ifcnt = 0u;
+    m.sg_result = 0u;
+    m.tstep = 0u;
+    uint8_t buf[34 + 8];
+    int n = dl_tracker_driver_status_resp_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_driver_status_resp_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_driver_status_resp_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_driver_status_resp_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.found != m.found) { printf("FAIL %s: field found\n", __func__); return 1; }
+    if (d.address != m.address) { printf("FAIL %s: field address\n", __func__); return 1; }
+    if (d.ioin != m.ioin) { printf("FAIL %s: field ioin\n", __func__); return 1; }
+    if (d.gconf != m.gconf) { printf("FAIL %s: field gconf\n", __func__); return 1; }
+    if (d.chopconf != m.chopconf) { printf("FAIL %s: field chopconf\n", __func__); return 1; }
+    if (d.drv_status != m.drv_status) { printf("FAIL %s: field drv_status\n", __func__); return 1; }
+    if (d.gstat != m.gstat) { printf("FAIL %s: field gstat\n", __func__); return 1; }
+    if (d.ifcnt != m.ifcnt) { printf("FAIL %s: field ifcnt\n", __func__); return 1; }
+    if (d.sg_result != m.sg_result) { printf("FAIL %s: field sg_result\n", __func__); return 1; }
+    if (d.tstep != m.tstep) { printf("FAIL %s: field tstep\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_driver_status_resp_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_driver_status_resp_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_driver_status_resp_max(void) {
+    static const uint8_t expected[34] = {
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    };
+    dl_tracker_driver_status_resp_t m;
+    memset(&m, 0, sizeof(m));
+    m.found = 255u;
+    m.address = 255u;
+    m.ioin = 4294967295u;
+    m.gconf = 4294967295u;
+    m.chopconf = 4294967295u;
+    m.drv_status = 4294967295u;
+    m.gstat = 4294967295u;
+    m.ifcnt = 4294967295u;
+    m.sg_result = 4294967295u;
+    m.tstep = 4294967295u;
+    uint8_t buf[34 + 8];
+    int n = dl_tracker_driver_status_resp_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_driver_status_resp_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_driver_status_resp_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_driver_status_resp_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.found != m.found) { printf("FAIL %s: field found\n", __func__); return 1; }
+    if (d.address != m.address) { printf("FAIL %s: field address\n", __func__); return 1; }
+    if (d.ioin != m.ioin) { printf("FAIL %s: field ioin\n", __func__); return 1; }
+    if (d.gconf != m.gconf) { printf("FAIL %s: field gconf\n", __func__); return 1; }
+    if (d.chopconf != m.chopconf) { printf("FAIL %s: field chopconf\n", __func__); return 1; }
+    if (d.drv_status != m.drv_status) { printf("FAIL %s: field drv_status\n", __func__); return 1; }
+    if (d.gstat != m.gstat) { printf("FAIL %s: field gstat\n", __func__); return 1; }
+    if (d.ifcnt != m.ifcnt) { printf("FAIL %s: field ifcnt\n", __func__); return 1; }
+    if (d.sg_result != m.sg_result) { printf("FAIL %s: field sg_result\n", __func__); return 1; }
+    if (d.tstep != m.tstep) { printf("FAIL %s: field tstep\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_driver_status_resp_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_driver_status_resp_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_probe_uart_resp_pattern(void) {
+    static const uint8_t expected[4] = {
+        0xDE, 0xD0, 0x35, 0x8B,
+    };
+    dl_tracker_probe_uart_resp_t m;
+    memset(&m, 0, sizeof(m));
+    m.tx_pin = 222u;
+    m.rx_pin = 208u;
+    m.addr_mask = 53u;
+    m.echo = 139u;
+    uint8_t buf[4 + 8];
+    int n = dl_tracker_probe_uart_resp_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_probe_uart_resp_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_probe_uart_resp_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_probe_uart_resp_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.tx_pin != m.tx_pin) { printf("FAIL %s: field tx_pin\n", __func__); return 1; }
+    if (d.rx_pin != m.rx_pin) { printf("FAIL %s: field rx_pin\n", __func__); return 1; }
+    if (d.addr_mask != m.addr_mask) { printf("FAIL %s: field addr_mask\n", __func__); return 1; }
+    if (d.echo != m.echo) { printf("FAIL %s: field echo\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_probe_uart_resp_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_probe_uart_resp_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_probe_uart_resp_min(void) {
+    static const uint8_t expected[4] = {
+        0x00, 0x00, 0x00, 0x00,
+    };
+    dl_tracker_probe_uart_resp_t m;
+    memset(&m, 0, sizeof(m));
+    m.tx_pin = 0u;
+    m.rx_pin = 0u;
+    m.addr_mask = 0u;
+    m.echo = 0u;
+    uint8_t buf[4 + 8];
+    int n = dl_tracker_probe_uart_resp_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_probe_uart_resp_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_probe_uart_resp_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_probe_uart_resp_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.tx_pin != m.tx_pin) { printf("FAIL %s: field tx_pin\n", __func__); return 1; }
+    if (d.rx_pin != m.rx_pin) { printf("FAIL %s: field rx_pin\n", __func__); return 1; }
+    if (d.addr_mask != m.addr_mask) { printf("FAIL %s: field addr_mask\n", __func__); return 1; }
+    if (d.echo != m.echo) { printf("FAIL %s: field echo\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_probe_uart_resp_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_probe_uart_resp_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
+static int golden_dl_tracker_probe_uart_resp_max(void) {
+    static const uint8_t expected[4] = {
+        0xFF, 0xFF, 0xFF, 0xFF,
+    };
+    dl_tracker_probe_uart_resp_t m;
+    memset(&m, 0, sizeof(m));
+    m.tx_pin = 255u;
+    m.rx_pin = 255u;
+    m.addr_mask = 255u;
+    m.echo = 255u;
+    uint8_t buf[4 + 8];
+    int n = dl_tracker_probe_uart_resp_encode(&m, buf, sizeof(buf));
+    if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
+    if (dl_tracker_probe_uart_resp_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
+    dl_tracker_probe_uart_resp_t d;
+    memset(&d, 0xCC, sizeof(d));
+    if (!dl_tracker_probe_uart_resp_decode(&d, expected, sizeof(expected))) { printf("FAIL %s: decode\n", __func__); return 1; }
+    if (d.tx_pin != m.tx_pin) { printf("FAIL %s: field tx_pin\n", __func__); return 1; }
+    if (d.rx_pin != m.rx_pin) { printf("FAIL %s: field rx_pin\n", __func__); return 1; }
+    if (d.addr_mask != m.addr_mask) { printf("FAIL %s: field addr_mask\n", __func__); return 1; }
+    if (d.echo != m.echo) { printf("FAIL %s: field echo\n", __func__); return 1; }
+    uint8_t longer[sizeof(expected) + 1];
+    memcpy(longer, expected, sizeof(expected));
+    longer[sizeof(expected)] = 0x5A;
+    if (!dl_tracker_probe_uart_resp_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
+    if (dl_tracker_probe_uart_resp_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    return 0;
+}
+
 static int golden_dl_rx_frame_evt_pattern(void) {
     static const uint8_t expected[145] = {
         0xF2, 0xE8, 0x97, 0xFF, 0x09, 0xE4, 0x86, 0x5C, 0x84, 0x95, 0xEF, 0xB2,
@@ -1741,6 +2842,12 @@ int golden_dl_run(void) {
     failures += golden_dl_device_status_pattern();
     failures += golden_dl_device_status_min();
     failures += golden_dl_device_status_max();
+    failures += golden_dl_tracker_config_pattern();
+    failures += golden_dl_tracker_config_min();
+    failures += golden_dl_tracker_config_max();
+    failures += golden_dl_tracker_status_pattern();
+    failures += golden_dl_tracker_status_min();
+    failures += golden_dl_tracker_status_max();
     failures += golden_dl_get_info_resp_pattern();
     failures += golden_dl_get_info_resp_min();
     failures += golden_dl_get_info_resp_max();
@@ -1783,6 +2890,27 @@ int golden_dl_run(void) {
     failures += golden_dl_set_rx_forward_bad_req_pattern();
     failures += golden_dl_set_rx_forward_bad_req_min();
     failures += golden_dl_set_rx_forward_bad_req_max();
+    failures += golden_dl_tracker_target_req_pattern();
+    failures += golden_dl_tracker_target_req_min();
+    failures += golden_dl_tracker_target_req_max();
+    failures += golden_dl_tracker_stop_req_pattern();
+    failures += golden_dl_tracker_stop_req_min();
+    failures += golden_dl_tracker_stop_req_max();
+    failures += golden_dl_tracker_set_position_req_pattern();
+    failures += golden_dl_tracker_set_position_req_min();
+    failures += golden_dl_tracker_set_position_req_max();
+    failures += golden_dl_tracker_enable_req_pattern();
+    failures += golden_dl_tracker_enable_req_min();
+    failures += golden_dl_tracker_enable_req_max();
+    failures += golden_dl_tracker_driver_status_req_pattern();
+    failures += golden_dl_tracker_driver_status_req_min();
+    failures += golden_dl_tracker_driver_status_req_max();
+    failures += golden_dl_tracker_driver_status_resp_pattern();
+    failures += golden_dl_tracker_driver_status_resp_min();
+    failures += golden_dl_tracker_driver_status_resp_max();
+    failures += golden_dl_tracker_probe_uart_resp_pattern();
+    failures += golden_dl_tracker_probe_uart_resp_min();
+    failures += golden_dl_tracker_probe_uart_resp_max();
     failures += golden_dl_rx_frame_evt_pattern();
     failures += golden_dl_rx_frame_evt_min();
     failures += golden_dl_rx_frame_evt_max();
@@ -1792,7 +2920,7 @@ int golden_dl_run(void) {
     failures += golden_dl_radio_event_evt_pattern();
     failures += golden_dl_radio_event_evt_min();
     failures += golden_dl_radio_event_evt_max();
-    printf("golden dl: %d vectors, %d failed\n", 60, failures);
+    printf("golden dl: %d vectors, %d failed\n", 87, failures);
     return failures;
 }
 
@@ -1802,6 +2930,8 @@ void golden_dl_fuzz(const uint8_t *buf, size_t len) {
     { dl_header_t m; (void)dl_header_decode(&m, buf, len); }
     { dl_error_payload_t m; (void)dl_error_payload_decode(&m, buf, len); }
     { dl_device_status_t m; (void)dl_device_status_decode(&m, buf, len); }
+    { dl_tracker_config_t m; (void)dl_tracker_config_decode(&m, buf, len); }
+    { dl_tracker_status_t m; (void)dl_tracker_status_decode(&m, buf, len); }
     { dl_get_info_resp_t m; (void)dl_get_info_resp_decode(&m, buf, len); }
     { dl_ping_req_t m; (void)dl_ping_req_decode(&m, buf, len); }
     { dl_ping_resp_t m; (void)dl_ping_resp_decode(&m, buf, len); }
@@ -1816,6 +2946,13 @@ void golden_dl_fuzz(const uint8_t *buf, size_t len) {
     { dl_open_rx_window_req_t m; (void)dl_open_rx_window_req_decode(&m, buf, len); }
     { dl_open_rx_window_resp_t m; (void)dl_open_rx_window_resp_decode(&m, buf, len); }
     { dl_set_rx_forward_bad_req_t m; (void)dl_set_rx_forward_bad_req_decode(&m, buf, len); }
+    { dl_tracker_target_req_t m; (void)dl_tracker_target_req_decode(&m, buf, len); }
+    { dl_tracker_stop_req_t m; (void)dl_tracker_stop_req_decode(&m, buf, len); }
+    { dl_tracker_set_position_req_t m; (void)dl_tracker_set_position_req_decode(&m, buf, len); }
+    { dl_tracker_enable_req_t m; (void)dl_tracker_enable_req_decode(&m, buf, len); }
+    { dl_tracker_driver_status_req_t m; (void)dl_tracker_driver_status_req_decode(&m, buf, len); }
+    { dl_tracker_driver_status_resp_t m; (void)dl_tracker_driver_status_resp_decode(&m, buf, len); }
+    { dl_tracker_probe_uart_resp_t m; (void)dl_tracker_probe_uart_resp_decode(&m, buf, len); }
     { dl_rx_frame_evt_t m; (void)dl_rx_frame_evt_decode(&m, buf, len); }
     { dl_tx_result_evt_t m; (void)dl_tx_result_evt_decode(&m, buf, len); }
     { dl_radio_event_evt_t m; (void)dl_radio_event_evt_decode(&m, buf, len); }

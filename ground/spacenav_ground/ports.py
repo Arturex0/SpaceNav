@@ -13,14 +13,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 SPACENAV_VID = 0xCAFE
-DEVICE_TYPES = {0x4001: "flight", 0x4002: "modem", 0x4003: "handheld"}
+DEVICE_TYPES = {0x4001: "flight", 0x4002: "modem", 0x4003: "handheld", 0x4004: "tracker"}
 
 
 @dataclass
 class SpaceNavPort:
     device: str          # e.g. /dev/ttyACM1, /dev/cu.usbmodemE66141...3, COM5
     kind: str            # "console" or "link"
-    device_type: str     # "flight", "modem", "handheld" or "unknown"
+    device_type: str     # "flight", "modem", "handheld", "tracker" or "unknown"
     serial_number: str
 
 

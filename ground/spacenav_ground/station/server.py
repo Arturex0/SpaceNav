@@ -31,6 +31,7 @@ from .clock import Clock
 from .geo import look_angles
 from .gps import NmeaGps
 from .modem import find_modem_port, open_modem
+from .tracker import StationSettings, Tracker
 
 log = logging.getLogger("spacenav.station")
 
@@ -81,7 +82,8 @@ class Station:
                  modem_port: str | None = None, gps: NmeaGps | None = None, clock: Clock | None = None,
                  command_networks=DEFAULT_COMMAND_NETWORKS, history_len: int = 50000, name: str | None = None,
                  opener: Callable[[str], Awaitable[DeviceLink]] = open_modem,
-                 finder: Callable[[], str | None] = find_modem_port) -> None:
+                 finder: Callable[[], str | None] = find_modem_port,
+                 settings_path: Path | None = None, tracker: bool = True, tracker_kwargs: dict | None = None) -> None:
         self.recordings_dir = Path(recordings_dir)
         self.key = key
         self.seq_file = seq_file
@@ -100,6 +102,12 @@ class Station:
         self.port: str | None = None
         self.recorder: rawlog.RawLogWriter | None = None
         self.vehicle_positions: dict[int, tuple[float, float, float, float]] = {}   # lat, lon, alt, host time
+        self.position_history: dict[int, deque] = {}                                # the last few of those
+        self.settings_path = Path(settings_path) if settings_path else self.recordings_dir.parent / "settings.json"
+        self.settings = StationSettings.load(self.settings_path)
+        self.tracker = Tracker(self.settings, self.settings_path, positions=self._positions,
+                               station_position=self.station_position, broadcast=self._broadcast,
+                               **(tracker_kwargs or {})) if tracker else None
         self.started_at = time.time()
         self._command_lock = asyncio.Lock()
         self._record_error_logged = False
@@ -116,6 +124,8 @@ class Station:
             self.gps.start()
         self._server = await serve(self._handle_client, host, port, max_size=2 ** 20)
         self._tasks = [asyncio.create_task(self._modem_loop()), asyncio.create_task(self._status_loop())]
+        if self.tracker is not None:
+            self.tracker.start()
         bound = self._server.sockets[0].getsockname()[1]
         log.info("station %s listening on %s:%d", self.name, host, bound)
         return bound
@@ -133,6 +143,8 @@ class Station:
                 pass
         if self.gps is not None and hasattr(self.gps, "stop"):
             self.gps.stop()
+        if self.tracker is not None:
+            await self.tracker.stop()
 
     # ------------------------------------------------------------------ the modem
 
@@ -197,7 +209,22 @@ class Station:
         m = t.message
         if isinstance(m, (rl.StatusMsg, rl.FlightMsg, rl.BeaconMsg)) and m.lat != UNKNOWN_I32 \
                 and m.lon != UNKNOWN_I32 and m.gps_alt != UNKNOWN_I32:
-            self.vehicle_positions[t.vehicle_id] = (m.lat * 1e-7, m.lon * 1e-7, m.gps_alt / 100.0, t.host_time)
+            pos = (m.lat * 1e-7, m.lon * 1e-7, m.gps_alt / 100.0, t.host_time)
+            self.vehicle_positions[t.vehicle_id] = pos
+            self.position_history.setdefault(t.vehicle_id, deque(maxlen=4)).append(pos)
+
+    def _positions(self, vehicle_id: int) -> list:
+        return list(self.position_history.get(vehicle_id, ()))
+
+    def station_position(self) -> tuple[float, float, float] | None:
+        """(lat, lon, alt) of the station: the manual position if set, else a GPS fix."""
+        s = self.settings
+        if s.manual_position:
+            return s.station_lat, s.station_lon, s.station_alt_m
+        fix = self.gps.fix if self.gps is not None else None
+        if fix is not None and fix.has_fix and fix.alt_m is not None:
+            return fix.lat, fix.lon, fix.alt_m
+        return None
 
     def _broadcast(self, msg: dict) -> None:
         text = P.encode(msg)
@@ -210,10 +237,11 @@ class Station:
         now = time.time()
         fix = self.gps.fix if self.gps is not None else None
         pointing = {}
-        if fix is not None and fix.has_fix and fix.alt_m is not None:
+        here = self.station_position()
+        if here is not None:
             for vid, (lat, lon, alt, t) in self.vehicle_positions.items():
                 if now - t < POSITION_MAX_AGE_S:
-                    la = look_angles((fix.lat, fix.lon, fix.alt_m), (lat, lon, alt))
+                    la = look_angles(here, (lat, lon, alt))
                     pointing[str(vid)] = {**dataclasses.asdict(la), "age_s": round(now - t, 1)}
         return {
             "type": P.STATUS, "time": now, "uptime_s": round(now - self.started_at),
@@ -222,6 +250,8 @@ class Station:
             "modem": {"connected": self.link is not None, "port": self.port},
             "recording": self.recorder.path.name if self.recorder else None,
             "clients": len(self.clients), "key": self.key is not None, "pointing": pointing,
+            "position_source": "manual" if self.settings.manual_position else ("gps" if here else None),
+            "tracker": self.tracker.snapshot() if self.tracker is not None else None,
         }
 
     async def _status_loop(self) -> None:
@@ -247,6 +277,7 @@ class Station:
             "modem": {"connected": self.link is not None, "port": self.port,
                       "info": P.info_to_dict(self.link.info if self.link else None)},
             "may_command": client.may_command, "key": self.key is not None,
+            "tracker": self.tracker.snapshot() if self.tracker is not None else None,
         }
 
     async def _handle_client(self, ws: ServerConnection) -> None:
@@ -282,6 +313,10 @@ class Station:
             asyncio.get_running_loop().create_task(self._reply(client, msg, self._device(client, msg)))
         elif kind == P.SET_TIME:
             asyncio.get_running_loop().create_task(self._reply(client, msg, self._set_time(client, msg)))
+        elif kind == P.TRACKER:
+            asyncio.get_running_loop().create_task(self._reply(client, msg, self._tracker(client, msg)))
+        elif kind == P.SETTINGS:
+            asyncio.get_running_loop().create_task(self._reply(client, msg, self._settings(client, msg)))
         else:
             client.send({"type": P.REPLY, "id": msg.get("id"), "ok": False, "kind": P.E_BAD_REQUEST,
                          "error": f"unknown message type {kind!r}"})
@@ -364,6 +399,43 @@ class Station:
         log.info("device request %s from %s: done", name, client.peer)
         # None for an empty response (a request that only says "done").
         return {"response": (P.to_jsonable(resp) or None) if resp is not None else None}
+
+    async def _tracker(self, client: _Client, msg: dict) -> dict:
+        if self.tracker is None:
+            raise _Refused(P.E_BAD_REQUEST, "this station has tracker support turned off")
+        action = msg.get("action")
+        if action not in P.TRACKER_READ_ONLY:
+            self._require_command_rights(client)
+        args = {k: v for k, v in msg.items() if k not in ("type", "id", "action")}
+        try:
+            result = await self.tracker.request(str(action), args)
+        except LookupError as exc:
+            raise _Refused(P.E_NO_MODEM, str(exc)) from exc
+        except (KeyError, TypeError, ValueError) as exc:
+            raise _Refused(P.E_BAD_REQUEST, str(exc) or type(exc).__name__) from exc
+        except DeviceLinkError as exc:
+            raise _Refused(P.E_FAILED, f"the tracker refused it: {exc}") from exc
+        except (asyncio.TimeoutError, ConnectionError) as exc:
+            raise _Refused(P.E_FAILED, "the tracker didn't answer") from exc
+        if action not in P.TRACKER_READ_ONLY:
+            log.info("tracker %s from %s", action, client.peer)
+        return result
+
+    async def _settings(self, client: _Client, msg: dict) -> dict:
+        values = msg.get("values")
+        if values:
+            self._require_command_rights(client)
+            if not isinstance(values, dict):
+                raise _Refused(P.E_BAD_REQUEST, "values must be an object")
+            backup = dataclasses.asdict(self.settings)
+            try:
+                self.settings.update(values)
+            except (TypeError, ValueError) as exc:
+                self.settings.update(backup)
+                raise _Refused(P.E_BAD_REQUEST, str(exc)) from exc
+            self.settings.save(self.settings_path)
+            log.info("settings changed by %s: %s", client.peer, ", ".join(sorted(values)))
+        return {"settings": dataclasses.asdict(self.settings)}
 
     async def _set_time(self, client: _Client, msg: dict) -> dict:
         self._require_command_rights(client)

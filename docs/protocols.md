@@ -7,6 +7,8 @@ This covers the two protocols the ground system is built on:
 1. **Radio link protocol** - over LoRa, between the vehicle (flight computer) and every receiver (ground station modem, handheld).
 2. **Device link protocol** - over USB, between an RP2040 device (modem, handheld, later the tracker) and a host (the Pi station daemon or the desktop app).
 
+Device link 1.1 added the antenna tracker's messages (`TRACKER_*`, message ids 0x30-0x3A, event 0xA0), described in [tracker.md](tracker.md#the-protocol-messages).
+
 The Pi ↔ laptop protocol (the ground station service's WebSocket API) is a third protocol, described in [ground-station-service.md](ground-station-service.md#the-protocol). Unlike first planned, it carries the device link events **raw** (received radio frames as received, in the recording format) rather than decoded. Every client decodes them with the same code it uses for a USB modem or a recording, so all clients agree, and a newer app can decode an older station's data.
 
 ```

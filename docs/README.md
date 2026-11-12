@@ -12,7 +12,7 @@ SpaceNav is a rocket flight computer plus the ground equipment that talks to it 
 | Use the `spacenav` command (monitor telemetry, send commands, replay logs) | [spacenav-cli.md](spacenav-cli.md) |
 | Connect to the ground station Pi, its Wi-Fi network, update its software | [ground-station.md](ground-station.md) |
 | Use, configure or troubleshoot the ground station service (recording, commands, clock, pointing) | [ground-station-service.md](ground-station-service.md) |
-| Wire the antenna tracker (Pico + TMC2209 drivers) and see how it will work | [tracker.md](tracker.md) |
+| Wire, set up, calibrate and use the antenna tracker (Pico + TMC2209 drivers) | [tracker.md](tracker.md) |
 | Type commands into a board's serial console (`RADIO ...`, `CONFIG ...`, `MODE ...`) | [console.md](console.md) |
 | Understand what the LED and buzzer are telling you | [console.md](console.md#status-led-and-buzzer) |
 | Plot a flight log on a map, or inspect log files | [log-tools.md](log-tools.md) |
@@ -27,13 +27,14 @@ SpaceNav is a rocket flight computer plus the ground equipment that talks to it 
                                    or a Handheld (a second SpaceNav board)
 ```
 
-There are three firmwares, built from this one repository:
+There are four firmwares, built from this one repository:
 
 | Firmware | Runs on | What it does |
 |---|---|---|
 | **flight** | The SpaceNav board in the rocket | Reads the sensors, logs to flash, sends telemetry, accepts radio commands while on the ground |
 | **modem** | A Raspberry Pi Pico wired to an RFM96W radio | A USB radio for your computer or the ground station: forwards everything it hears and sends your commands |
 | **handheld** | A second SpaceNav board | A portable receiver. For now it behaves like a modem; screen, compass and logging come later. |
+| **tracker** | A Raspberry Pi Pico with two TMC2209 stepper drivers | The antenna tracker's motion controller, on the ground station Pi's USB ([tracker.md](tracker.md)) |
 
 **Every board shows up on USB as two serial ports:**
 
@@ -64,6 +65,9 @@ There are three firmwares, built from this one repository:
 | `spacenav-station` | The ground station service on the Pi: owns the modem, records, serves laptops on port 8765 | [ground-station-service.md](ground-station-service.md) |
 | `spacenav ... --station ADDRESS` | Monitor, command, linktest or info through the ground station instead of a USB modem | [spacenav-cli.md](spacenav-cli.md#through-a-ground-station) |
 | `tools/gs_sync.sh` | Copy this repository to the ground station Pi and reinstall the ground software there | [ground-station.md](ground-station.md#updating-the-software-on-the-pi) |
+| `tools/gs_flash.sh` | Flash a board plugged into the ground station Pi (tracker, flight, modem, handheld) | [ground-station.md](ground-station.md#flashing-boards-on-the-pi) |
+| Tracker panel (app) | Control and calibrate the antenna tracker, follow a vehicle | [app.md](app.md#tracker-panel), [tracker.md](tracker.md) |
+| Tracker console (`STATUS`, `PROBE`, `REG`, `PINTEST`) | Check the tracker's drivers and wiring by hand | [tracker.md](tracker.md#using-it) |
 | `BATT` (console) | Show the flight computer's battery voltage | [console.md](console.md#batt-battery-voltage) |
 | `make -C tests/host` and the Python tests | Run the automated tests (no hardware needed) | [developer-tools.md](developer-tools.md#running-the-tests) |
 

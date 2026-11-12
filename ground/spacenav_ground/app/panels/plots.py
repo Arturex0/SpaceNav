@@ -12,16 +12,83 @@ from dataclasses import dataclass
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QByteArray, QSize, Qt, QTimer, Signal
-from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QMainWindow, QMenu, QPushButton,
-                               QStackedLayout, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QByteArray, QEvent, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QHBoxLayout, QLabel, QMainWindow, QMenu,
+                               QPushButton, QStackedLayout, QToolButton, QVBoxLayout, QWidget)
 
 from ..model import AppModel, VehicleModel
 
-pg.setConfigOptions(antialias=True, background="w", foreground="#333333")
+pg.setConfigOptions(antialias=True)
 
-# Colour-blind-friendly palette.
-BLUE, ORANGE, GREEN, RED, PURPLE, GREY = "#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#9E9E9E"
+# Curve colours by name, from the colour-blind-friendly Okabe-Ito palette:
+# darker variants on a light background, lighter ones on a dark background.
+BLUE, ORANGE, GREEN, RED, PURPLE, GREY = "blue", "orange", "green", "red", "purple", "grey"
+PALETTES = {
+    "light": {"blue": "#0072B2", "orange": "#E69F00", "green": "#009E73", "red": "#D55E00",
+              "purple": "#CC79A7", "grey": "#8A8A8A"},
+    "dark": {"blue": "#56B4E9", "orange": "#F0B030", "green": "#2FC79A", "red": "#FF7A3D",
+             "purple": "#E39BC4", "grey": "#9A9A9A"},
+}
+
+
+@dataclass(frozen=True)
+class Theme:
+    """Plot colours that match the app's own (light or dark) palette."""
+    dark: bool
+    background: str
+    foreground: str
+    axis: str
+
+    def color(self, name: str) -> str:
+        return PALETTES["dark" if self.dark else "light"].get(name, name)
+
+    @classmethod
+    def current(cls) -> "Theme":
+        pal = QApplication.palette()
+        base = pal.color(QPalette.ColorRole.Base)
+        text = pal.color(QPalette.ColorRole.Text)
+        dark = base.lightness() < 128
+        axis = QColor(text)
+        axis.setAlpha(150)
+        return cls(dark, base.name(), text.name(), axis.name(QColor.NameFormat.HexArgb))
+
+
+class TimeAxis(pg.AxisItem):
+    """Session time as a clock (m:ss, or h:mm:ss past an hour) with ticks
+    on round time steps - never "ks"."""
+
+    STEPS = (0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600,
+             43200, 86400)
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.enableAutoSIPrefix(False)
+
+    def tickSpacing(self, minVal, maxVal, size):
+        span = maxVal - minVal
+        if span <= 0 or size <= 0:
+            return super().tickSpacing(minVal, maxVal, size)
+        wanted = span * 80.0 / size                       # roughly one label per 80 px
+        major = next((s for s in self.STEPS if s >= wanted), self.STEPS[-1])
+        minor = max((s for s in self.STEPS if s <= major / 2 and (major / s) % 1 < 1e-9), default=major / 2)
+        return [(major, 0), (minor, 0)]
+
+    def tickStrings(self, values, scale, spacing):
+        hours = any(abs(v) >= 3600 for v in values)
+        out = []
+        for v in values:
+            sign = "-" if v < 0 else ""
+            if spacing < 1:
+                tenths = int(round(abs(v) * 10))
+                whole, frac = divmod(tenths, 10)
+            else:
+                whole, frac = int(round(abs(v))), None
+            h, rem = divmod(whole, 3600)
+            m, sec = divmod(rem, 60)
+            s = f"{sec:02d}" + (f".{frac}" if frac is not None else "")
+            out.append(f"{sign}{h}:{m:02d}:{s}" if hours else f"{sign}{m + 60 * h}:{s}")
+        return out
 
 
 @dataclass(frozen=True)
@@ -68,35 +135,49 @@ WINDOWS = [("all", None), ("last 30 s", 30.0), ("last 2 min", 120.0), ("last 10 
 class PlotView(QWidget):
     """One plot of one kind; refresh() redraws it from a vehicle's series."""
 
-    def __init__(self, kind: PlotKind) -> None:
+    def __init__(self, kind: PlotKind, theme: Theme | None = None) -> None:
         super().__init__()
         self.kind = kind
+        t = self.theme = theme or Theme.current()
         self.applied_window: object = "unset"
         self.setMinimumSize(MIN_PLOT_W, MIN_PLOT_H)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.widget = pg.PlotWidget()
+        axes = {} if kind.track else {"bottom": TimeAxis(orientation="bottom")}
+        self.widget = pg.PlotWidget(axisItems=axes, background=t.background)
         self.widget.setMinimumSize(0, 0)
         layout.addWidget(self.widget)
         p = self.plot = self.widget.getPlotItem()
-        p.showGrid(x=True, y=True, alpha=0.2)
+        for name in ("left", "bottom"):
+            ax = p.getAxis(name)
+            ax.setPen(pg.mkPen(t.axis))
+            ax.setTextPen(pg.mkPen(t.foreground))
+        p.showGrid(x=True, y=True, alpha=0.25 if t.dark else 0.2)
         if kind.track:
             p.setLabel("bottom", "longitude °")
             p.setLabel("left", "latitude °")
             p.setAspectLocked(True)
-            self.line = p.plot(pen=pg.mkPen(BLUE, width=2))
-            self.last = p.plot(pen=None, symbol="o", symbolSize=10, symbolBrush=RED)
+            self.line = p.plot(pen=pg.mkPen(t.color(BLUE), width=2))
+            self.last = p.plot(pen=None, symbol="o", symbolSize=10, symbolBrush=t.color(RED))
             self.curves = []
             return
-        p.setLabel("bottom", "time", "s")
+        p.setLabel("bottom", "time since start")
         if kind.y_label:
             p.setLabel("left", kind.y_label)
         if len(kind.curves) > 1:
-            p.addLegend(offset=(5, 5))
-        self.curves = [(c.series, p.plot(pen=pg.mkPen(c.color, width=2), name=c.label)) for c in kind.curves]
+            legend_bg = QColor(t.background)
+            legend_bg.setAlpha(170)
+            p.addLegend(offset=(5, 5), labelTextColor=t.foreground, brush=legend_bg)
+        self.curves = [(c.series, p.plot(pen=pg.mkPen(t.color(c.color), width=2), name=c.label)) for c in kind.curves]
         for value, label in kind.refs:
-            p.addItem(pg.InfiniteLine(pos=value, angle=0, pen=pg.mkPen(GREY, style=Qt.PenStyle.DashLine),
-                                      label=label, labelOpts={"position": 0.03, "color": GREY}))
+            p.addItem(pg.InfiniteLine(pos=value, angle=0, pen=pg.mkPen(t.color(GREY), style=Qt.PenStyle.DashLine),
+                                      label=label, labelOpts={"position": 0.03, "color": t.color(GREY)}))
+
+    def center(self) -> None:
+        """Back to showing all of the data, and following new data again."""
+        self.plot.enableAutoRange()
+        self.applied_window = "unset"
+        self.plot.autoRange()
 
     def clear(self) -> None:
         if self.kind.track:
@@ -142,6 +223,7 @@ class TitleBar(QWidget):
     kind_chosen = Signal(str)
     close_clicked = Signal()
     float_clicked = Signal()
+    center_clicked = Signal()
 
     def __init__(self, kind: str) -> None:
         super().__init__()
@@ -163,7 +245,8 @@ class TitleBar(QWidget):
         self.combo.activated.connect(lambda i: self.kind_chosen.emit(self.combo.itemData(i)))
         row.addWidget(self.combo)
         row.addStretch()
-        for text, tip, signal in (("⧉", "Float this plot as its own window (double-click the title to dock it again)",
+        for text, tip, signal in (("⌖", "Center: show all the data and follow new data again", self.center_clicked),
+                                  ("⧉", "Float this plot as its own window (double-click the title to dock it again)",
                                    self.float_clicked),
                                   ("✕", "Remove this plot", self.close_clicked)):
             b = QToolButton()
@@ -188,6 +271,7 @@ class PlotDock(QDockWidget):
         self.title_bar.kind_chosen.connect(self.set_kind)
         self.title_bar.close_clicked.connect(lambda: board.remove_plot(self))
         self.title_bar.float_clicked.connect(lambda: self.setFloating(not self.isFloating()))
+        self.title_bar.center_clicked.connect(lambda: self.view.center())
         self.view: PlotView | None = None
         self.set_kind(kind)
 
@@ -195,8 +279,8 @@ class PlotDock(QDockWidget):
     def kind(self) -> str:
         return self.view.kind.key
 
-    def set_kind(self, kind: str) -> None:
-        if self.view is not None and self.view.kind.key == kind:
+    def set_kind(self, kind: str, *, rebuild: bool = False) -> None:
+        if self.view is not None and self.view.kind.key == kind and not rebuild:
             return
         old = self.view
         self.view = PlotView(KINDS[kind])
@@ -364,6 +448,10 @@ class PlotsPanel(QWidget):
         self.window_combo.setToolTip("How much history the time plots show")
         bar.addWidget(self.window_combo)
         bar.addStretch()
+        center = QPushButton("Center all")
+        center.setToolTip("Show all the data in every plot and follow new data again")
+        center.clicked.connect(self.center_all)
+        bar.addWidget(center)
         reset = QPushButton("Reset layout")
         reset.setToolTip("Back to the four default plots")
         reset.clicked.connect(lambda: self.board.default_layout())
@@ -389,6 +477,19 @@ class PlotsPanel(QWidget):
         self.board.restore(saved)
         if isinstance(saved, dict) and isinstance(saved.get("window"), int) and 0 <= saved["window"] < len(WINDOWS):
             self.window_combo.setCurrentIndex(saved["window"])
+
+    def center_all(self) -> None:
+        for dock in self.board.docks:
+            dock.view.center()
+
+    def changeEvent(self, event) -> None:
+        # The system switched between light and dark: redraw the plots to match.
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange):
+            theme = Theme.current()
+            for dock in self.board.docks:
+                if dock.view.theme != theme:
+                    dock.set_kind(dock.kind, rebuild=True)
+        super().changeEvent(event)
 
     def show_message(self, text: str | None) -> None:
         """Replaces the plots with an explanation (None shows the plots)."""

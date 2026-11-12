@@ -108,6 +108,7 @@ class VehicleModel:
 
 class AppModel:
     def __init__(self) -> None:
+        self.battery_cells = 0          # LiPo cells in series; 0 = detect from the voltage
         self.reset()
 
     def reset(self) -> None:

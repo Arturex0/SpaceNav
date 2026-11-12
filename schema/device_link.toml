@@ -12,7 +12,7 @@ name = "device_link"
 c_prefix = "dl"
 py_module = "device_link_msgs"
 major = 1
-minor = 0
+minor = 1
 
 # ---------------------------------------------------------------- enums
 
@@ -64,6 +64,24 @@ values = { PROFILE_CHANGED = 1, FAULT = 2, RECOVERED = 3, RX_WINDOW_EMPTY = 4, S
 name = "radio_event_cause"
 values = { HOST = 0, AUTO_FOLLOW_COUNTDOWN = 1, AUTO_FOLLOW_TIMEOUT = 2, SCAN = 3, INTERNAL = 4 }
 
+[[enums]]
+name = "tracker_state"
+values = { DISABLED = 0, IDLE = 1, MOVING = 2, HOMING = 3, FAULT = 4 }
+
+[[enums]]
+name = "tracker_fault"
+values = { NONE = 0, DRIVER_UART = 1, DRIVER_ERROR = 2, HOMING_FAILED = 3, ESTOP = 4 }
+
+[[enums]]
+name = "tracker_flags"
+flags = true
+values = { AZ_HOMED = 0x0001, EL_HOMED = 0x0002, EL_SWITCH = 0x0004, AZ_MOVING = 0x0008, EL_MOVING = 0x0010, ENABLED = 0x0020, AZ_DRIVER_OK = 0x0040, EL_DRIVER_OK = 0x0080, AZ_AT_LIMIT = 0x0100, EL_AT_LIMIT = 0x0200, AZ_OVERTEMP = 0x0400, EL_OVERTEMP = 0x0800, TRACKING = 0x1000 }
+
+[[enums]]
+name = "tracker_axes"
+flags = true
+values = { AZ = 0x01, EL = 0x02, RELATIVE = 0x04 }
+
 # ---------------------------------------------------------------- structs
 
 [[structs]]
@@ -99,6 +117,77 @@ fields = [
   { name = "rx_no_crc",          type = "u32" },
   { name = "rx_dropped",         type = "u32" },
   { name = "recoveries",         type = "u32" },
+]
+
+# Antenna tracker settings (firmware/tracker). Angles in millidegrees,
+# speeds in millidegrees per second, accelerations in millidegrees per
+# second squared. "az" = azimuth (horizontal), "el" = elevation.
+[[structs]]
+name = "tracker_config"
+fields = [
+  { name = "az_motor_steps",   type = "u16", doc = "full steps per motor revolution (200 for 1.8 degree motors)" },
+  { name = "az_microsteps",    type = "u16", doc = "1, 2, 4 ... 256; the driver interpolates to 256 internally" },
+  { name = "az_gear_num",      type = "u16", doc = "motor turns per axis turn = gear_num / gear_den" },
+  { name = "az_gear_den",      type = "u16" },
+  { name = "az_invert",        type = "u8",  doc = "1 = reverse the direction" },
+  { name = "az_max_speed",     type = "u32", unit = "mdeg/s" },
+  { name = "az_accel",         type = "u32", unit = "mdeg/s2" },
+  { name = "az_run_ma",        type = "u16", unit = "mA", doc = "motor current while moving (RMS)" },
+  { name = "az_hold_ma",       type = "u16", unit = "mA", doc = "motor current while standing still" },
+  { name = "az_min",           type = "i32", unit = "mdeg" },
+  { name = "az_max",           type = "i32", unit = "mdeg" },
+  { name = "az_limits",        type = "u8",  doc = "1 = keep within az_min..az_max once the position is known" },
+  { name = "el_motor_steps",   type = "u16" },
+  { name = "el_microsteps",    type = "u16" },
+  { name = "el_gear_num",      type = "u16" },
+  { name = "el_gear_den",      type = "u16" },
+  { name = "el_invert",        type = "u8" },
+  { name = "el_max_speed",     type = "u32", unit = "mdeg/s" },
+  { name = "el_accel",         type = "u32", unit = "mdeg/s2" },
+  { name = "el_run_ma",        type = "u16", unit = "mA" },
+  { name = "el_hold_ma",       type = "u16", unit = "mA" },
+  { name = "el_min",           type = "i32", unit = "mdeg" },
+  { name = "el_max",           type = "i32", unit = "mdeg" },
+  { name = "el_limits",        type = "u8" },
+  { name = "home_dir",         type = "i8",  doc = "-1 / +1: which way elevation moves to find its switch" },
+  { name = "home_speed",       type = "u32", unit = "mdeg/s", doc = "fast search" },
+  { name = "home_slow_speed",  type = "u32", unit = "mdeg/s", doc = "final, precise approach" },
+  { name = "home_backoff",     type = "u32", unit = "mdeg",   doc = "how far to back off the switch" },
+  { name = "home_travel",      type = "u32", unit = "mdeg",   doc = "give up after searching this far" },
+  { name = "home_position",    type = "i32", unit = "mdeg",   doc = "elevation where the switch triggers" },
+  { name = "switch_active_low", type = "u8", doc = "1 = switch connects the pin to GND when pressed" },
+  { name = "stealth_max_speed", type = "u32", unit = "mdeg/s", doc = "quiet StealthChop below this speed, SpreadCycle above; 0 = always StealthChop" },
+  { name = "target_timeout_ms", type = "u16", unit = "ms", doc = "a moving target (rate != 0) stops being extrapolated after this long without an update" },
+  { name = "uart_tx_pin",      type = "u8",  doc = "GPIO the driver UART transmits on" },
+  { name = "uart_rx_pin",      type = "u8",  doc = "GPIO the driver UART receives on (may equal tx)" },
+  { name = "az_uart_addr",     type = "u8",  doc = "TMC2209 address 0-3 (its MS1/MS2 pins), 255 = no UART" },
+  { name = "el_uart_addr",     type = "u8" },
+  { name = "rsense_mohm",      type = "u16", unit = "mOhm", doc = "the driver module's sense resistors (110 on most)" },
+  { name = "az_step_pin",      type = "u8",  doc = "GPIO numbers; pin changes take effect after saving and a restart" },
+  { name = "az_dir_pin",       type = "u8" },
+  { name = "az_en_pin",        type = "u8",  doc = "active low" },
+  { name = "el_step_pin",      type = "u8" },
+  { name = "el_dir_pin",       type = "u8" },
+  { name = "el_en_pin",        type = "u8" },
+  { name = "el_switch_pin",    type = "u8",  doc = "elevation home switch input (internal pull-up)" },
+]
+
+# Tracker status: TRACKER_STATUS event (20 Hz) and TRACKER_GET_STATUS.
+[[structs]]
+name = "tracker_status"
+fields = [
+  { name = "device_time_us", type = "u64", unit = "us" },
+  { name = "state",          type = "u8",  enum = "tracker_state" },
+  { name = "fault",          type = "u8",  enum = "tracker_fault" },
+  { name = "flags",          type = "u16", enum = "tracker_flags" },
+  { name = "az",             type = "i32", unit = "mdeg" },
+  { name = "el",             type = "i32", unit = "mdeg" },
+  { name = "az_target",      type = "i32", unit = "mdeg" },
+  { name = "el_target",      type = "i32", unit = "mdeg" },
+  { name = "az_speed",       type = "i32", unit = "mdeg/s" },
+  { name = "el_speed",       type = "i32", unit = "mdeg/s" },
+  { name = "az_steps",       type = "i32" },
+  { name = "el_steps",       type = "i32" },
 ]
 
 # ---------------------------------------------------------------- common
@@ -204,6 +293,110 @@ id = 0x23
 request = [ { name = "enabled", type = "u8" } ]
 response = []
 
+# ---------------------------------------------------------------- tracker
+
+[[messages]]
+name = "tracker_get_config"
+id = 0x30
+request = []
+response_from = "tracker_config"
+
+# Takes effect at once (BUSY while moving if mechanics/microsteps change);
+# TRACKER_SAVE_CONFIG keeps it across power cycles.
+[[messages]]
+name = "tracker_set_config"
+id = 0x31
+request_from = "tracker_config"
+response = []
+
+[[messages]]
+name = "tracker_save_config"
+id = 0x32
+request = []
+response = []
+
+# Where to go. Absolute (or with RELATIVE, an offset from the current target).
+# A rate makes it a moving target: position + rate * time since this message.
+# A new target replaces the old one mid-move: the path is re-planned from the
+# current position and speed, never stopping first.
+[[messages]]
+name = "tracker_target"
+id = 0x33
+request = [
+  { name = "axes",    type = "u8",  enum = "tracker_axes" },
+  { name = "az",      type = "i32", unit = "mdeg" },
+  { name = "el",      type = "i32", unit = "mdeg" },
+  { name = "az_rate", type = "i32", unit = "mdeg/s" },
+  { name = "el_rate", type = "i32", unit = "mdeg/s" },
+]
+response = []
+
+[[messages]]
+name = "tracker_stop"
+id = 0x34
+request = [ { name = "emergency", type = "u8", doc = "0 = decelerate smoothly, 1 = stop now and disable the drivers" } ]
+response = []
+
+# Homes elevation on its switch (azimuth has none: use TRACKER_SET_POSITION).
+[[messages]]
+name = "tracker_home"
+id = 0x35
+request = []
+response = []
+
+# "The axis is at this angle now" - calibration, e.g. after pointing at a landmark.
+[[messages]]
+name = "tracker_set_position"
+id = 0x36
+request = [
+  { name = "axes", type = "u8",  enum = "tracker_axes" },
+  { name = "az",   type = "i32", unit = "mdeg" },
+  { name = "el",   type = "i32", unit = "mdeg" },
+]
+response = []
+
+[[messages]]
+name = "tracker_enable"
+id = 0x37
+request = [ { name = "enabled", type = "u8" } ]
+response = []
+
+[[messages]]
+name = "tracker_driver_status"
+id = 0x38
+request = [ { name = "axis", type = "u8", doc = "0 = azimuth, 1 = elevation" } ]
+response = [
+  { name = "found",      type = "u8",  doc = "1 = the driver answered" },
+  { name = "address",    type = "u8" },
+  { name = "ioin",       type = "u32", doc = "bits 31..24: version, 0x21" },
+  { name = "gconf",      type = "u32" },
+  { name = "chopconf",   type = "u32" },
+  { name = "drv_status", type = "u32" },
+  { name = "gstat",      type = "u32" },
+  { name = "ifcnt",      type = "u32" },
+  { name = "sg_result",  type = "u32" },
+  { name = "tstep",      type = "u32" },
+]
+
+# Finds the driver UART: tries both pin orders and every address, applies
+# what it finds (not saved) and reports it.
+[[messages]]
+name = "tracker_probe_uart"
+id = 0x39
+request = []
+response = [
+  { name = "tx_pin",     type = "u8" },
+  { name = "rx_pin",     type = "u8" },
+  { name = "addr_mask",  type = "u8", doc = "bit n set: a driver answered at address n" },
+  { name = "echo",       type = "u8", doc = "1 = the receive pin also hears what is sent (one-wire hookup)" },
+]
+
+[[messages]]
+name = "tracker_get_status"
+id = 0x3A
+request = []
+response_from = "tracker_status"
+
 # ---------------------------------------------------------------- events
 
 [[messages]]
@@ -243,3 +436,8 @@ event = [
   { name = "value", type = "u8" },
   { name = "cause", type = "u8", enum = "radio_event_cause" },
 ]
+
+[[messages]]
+name = "tracker_status"
+id = 0xA0
+event_from = "tracker_status"

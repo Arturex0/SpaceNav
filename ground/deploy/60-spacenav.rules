@@ -1,0 +1,17 @@
+# SpaceNav boards (USB vendor id 0xCAFE; product 0x4001 flight, 0x4002 modem, 0x4003 handheld, 0x4004 tracker).
+# Each board has two serial ports: interface 00 = console (text), 02 = link (binary).
+
+# Keep ModemManager (if it's ever re-enabled) from probing them with modem commands.
+ATTRS{idVendor}=="cafe", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# Readable by the dialout group, plus stable names:
+#   /dev/spacenav/<flight|modem|handheld>-<console|link>
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4001", ENV{ID_USB_INTERFACE_NUM}=="00", SYMLINK+="spacenav/flight-console"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4001", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="spacenav/flight-link"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4002", ENV{ID_USB_INTERFACE_NUM}=="00", SYMLINK+="spacenav/modem-console"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4002", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="spacenav/modem-link"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4003", ENV{ID_USB_INTERFACE_NUM}=="00", SYMLINK+="spacenav/handheld-console"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4003", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="spacenav/handheld-link"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4004", ENV{ID_USB_INTERFACE_NUM}=="00", SYMLINK+="spacenav/tracker-console"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4004", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="spacenav/tracker-link"

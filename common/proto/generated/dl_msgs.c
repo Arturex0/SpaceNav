@@ -115,6 +115,254 @@ bool dl_device_status_decode(dl_device_status_t *m, const uint8_t *buf, size_t l
     return true; /* trailing bytes from a newer minor version are ignored */
 }
 
+int dl_tracker_config_encode(const dl_tracker_config_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->az_motor_steps); o += 2;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->az_microsteps); o += 2;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->az_gear_num); o += 2;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->az_gear_den); o += 2;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->az_invert); o += 1;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->az_max_speed); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->az_accel); o += 4;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->az_run_ma); o += 2;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->az_hold_ma); o += 2;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az_min); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az_max); o += 4;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->az_limits); o += 1;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->el_motor_steps); o += 2;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->el_microsteps); o += 2;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->el_gear_num); o += 2;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->el_gear_den); o += 2;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->el_invert); o += 1;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->el_max_speed); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->el_accel); o += 4;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->el_run_ma); o += 2;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->el_hold_ma); o += 2;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el_min); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el_max); o += 4;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->el_limits); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_i8(buf + o, m->home_dir); o += 1;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->home_speed); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->home_slow_speed); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->home_backoff); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->home_travel); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->home_position); o += 4;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->switch_active_low); o += 1;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->stealth_max_speed); o += 4;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->target_timeout_ms); o += 2;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->uart_tx_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->uart_rx_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->az_uart_addr); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->el_uart_addr); o += 1;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->rsense_mohm); o += 2;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->az_step_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->az_dir_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->az_en_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->el_step_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->el_dir_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->el_en_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->el_switch_pin); o += 1;
+    return (int)o;
+}
+
+bool dl_tracker_config_decode(dl_tracker_config_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 2 > len) return false;
+    m->az_motor_steps = wire_get_u16(buf + o); o += 2;
+    if (o + 2 > len) return false;
+    m->az_microsteps = wire_get_u16(buf + o); o += 2;
+    if (o + 2 > len) return false;
+    m->az_gear_num = wire_get_u16(buf + o); o += 2;
+    if (o + 2 > len) return false;
+    m->az_gear_den = wire_get_u16(buf + o); o += 2;
+    if (o + 1 > len) return false;
+    m->az_invert = wire_get_u8(buf + o); o += 1;
+    if (o + 4 > len) return false;
+    m->az_max_speed = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->az_accel = wire_get_u32(buf + o); o += 4;
+    if (o + 2 > len) return false;
+    m->az_run_ma = wire_get_u16(buf + o); o += 2;
+    if (o + 2 > len) return false;
+    m->az_hold_ma = wire_get_u16(buf + o); o += 2;
+    if (o + 4 > len) return false;
+    m->az_min = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->az_max = wire_get_i32(buf + o); o += 4;
+    if (o + 1 > len) return false;
+    m->az_limits = wire_get_u8(buf + o); o += 1;
+    if (o + 2 > len) return false;
+    m->el_motor_steps = wire_get_u16(buf + o); o += 2;
+    if (o + 2 > len) return false;
+    m->el_microsteps = wire_get_u16(buf + o); o += 2;
+    if (o + 2 > len) return false;
+    m->el_gear_num = wire_get_u16(buf + o); o += 2;
+    if (o + 2 > len) return false;
+    m->el_gear_den = wire_get_u16(buf + o); o += 2;
+    if (o + 1 > len) return false;
+    m->el_invert = wire_get_u8(buf + o); o += 1;
+    if (o + 4 > len) return false;
+    m->el_max_speed = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el_accel = wire_get_u32(buf + o); o += 4;
+    if (o + 2 > len) return false;
+    m->el_run_ma = wire_get_u16(buf + o); o += 2;
+    if (o + 2 > len) return false;
+    m->el_hold_ma = wire_get_u16(buf + o); o += 2;
+    if (o + 4 > len) return false;
+    m->el_min = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el_max = wire_get_i32(buf + o); o += 4;
+    if (o + 1 > len) return false;
+    m->el_limits = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->home_dir = wire_get_i8(buf + o); o += 1;
+    if (o + 4 > len) return false;
+    m->home_speed = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->home_slow_speed = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->home_backoff = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->home_travel = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->home_position = wire_get_i32(buf + o); o += 4;
+    if (o + 1 > len) return false;
+    m->switch_active_low = wire_get_u8(buf + o); o += 1;
+    if (o + 4 > len) return false;
+    m->stealth_max_speed = wire_get_u32(buf + o); o += 4;
+    if (o + 2 > len) return false;
+    m->target_timeout_ms = wire_get_u16(buf + o); o += 2;
+    if (o + 1 > len) return false;
+    m->uart_tx_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->uart_rx_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->az_uart_addr = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->el_uart_addr = wire_get_u8(buf + o); o += 1;
+    if (o + 2 > len) return false;
+    m->rsense_mohm = wire_get_u16(buf + o); o += 2;
+    if (o + 1 > len) return false;
+    m->az_step_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->az_dir_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->az_en_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->el_step_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->el_dir_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->el_en_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->el_switch_pin = wire_get_u8(buf + o); o += 1;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
+int dl_tracker_status_encode(const dl_tracker_status_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 8 > cap) return -1;
+    wire_put_u64(buf + o, m->device_time_us); o += 8;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->state); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->fault); o += 1;
+    if (o + 2 > cap) return -1;
+    wire_put_u16(buf + o, m->flags); o += 2;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az_target); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el_target); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az_speed); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el_speed); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az_steps); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el_steps); o += 4;
+    return (int)o;
+}
+
+bool dl_tracker_status_decode(dl_tracker_status_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 8 > len) return false;
+    m->device_time_us = wire_get_u64(buf + o); o += 8;
+    if (o + 1 > len) return false;
+    m->state = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->fault = wire_get_u8(buf + o); o += 1;
+    if (o + 2 > len) return false;
+    m->flags = wire_get_u16(buf + o); o += 2;
+    if (o + 4 > len) return false;
+    m->az = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->az_target = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el_target = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->az_speed = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el_speed = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->az_steps = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el_steps = wire_get_i32(buf + o); o += 4;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
 int dl_get_info_resp_encode(const dl_get_info_resp_t *m, uint8_t *buf, size_t cap) {
     size_t o = 0;
     if (o + 1 > cap) return -1;
@@ -363,6 +611,176 @@ bool dl_set_rx_forward_bad_req_decode(dl_set_rx_forward_bad_req_t *m, const uint
     size_t o = 0;
     if (o + 1 > len) return false;
     m->enabled = wire_get_u8(buf + o); o += 1;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
+int dl_tracker_target_req_encode(const dl_tracker_target_req_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->axes); o += 1;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az_rate); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el_rate); o += 4;
+    return (int)o;
+}
+
+bool dl_tracker_target_req_decode(dl_tracker_target_req_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 1 > len) return false;
+    m->axes = wire_get_u8(buf + o); o += 1;
+    if (o + 4 > len) return false;
+    m->az = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->az_rate = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el_rate = wire_get_i32(buf + o); o += 4;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
+int dl_tracker_stop_req_encode(const dl_tracker_stop_req_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->emergency); o += 1;
+    return (int)o;
+}
+
+bool dl_tracker_stop_req_decode(dl_tracker_stop_req_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 1 > len) return false;
+    m->emergency = wire_get_u8(buf + o); o += 1;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
+int dl_tracker_set_position_req_encode(const dl_tracker_set_position_req_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->axes); o += 1;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->az); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->el); o += 4;
+    return (int)o;
+}
+
+bool dl_tracker_set_position_req_decode(dl_tracker_set_position_req_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 1 > len) return false;
+    m->axes = wire_get_u8(buf + o); o += 1;
+    if (o + 4 > len) return false;
+    m->az = wire_get_i32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->el = wire_get_i32(buf + o); o += 4;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
+int dl_tracker_enable_req_encode(const dl_tracker_enable_req_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->enabled); o += 1;
+    return (int)o;
+}
+
+bool dl_tracker_enable_req_decode(dl_tracker_enable_req_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 1 > len) return false;
+    m->enabled = wire_get_u8(buf + o); o += 1;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
+int dl_tracker_driver_status_req_encode(const dl_tracker_driver_status_req_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->axis); o += 1;
+    return (int)o;
+}
+
+bool dl_tracker_driver_status_req_decode(dl_tracker_driver_status_req_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 1 > len) return false;
+    m->axis = wire_get_u8(buf + o); o += 1;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
+int dl_tracker_driver_status_resp_encode(const dl_tracker_driver_status_resp_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->found); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->address); o += 1;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->ioin); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->gconf); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->chopconf); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->drv_status); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->gstat); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->ifcnt); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->sg_result); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->tstep); o += 4;
+    return (int)o;
+}
+
+bool dl_tracker_driver_status_resp_decode(dl_tracker_driver_status_resp_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 1 > len) return false;
+    m->found = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->address = wire_get_u8(buf + o); o += 1;
+    if (o + 4 > len) return false;
+    m->ioin = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->gconf = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->chopconf = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->drv_status = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->gstat = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->ifcnt = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->sg_result = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->tstep = wire_get_u32(buf + o); o += 4;
+    return true; /* trailing bytes from a newer minor version are ignored */
+}
+
+int dl_tracker_probe_uart_resp_encode(const dl_tracker_probe_uart_resp_t *m, uint8_t *buf, size_t cap) {
+    size_t o = 0;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->tx_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->rx_pin); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->addr_mask); o += 1;
+    if (o + 1 > cap) return -1;
+    wire_put_u8(buf + o, m->echo); o += 1;
+    return (int)o;
+}
+
+bool dl_tracker_probe_uart_resp_decode(dl_tracker_probe_uart_resp_t *m, const uint8_t *buf, size_t len) {
+    size_t o = 0;
+    if (o + 1 > len) return false;
+    m->tx_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->rx_pin = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->addr_mask = wire_get_u8(buf + o); o += 1;
+    if (o + 1 > len) return false;
+    m->echo = wire_get_u8(buf + o); o += 1;
     return true; /* trailing bytes from a newer minor version are ignored */
 }
 

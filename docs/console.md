@@ -121,6 +121,7 @@ On SpaceNav boards (flight and handheld):
 | Repeating groups of orange pulses | An **advisory** fault: worth fixing, doesn't block arming |
 | One longer green flash | The last fault just cleared |
 | A chime at power-up, a second chime a few seconds later | Booted; the second chime only plays if the power-on checks found no critical fault |
+| **Two short beeps every 2 s** | **ARMED** (flight computer): waiting for launch. Keep clear. It stops once disarmed, or once it leaves ARMED (launch). |
 
 | Pulses | Fault | Severity | Typical cause |
 |---|---|---|---|

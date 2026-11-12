@@ -7,6 +7,8 @@ from .events import EventsPanel
 from .frames import FramesPanel
 from .link import LinkPanel
 from .plots import PlotsPanel
+from .tracker import StationSettingsDialog, TrackerPanel
 from .vehicle import VehiclePanel
 
-__all__ = ["CommandsPanel", "DevicePanel", "EventsPanel", "FramesPanel", "LinkPanel", "PlotsPanel", "VehiclePanel"]
+__all__ = ["CommandsPanel", "DevicePanel", "EventsPanel", "FramesPanel", "LinkPanel", "PlotsPanel",
+           "StationSettingsDialog", "TrackerPanel", "VehiclePanel"]

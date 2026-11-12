@@ -17,6 +17,8 @@ This guide covers the Pi itself: how it's set up, how to connect to it, and how 
 | Station service | `spacenav-station`, port **8765**, starts at boot ([ground-station-service.md](ground-station-service.md)) |
 | Software | `/opt/spacenav/src` (a copy of this repository), installed in `/opt/spacenav/venv`. `spacenav` and `spacenav-station` are on the PATH. |
 | Recordings | `/var/lib/spacenav/recordings/` |
+| On its USB | The radio modem, and the antenna tracker's motion controller ([tracker.md](tracker.md)) |
+| Station GPS | On the serial port: GPS TX → header pin 10 (GPIO15), GPS RX → pin 8 (GPIO14), 9600 baud, `/dev/serial0` |
 
 ## Connecting to it
 
@@ -76,7 +78,23 @@ SpaceNav boards plugged into the Pi also get fixed names, whichever USB port the
 /dev/spacenav/modem-link      /dev/spacenav/modem-console
 /dev/spacenav/flight-link     /dev/spacenav/flight-console
 /dev/spacenav/handheld-link   /dev/spacenav/handheld-console
+/dev/spacenav/tracker-link    /dev/spacenav/tracker-console
 ```
+
+## Flashing boards on the Pi
+
+Boards plugged into the Pi (the tracker, the modem, or a flight computer for testing) are flashed from your Mac. Build first (`cmake --build build`), then:
+
+```bash
+tools/gs_flash.sh tracker
+```
+
+Use `flight`, `modem` or `handheld` for the others. The script:
+- reboots the board into its bootloader over its USB link
+- copies the firmware onto the RPI-RP2 drive the Pi sees
+- waits for the board to come back
+
+For the modem it pauses the station service meanwhile. A board without SpaceNav firmware needs its BOOTSEL button held while it's plugged in.
 
 ## Updating the software on the Pi
 

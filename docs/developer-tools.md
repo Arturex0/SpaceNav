@@ -7,6 +7,7 @@ For working on the code itself: the repository layout, the protocol generator, t
 | Path | Contents |
 |---|---|
 | `firmware/flight/`, `firmware/modem/`, `firmware/handheld/` | Each firmware's `main.c`, its console commands (`commands.c`) and its own modules |
+| `firmware/tracker/` | The antenna tracker's motion controller: step engine (`stepper.c`), its planner (`motion_plan.c`, hardware-free), TMC2209 driver and PIO UART (`tmc2209.c`, `tmc_uart.pio`), the tracker logic and settings (`tracker.c`). See [tracker.md](tracker.md). |
 | `common/core/` | Shared by all firmwares: health/faults, CRC-32, SHA-256/HMAC, version number |
 | `common/usb/` | The two USB serial ports and the console command queue |
 | `common/radio/` | The SX127x radio driver, the radio link layer (`radio.c`) and the `RADIO` console tools |
@@ -18,6 +19,7 @@ For working on the code itself: the repository layout, the protocol generator, t
 | `ground/spacenav_ground/station/` | The ground station service and its client ([ground-station-service.md](ground-station-service.md#how-it-works-for-developers)) |
 | `ground/deploy/` | The station's systemd unit, default settings, mDNS announcement and `install.sh` |
 | `tools/gs_sync.sh` | Pushes the repository to the ground station Pi, reinstalls, restarts the service ([ground-station.md](ground-station.md)) |
+| `tools/gs_flash.sh` | Flashes a board plugged into the Pi (`tracker`, `flight`, `modem`, `handheld`) |
 | `ground/` | The Python package behind `spacenav` and `spacenav-app` (`spacenav_ground/`) and its tests |
 | `ground/spacenav_ground/app/` | The desktop app: see [The desktop app's code](#the-desktop-apps-code) |
 | `tests/host/` | C tests that run on your computer |
@@ -67,9 +69,9 @@ None of these need hardware.
 make -C tests/host
 ```
 
-You should see `test_proto: all passed` and `test_radio: all passed`.
+You should see `test_proto: all passed`, `test_radio: all passed` and `test_motion: all passed`. `test_motion` simulates the tracker's step planner (`firmware/tracker/motion_plan.c`) step by step. It checks the speed and acceleration limits, settling without hunting or overshoot, mid-move retargets in both directions, and tracking moving targets.
 
-**Python tests.** These cover the generated codecs against the same golden vectors, framing, signing, the USB link client against a fake board, the station core against a fake rocket, the ground station service end to end (a real WebSocket server and client in front of a fake modem and vehicle; skipped if `websockets` isn't installed), and the desktop app (its data model, replay, and the real window drawn off-screen; the window test is skipped if PySide6 isn't installed):
+**Python tests.** These cover the generated codecs against the same golden vectors, framing, signing, the USB link client against a fake board, the station core against a fake rocket, the ground station service end to end (a real WebSocket server and client in front of a fake modem and vehicle, and a fake tracker for the tracker support; skipped if `websockets` isn't installed), and the desktop app (including the battery estimate and the time axis) (its data model, replay, and the real window drawn off-screen; the window test is skipped if PySide6 isn't installed):
 
 ```bash
 PYTHONPATH=ground:ground/tests python3 -m unittest discover -s ground/tests
