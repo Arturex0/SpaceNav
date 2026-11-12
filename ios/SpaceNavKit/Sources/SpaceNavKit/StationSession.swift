@@ -122,7 +122,16 @@ public final class StationSession {
     /// The station's once-a-second `status` message.
     public private(set) var status: JSONValue?
     /// The tracker: hello's snapshot, then `tracker_status` messages.
-    public private(set) var tracker: JSONValue?
+    @ObservationIgnored public private(set) var tracker: JSONValue?
+    /// The tracker, parsed; changes only when something shown changes (the
+    /// station sends its status 10 times a second, mostly identical).
+    public private(set) var trackerModel: TrackerModel?
+
+    private func setTracker(_ json: JSONValue) {
+        tracker = json
+        let model = TrackerModel(json: json)
+        if model != trackerModel { trackerModel = model }
+    }
     /// The station's modem: connected, port, info (GET_INFO fields).
     public private(set) var modem: JSONValue?
     /// The station settings (tracker calibration, follow, manual position), once read.
@@ -227,7 +236,7 @@ public final class StationSession {
     private func apply(hello h: JSONValue) {
         hello = h
         modem = h["modem"]
-        if let t = h["tracker"], t != .null { tracker = t }
+        if let t = h["tracker"], t != .null { setTracker(t) }
     }
 
     private func notice(_ text: String) {
@@ -244,7 +253,7 @@ public final class StationSession {
             ingest(rs)
         case .historyDone: historyLoaded = true
         case let .status(s): status = s
-        case let .trackerStatus(t): tracker = t
+        case let .trackerStatus(t): setTracker(t)
         case let .modem(m):
             modem = m
             let connected = m["connected"]?.bool ?? false
@@ -389,7 +398,7 @@ public final class StationSession {
     /// tracker is only taken from the live tracker_status stream.)
     private func absorb(_ type: String, _ reply: JSONValue) {
         if type == "settings", let s = reply["settings"] { settings = s }
-        if type == "tracker", reply["config"] == nil, reply["connected"] != nil, tracker == nil { tracker = reply }
+        if type == "tracker", reply["config"] == nil, reply["connected"] != nil, tracker == nil { setTracker(reply) }
     }
 
     /// A line in the command log for something the app itself refused to send.

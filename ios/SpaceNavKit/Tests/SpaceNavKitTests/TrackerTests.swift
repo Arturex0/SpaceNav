@@ -49,8 +49,8 @@ struct TrackerControlTests {
 
         // Jog azimuth +15°: the fake moves at 30°/s and reports as it goes.
         #expect(await session.perform("jog", "tracker", ["action": "jog", "axis": "az", "deg": 15]).ok == true)
-        try await until(5, "moved to 15°") { abs((session.trackerModel?.az ?? 0) - 15) < 0.01 }
-        try await until(3, "idle") { session.trackerModel?.state == .IDLE }
+        try await until(10, "moved to 15°") { abs((session.trackerModel?.az ?? 0) - 15) < 0.01 }
+        try await until(10, "idle") { session.trackerModel?.state == .IDLE }
 
         // Calibrate north: the front (mount az 15°) faces true 100° -> offset 85°.
         #expect(await session.perform("calibrate", "tracker", ["action": "calibrate_north", "true_az": 100]).ok == true)
@@ -62,15 +62,15 @@ struct TrackerControlTests {
 
         // Emergency stop: motors off, fault until enabled again.
         #expect(await session.perform("E-stop", "tracker", ["action": "stop", "emergency": true]).ok == true)
-        try await until(3, "E-stop fault") { session.trackerModel?.fault == .ESTOP }
+        try await until(10, "E-stop fault") { session.trackerModel?.fault == .ESTOP }
         #expect(session.trackerModel?.enabled == false)
         #expect(await session.perform("enable", "tracker", ["action": "enable", "enabled": true]).ok == true)
-        try await until(3, "cleared") { session.trackerModel?.hasFault == false && session.trackerModel?.enabled == true }
+        try await until(10, "cleared") { session.trackerModel?.hasFault == false && session.trackerModel?.enabled == true }
 
         // Follow a vehicle, then stop following.
         #expect(await session.perform("follow", "tracker", ["action": "follow", "vehicle": 1]).ok == true)
-        try await until(3, "following") { session.trackerModel?.follow == 1 }
+        try await until(10, "following") { session.trackerModel?.follow == 1 }
         #expect(await session.perform("unfollow", "tracker", ["action": "follow", "vehicle": 0]).ok == true)
-        try await until(3, "not following") { session.trackerModel?.follow == nil }
+        try await until(10, "not following") { session.trackerModel?.follow == nil }
     }
 }

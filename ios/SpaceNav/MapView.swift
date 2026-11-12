@@ -307,6 +307,8 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
     private(set) var location: CLLocation?
     /// Degrees from true north the phone's top points to (nil without a compass reading).
     private(set) var heading: Double?
+    /// ± degrees, when known.
+    private(set) var headingAccuracy: Double?
     private(set) var problem: String?
 
     override init() {
@@ -349,8 +351,10 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
         let value = h.trueHeading >= 0 ? h.trueHeading : h.magneticHeading
-        let valid = h.headingAccuracy >= 0
+        let accuracy = h.headingAccuracy
+        let valid = accuracy >= 0
         Task { @MainActor in
+            headingAccuracy = valid ? accuracy : nil
             guard valid else { heading = nil; return }
             // Keep the angle continuous (359° → 1° turns 2°, not −358°).
             if let old = heading {

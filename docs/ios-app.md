@@ -4,9 +4,10 @@ The iPhone app connects to the ground station over its Wi-Fi network, the same w
 
 | Works today | Coming |
 |---|---|
-| Finds ground stations on the network, or connects by address | Tracker control (phase 5) |
-| Live vehicle dashboard: flight state, GPS, battery with time left, faults, link quality | Recording and replay on the phone (phase 6) |
+| Finds ground stations on the network, or connects by address | Recording and replay on the phone (phase 6) |
+| Live vehicle dashboard: flight state, GPS, battery with time left, faults, link quality | |
 | Live plots, a map of the flight, and a recovery arrow from your phone to the rocket | |
+| The antenna tracker: follow, jog, point, home, calibrate north (with the phone's compass), stop and emergency stop | |
 | Commands to the rocket, slide to arm / slide back to disarm, a toast and haptics for every action | |
 | Station status, the modem's radio settings, the station's position, restarts | |
 | Frame and event log; reconnects by itself after a Wi-Fi dropout and catches up | |
@@ -88,7 +89,23 @@ Once connected there are five tabs:
 | **Plots** | One chart per quantity: altitude above the pad, vertical speed, axial acceleration, GPS altitude, link margin (with the comfortable / marginal / frames-lost lines), signal strength, battery and temperature. Each shows its latest value large; charts with no data yet are hidden. Pick the time window (1 min, 5 min, 15 min, all). **Drag on any chart** to read every chart at that moment; let go to go back to live. |
 | **Map** | The rocket's track (orange), the rocket (coloured by flight state, pulsing), the station and you. At the bottom, the **recovery card**: a big arrow that points to the rocket as you turn the phone (it uses the compass), the distance and direction from you ("1.1 km, NE, 48° from you"), the flight state, altitude and how old the fix is, plus **Buzzer on / off** and **Fit** (show everything). Top right: your position, **follow the rocket** (the map keeps it centred until you move the map yourself) and satellite / map. The arrow and distance only need GPS, so they work in the field without internet; the map itself needs tiles (open the Map tab once at the field while you have signal, or before you leave). |
 | **Control** | A grid of command tiles: Ping, Status, Identity, Buzzer on/off, Save config, and Restart vehicle (asks first). Vehicle settings: beacon interval, sensor reset, switching the rocket's radio (asks first), or any command typed as for `spacenav command` (the keyboard hides with the button above it, by scrolling, or after sending). Then **Arm** (below), and a log of everything sent from this phone with the answer (OK, REFUSED_STATE…) and how many tries it took. Greyed out when this phone may only watch. |
-| **Station** | The station's name, whether you may command, its vehicle key, clock source, recording, connected clients; the modem and its radio counters; the station's GPS position; azimuth, elevation and range to the vehicle; the antenna tracker; notices such as reconnections. Below that, **modem controls** (the station's own modem: profile, auto-follow, TX power, reset counters, restart), **Station position…** (type it, or take this phone's location when the station has no GPS fix) and **Restart station service…**. |
+| **Station** | At the top, the **Antenna tracker** (its state and where it points; tap it for the tracker screen, below). Then the station's name, whether you may command, its vehicle key, clock source, recording, connected clients; the modem and its radio counters; the station's GPS position; azimuth, elevation and range to the vehicle; notices such as reconnections. Below that, **modem controls** (the station's own modem: profile, auto-follow, TX power, reset counters, restart), **Station position…** (type it, or take this phone's location when the station has no GPS fix) and **Restart station service…**. |
+
+### The antenna tracker
+
+Station tab → **Antenna tracker**. **Stop** (smooth) and **EMERGENCY STOP** (stop at once, motors off) are pinned to the bottom of the screen, so they're always one tap away whatever you've scrolled to, and messages never cover them.
+
+| Part | What it does |
+|---|---|
+| Status | A top-down dial of where the antenna points (the dot moves toward the centre as it looks higher), the state (IDLE, MOVING, HOMING, DISABLED, FAULT with the reason in words), "Points at 204.5° SW, 12.0° up" (a sky direction, using the north calibration), Motors / Homed / Drivers checks, and the mount's own angles |
+| Follow | **Follow vehicle N**, then what it's aiming at, or what it's waiting for (no station position, no recent fix…). **Stop following**. Any manual move also stops following. |
+| Jog | Pick a step (0.5° to 45°), then **Left / Right** (azimuth, seen from above) or **Tilt − / Tilt +** (0° is straight up, ±90° the horizons). Only with the motors on. |
+| Point at a direction | Type an azimuth (from true north) and an elevation above the horizon, or **Point at vehicle N now** (the station's current direction to it) |
+| Setup | **Turn motors on / off** (on also clears an E-stop or a fault), **Home elevation**, **Calibrate north**, **Restart tracker…** |
+
+**Calibrating north:** turn the mount's front toward something whose true azimuth you know and type it next to *Front faces*. Or hold the phone with its top pointing the same way as the mount's front and tap **Phone …°** to take the compass reading (it shows its accuracy; keep the phone away from the motors and metal, and treat it as a starting point). Then **Save calibration**; the station keeps it.
+
+When this phone may only watch, everything except the status is greyed out. The motor and driver settings (currents, gearing, speeds) stay in the desktop app.
 
 ### What every button does when you press it
 
@@ -114,7 +131,7 @@ A coloured bar at the top appears only when something needs attention: connectin
 .venv/bin/python ios/SpaceNavKit/Tests/fake_station.py --port 8765 --no-stdin
 ```
 
-Add `--flight` for a whole flight on a loop (15 s on the pad, a ~950 m flight drifting north-east, then recovery beacons), which fills the plots and the map. In the simulator, set where "you" are with Features → Location → Custom Location in the Simulator app (e.g. 35.3440, −117.8120, about 400 m from the fake pad).
+It has an antenna tracker too, which moves at the real tracker's speeds. Add `--flight` for a whole flight on a loop (15 s on the pad, a ~950 m flight drifting north-east, then recovery beacons), which fills the plots and the map. In the simulator, set where "you" are with Features → Location → Custom Location in the Simulator app (e.g. 35.3440, −117.8120, about 400 m from the fake pad).
 
 It needs `websockets` (the repo's `.venv` has it, see [setup.md](setup.md)). Stop it with Ctrl-C.
 
@@ -141,6 +158,7 @@ ios/
       Battery.swift         charge and time left from the voltage, like app/battery.py
       ArmCheck.swift        the pre-arm checks
       Geo.swift             position fixes, distance and bearing, chart decimation (min/max per bucket)
+      Tracker.swift         the tracker's state (TrackerModel) and mount angles -> sky direction
     Tests/
       SpaceNavKitTests/     the Swift tests, and Fixtures/ (the parity recording)
       make_parity_fixture.py  writes Fixtures/
@@ -168,6 +186,7 @@ They check:
 - **the station client:** against `fake_station.py` (the real server code): hello, history, live frames, a command answered by the fake rocket, refusals, and the station going away and coming back (skipped if no Python with `websockets` is found)
 - **catching up:** 50 000 records (a full station history) go through, and the cost per record stays the same however much is already stored
 - **geo:** distances and bearings against known values, position fixes, decimation that keeps peaks such as apogee
+- **tracker:** the sky-direction maths, parsing the station's tracker status, and driving the fake station's tracker: jog (it moves), calibrate north, emergency stop and clearing it, follow
 - **control:** the pre-arm checks, arming through the station (the fake rocket goes to ARMED), refused commands in the log, modem requests, reading and changing station settings
 - **parity with Python:** a recording of a synthetic flight, damaged on purpose (lost frames, duplicates, bad CRCs, failed LoRa CRCs, reboots), goes through `VehicleCore`; every count and last value must equal what the Python core got
 

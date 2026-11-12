@@ -1,6 +1,6 @@
 # iPhone app (SpaceNav for iOS) - plan
 
-Status: **phases 0-4 done** (monitoring, control, plots, map and recovery), phase 5 (tracker) next (see [ios/HANDOFF.md](../ios/HANDOFF.md) for the live state of the work).
+Status: **phases 0-5 done** (monitoring, control, plots, map, recovery, tracker), phase 6 (recording, replay, polish) next (see [ios/HANDOFF.md](../ios/HANDOFF.md) for the live state of the work).
 
 ## Summary
 

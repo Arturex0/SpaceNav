@@ -3,7 +3,7 @@
 Read this first if you are picking up the iPhone app work. Keep it current:
 update it at every milestone and before pausing.
 
-Last updated: 2026-11-12, end of phase 4.
+Last updated: 2026-11-12, end of phase 5.
 
 ## Context
 
@@ -64,12 +64,20 @@ Last updated: 2026-11-12, end of phase 4.
 - fake_station.py `--flight`: loops pad / flight / recovery beacons.
 - Verified in the simulator against the fake flight (plots, map, recovery card, buzzer toast) and the real Pi (progressive catch-up). Compass arrow rotation and haptics need a real phone - unverified.
 
-## Next: phase 5 (tracker)
+## Phase 5 (done)
 
-1. Tracker tab or section: live state from `session.tracker` (tracker_status: status fields az/el/targets/state/fault/flags, follow, follow_note, flipped, aim), big emergency stop (`tracker` action `stop` {emergency: true}), enable, home, jog az/el (step picker), goto/point, follow vehicle / stop following, get/set/save config, drivers.
-2. Calibrate north with the phone: point the phone along the tracker's front, read true heading (LocationTracker already gives it), offer it for `calibrate_north` {true_az} (show accuracy; suggestion only).
-3. Desktop reference: `ground/spacenav_ground/app/panels/tracker.py`, docs/tracker.md, station/server.py tracker actions (TRACKER_READ_ONLY for watch-only).
-4. Extend fake_station.py with a fake tracker (ground/tests/test_tracker.py has fakes) for tests.
+- Kit: `Tracker.swift` (TrackerModel from tracker_status/snapshot JSON; `skyDirection` = inverse of station mount_angles; TrackerFault.explanation). `StationSession.trackerModel` is STORED and only reassigned when it changes (the station sends 10 Hz, mostly identical; re-rendering the screen 10x/s made taps unreliable). Tracker reply snapshots are NOT absorbed (they're taken before the tracker reports the new state -> stale flicker). `settings` cached + `refreshSettings()`; `trackerNorth`.
+- fake_station.py: `MovingTracker` (subclass of ground/tests/test_tracker.py FakeTracker) moves at 30/20 °/s, handles relative jogs, home, stop/E-stop, enable, set_position.
+- App: `TrackerView` (status dial + chips, follow, jog step picker + 4 tiles, point at direction / at vehicle, setup: explicit "Turn motors on/off" buttons (not a Toggle: remote state lags), home, calibrate north with phone compass (`LocationTracker.headingAccuracy`), restart). Stop + EMERGENCY STOP pinned in a bottom bar; `toaster.bottomInset = 72` so toasts never cover them. `TrackerSummary` row at the top of the Station tab links to it.
+- Tests: 31 pass (TrackerModelTests, TrackerControlTests with 10 s waits - the ingest perf test loads the main actor in parallel).
+- Verified in the simulator: fake tracker (jog 2x45° -> az 90°, E-stop -> FAULT with reason, motors on clears it); real Pi tracker shown read-only (IDLE, az 24.47°, tilt -90°, 204.5° SW). The real tracker was NOT moved. Compass calibration needs a real phone.
+
+## Next: phase 6 (recording, replay, polish)
+
+1. Record the session on the phone (append station records to a .jsonl in Documents, like the desktop app's Record box), list recordings, share (ShareLink), delete.
+2. Open/replay a .jsonl (Files app import / AirDrop: UTType for .jsonl, `onOpenURL`), feeding records into a StationSession-like replay session (reuse `ingest`), with play/pause and speed (1x/10x/instant) - the screens should work unchanged.
+3. Polish: app icon, iPad layout check, dark mode check, Dynamic Type check, VoiceOver labels on the arm/disarm sliders and tracker dial.
+4. Desktop references: app/sessions.py ReplaySession, rawlog.py.
 
 ## Original phase 2 plan (done)
 

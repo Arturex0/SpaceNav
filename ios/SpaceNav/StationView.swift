@@ -10,6 +10,11 @@ struct StationView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink { TrackerView(session: session, vehicleId: vehicleId) } label: {
+                    TrackerSummary(tracker: session.trackerModel, north: session.trackerNorth)
+                }
+            }
             Section("Station") {
                 Row("Name", [session.stationName, session.stationVersion.map { "v\($0)" }]
                     .compactMap { $0 }.joined(separator: " ").ifEmpty(Fmt.dash))
@@ -31,15 +36,6 @@ struct StationView: View {
             if let st = session.status {
                 gpsSection(st)
                 pointingSection(st)
-            }
-
-            if let t = session.tracker, t["connected"]?.bool == true {
-                Section("Antenna tracker") {
-                    Row("Port", t["port"]?.string ?? Fmt.dash)
-                    let follow = t["follow"]?.int64 ?? 0
-                    Row("Following", follow == 0 ? "nothing" : "vehicle \(follow)")
-                    if let note = t["follow_note"]?.string, !note.isEmpty { Row("Note", note) }
-                }
             }
 
             if !session.notices.isEmpty {
@@ -125,5 +121,42 @@ struct StationView: View {
     private func distance(_ m: Double?) -> String {
         guard let m else { return Fmt.dash }
         return m >= 1000 ? String(format: "%.2f km", m / 1000) : String(format: "%.0f m", m)
+    }
+}
+
+
+/// The tracker's state in one row, linking to the tracker screen.
+struct TrackerSummary: View {
+    let tracker: TrackerModel?
+    let north: Double
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "scope")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Antenna tracker").font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var tint: Color {
+        guard let t = tracker, t.connected else { return .gray }
+        if t.hasFault { return .red }
+        return t.follow != nil ? .blue : .accentColor
+    }
+
+    private var detail: String {
+        guard let t = tracker, t.connected else { return "Not connected" }
+        if t.hasFault { return "Fault: \(t.fault?.explanation ?? "?")" }
+        var parts = [t.state?.name ?? "?"]
+        if let f = t.follow { parts.append("following vehicle \(f)") }
+        if let p = t.pointing(north: north) { parts.append(String(format: "%.0f° %@, %.0f° up", p.azimuth, Geo.compassPoint(p.azimuth), p.elevation.noNegativeZero)) }
+        return parts.joined(separator: " · ")
     }
 }

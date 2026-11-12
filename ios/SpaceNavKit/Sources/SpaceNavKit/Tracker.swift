@@ -89,8 +89,6 @@ extension DeviceLink.TrackerFault {
 }
 
 extension StationSession {
-    public var trackerModel: TrackerModel? { TrackerModel(json: tracker) }
-
     /// The station's north calibration (degrees), once settings are loaded.
     public var trackerNorth: Double { settings?["tracker_north_deg"]?.double ?? 0 }
 }
