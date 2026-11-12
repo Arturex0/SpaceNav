@@ -6,6 +6,7 @@
 #include "telemetry.h"
 #include "mode_manager.h"
 #include "battery.h"
+#include "baro.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -150,6 +151,26 @@ void usb_command_handle_line(const char *line) {
 
     if (usb_command_match(line, "BATT") != NULL) {
         battery_print_status();
+        return;
+    }
+
+    // BARO: status. BARO ZERO: snap the pad reference to the current
+    // pressure (ground only - in flight the reference is frozen).
+    if ((rest = usb_command_match(line, "BARO")) != NULL) {
+        char arg[CMD_TOKEN_MAX];
+        next_word(rest, arg, sizeof(arg));
+        if (strcmp(arg, "ZERO") == 0) {
+            if (get_flight_mode() != CONFIG_MODE && get_flight_mode() != STANDBY_MODE) {
+                cdc_printf("BARO ZERO refused - only in CONFIG or STANDBY\n");
+                return;
+            }
+            baro_zero_ground_reference();
+            cdc_printf("Barometer reference set to the current pressure\n");
+        } else if (arg[0] != '\0') {
+            cdc_printf("BARO | BARO ZERO\n");
+            return;
+        }
+        baro_print_status();
         return;
     }
 

@@ -22,6 +22,9 @@ PROTO_SRCS := test_proto.c \
 RADIO_SRCS := test_radio.c
 RADIO_INCLUDES := -Istub -I$(ROOT)/common/core -I$(ROOT)/common/usb -I$(ROOT)/common/radio
 
+# test_baro compiles the MS5611 driver against a simulated chip (stub/).
+BARO_SRCS := test_baro.c
+
 # test_motion simulates the tracker's step planner.
 MOTION_SRCS := test_motion.c $(ROOT)/firmware/tracker/motion_plan.c
 
@@ -36,13 +39,18 @@ $(BUILD)/test_radio: $(RADIO_SRCS) $(wildcard stub/*/*.h stub/*.h) $(ROOT)/commo
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Wno-unused-function -Wno-unused-parameter $(RADIO_INCLUDES) -o $@ $(RADIO_SRCS)
 
+$(BUILD)/test_baro: $(BARO_SRCS) $(wildcard stub/*/*.h) $(ROOT)/boards/spacenav/ms5611.c $(ROOT)/boards/spacenav/ms5611.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Istub -I$(ROOT)/boards/spacenav -o $@ $(BARO_SRCS)
+
 $(BUILD)/test_motion: $(MOTION_SRCS) $(ROOT)/firmware/tracker/motion_plan.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -I$(ROOT)/firmware/tracker -o $@ $(MOTION_SRCS) -lm
 
-run: $(BUILD)/test_proto $(BUILD)/test_radio $(BUILD)/test_motion
+run: $(BUILD)/test_proto $(BUILD)/test_radio $(BUILD)/test_baro $(BUILD)/test_motion
 	./$(BUILD)/test_proto
 	./$(BUILD)/test_radio
+	./$(BUILD)/test_baro
 	./$(BUILD)/test_motion
 
 clean:

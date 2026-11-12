@@ -2,6 +2,7 @@
 #include "radio.h"
 #include "radio_test.h"
 #include "gnss.h"
+#include "baro.h"
 #include "status_indicator.h"
 #include "buzzer_chimes.h"
 #include "msc_device.h"
@@ -44,7 +45,7 @@ int main(void) {
     const dl_device_info_t info = {
         .device_type  = DL_DEVICE_TYPE_HANDHELD,
         .fw_version   = SPACENAV_FW_VERSION,
-        .capabilities = DL_CAPABILITY_RADIO | DL_CAPABILITY_MSC | DL_CAPABILITY_GNSS,
+        .capabilities = DL_CAPABILITY_RADIO | DL_CAPABILITY_MSC | DL_CAPABILITY_GNSS | DL_CAPABILITY_BARO,
     };
     device_link_init(&info);
     radio_service_init();
@@ -54,6 +55,7 @@ int main(void) {
 
     while (true) {
         gnss_task();
+        baro_task();
         radio_task();
         while (radio_receive(&pkt)) {
             radio_service_on_packet(&pkt);

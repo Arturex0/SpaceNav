@@ -71,6 +71,7 @@ class FaultBits(IntFlag):
     LOG_SPACE_LOW = 0x10
     LOG_SPACE_FULL = 0x20
     RADIO = 0x40
+    BARO = 0x80
 
 
 class SysFlags(IntFlag):
@@ -113,6 +114,7 @@ class Sensor(IntEnum):
     GNSS = 0
     IMU = 1
     RADIO = 2
+    BARO = 3
 
 
 class ConfigKey(IntEnum):

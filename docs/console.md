@@ -100,6 +100,29 @@ To check it, measure the battery with a multimeter and compare. The ADC's refere
 
 The board also prints this once at power-up.
 
+### BARO: barometer
+
+`BARO` prints what the barometer (an MS5611 on the radio's SPI bus, chip select GPIO 21) is measuring:
+
+```
+Barometer (MS5611, SPI0, CS GPIO 21): ok
+  PROM CRC ok: C1 40127 C2 36924 C3 23317 C4 23282 C5 33464 C6 28312
+  pressure 100009 Pa (1000.09 hPa), temperature 20.07 C, 4 ms ago
+  pressure altitude 110.13 m (ISA), 0.12 m above reference
+  reference 100010.4 Pa (tracking), 18233 samples, 0 bad reads, 0 recovery resets
+```
+
+- **PROM**: the chip's factory calibration (C1-C6). `CRC BAD`, especially with every value 65535, means the chip isn't answering at all.
+- **pressure, temperature**: the latest reading, compensated with the calibration (the datasheet's first- and second-order formulas). It measures about 90 times a second.
+- **pressure altitude**: altitude in the standard atmosphere (1013.25 hPa at sea level). It shifts with the weather, so don't compare it with GPS altitude.
+- **above reference**: height above the pad. This is what goes out as `baro_alt` in STATUS and FLIGHT frames. While on the ground (CONFIG or STANDBY) the reference follows the pressure slowly (about 10 s), so weather drift doesn't build up. From ARMED until the rocket is back in STANDBY it is frozen, so the whole flight is measured from the pad.
+
+`BARO ZERO` sets the reference to the current pressure right away (CONFIG or STANDBY only).
+
+The barometer also gives the board temperature in STATUS frames (the IMU's is used if the barometer isn't working), the `apogee` in SUMMARY frames (the highest `baro_alt` since arming), and the value of the APOGEE event. Every reading goes into the flight log as a `BARO` line ([log-tools.md](log-tools.md)).
+
+If the barometer doesn't answer at power-up, or gives 5 bad readings in a row, `FAULT_BARO_0` is set (6 red pulses, blocks arming). It then retries the chip once a second without stopping anything else, and the fault clears by itself at the next good reading. `RESET BARO` retries straight away.
+
 ### MODE: force a flight state (bench testing only)
 
 `MODE CONFIG` / `STANDBY` / `ARMED` / `ASCENT` / `DESCENT` / `RECOVERY`
@@ -108,7 +131,7 @@ This forces the flight state so you can exercise the telemetry schedule, radio p
 
 ### RESET: hardware-reset a sensor
 
-`RESET GNSS` or `RESET RADIO`: pulses the sensor's reset pin and re-initialises it. Works only in CONFIG and STANDBY. `RESET IMU` isn't available yet (no reset pin wired).
+`RESET GNSS` or `RESET RADIO`: pulses the sensor's reset pin and re-initialises it. `RESET BARO`: the barometer has no reset pin, so it gets its software reset command, and its calibration is read again. Works only in CONFIG and STANDBY. `RESET IMU` isn't available yet (no reset pin wired).
 
 ## Status LED and buzzer
 
@@ -130,5 +153,6 @@ On SpaceNav boards (flight and handheld):
 | 3 | Flash (`FAULT_FLASH_NOT_RESPONDING` 0x04 / `FAULT_FLASH_ID_MISMATCH` 0x08) | critical | NAND flash missing or wrong part |
 | 4 | Log space (`FAULT_LOG_SPACE_LOW` 0x10 advisory / `FAULT_LOG_SPACE_FULL` 0x20 critical) | see severity | Offload logs soon / no room for a flight |
 | 5 | Radio (`FAULT_RADIO_0`, 0x40) | critical | The radio couldn't be brought up. It keeps retrying every 2 s and clears itself if it recovers. |
+| 6 | Barometer (`FAULT_BARO_0`, 0x80) | critical | The MS5611 isn't answering (calibration CRC bad) or keeps giving bad readings. It retries every 1 s and clears itself if it recovers. See [BARO](#baro-barometer). |
 
 The hex values are the bits of the `faults` number shown by `spacenav info`, in STATUS frames, and on the console at boot (`Health status: 0x...`).

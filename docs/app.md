@@ -121,7 +121,7 @@ The middle of the window is a board of plots for the selected vehicle, with time
 | Temperature | The flight computer's temperature, °C (from STATUS frames, so once a second on the ground) |
 | GPS track | Latitude against longitude, with the latest position as a red dot. Always the whole session. |
 
-A value the rocket reports as "unknown" (no GPS fix yet, no barometer driver yet, no battery connected) isn't plotted, so an empty plot just means that sensor has nothing to report.
+A value the rocket reports as "unknown" (no GPS fix yet, barometer not working, no battery connected) isn't plotted, so an empty plot just means that sensor has nothing to report.
 
 The plots are interactive: scroll to zoom, drag to pan, right-click for options (including **Export** to save an image or CSV). Zooming or panning stops a plot following new data. **⌖** (or **Center all**) brings it back. With one of the "last …" choices the time axis keeps scrolling, so use **all** when you want to zoom in on something.
 

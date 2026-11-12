@@ -4,6 +4,7 @@
 #include "log.h"
 #include "gnss.h"
 #include "radio.h"
+#include "baro.h"
 #include "spacenav_board.h"
 #include "pico/stdlib.h"
 #include "pico/time.h"
@@ -14,6 +15,10 @@
 // table entry is added the same way as the other two once that's known.
 // Until then RESET_SENSOR_IMU simply isn't in RESET_TARGETS, so
 // find_target() reports it as not-yet-wired rather than guessing a pin.
+
+// NO_RESET_PIN: the part has no reset line, so its reinit does a
+// software reset itself (the MS5611's RESET command).
+#define NO_RESET_PIN 0xFFFFFFFFu
 
 typedef struct {
     reset_sensor_t id;
@@ -26,10 +31,12 @@ static void reinit_gnss(void)  { setup_gnss(); }
 // radio_reinit() runs its own reset pulse as part of bring-up and reports
 // to health itself - the pulse below just comes first, harmlessly.
 static void reinit_radio(void) { radio_reinit(); }
+static void reinit_baro(void)  { baro_reinit(); }
 
 static const reset_target_t RESET_TARGETS[] = {
     { RESET_SENSOR_GNSS,  "GNSS",  GNSS_RST_PIN,           reinit_gnss },
     { RESET_SENSOR_RADIO, "RADIO", SPACENAV_RADIO_PIN_RST, reinit_radio },
+    { RESET_SENSOR_BARO,  "BARO",  NO_RESET_PIN,           reinit_baro },
     // { RESET_SENSOR_IMU, "IMU", IMU_RST_PIN, reinit_imu },
 };
 #define NUM_RESET_TARGETS ((int)(sizeof(RESET_TARGETS) / sizeof(RESET_TARGETS[0])))
@@ -80,7 +87,9 @@ bool sensor_reset_trigger(reset_sensor_t sensor) {
     }
 
     cdc_printf("Resetting %s...\n", target->name);
-    pulse_reset_pin(target->pin);
+    if (target->pin != NO_RESET_PIN) {
+        pulse_reset_pin(target->pin);
+    }
     target->reinit();
     cdc_printf("%s reset complete\n", target->name);
     log_reset_event(target->name);

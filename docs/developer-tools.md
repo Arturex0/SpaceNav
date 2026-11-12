@@ -70,7 +70,7 @@ None of these need hardware.
 make -C tests/host
 ```
 
-You should see `test_proto: all passed`, `test_radio: all passed` and `test_motion: all passed`. `test_motion` simulates the tracker's step planner (`firmware/tracker/motion_plan.c`) step by step. It checks the speed and acceleration limits, settling without hunting or overshoot, mid-move retargets in both directions, and tracking moving targets.
+You should see `test_proto: all passed`, `test_radio: all passed`, `test_baro: all passed` and `test_motion: all passed`. `test_baro` checks the MS5611 barometer driver (`boards/spacenav/ms5611.c`): the datasheet's worked example (1000.09 mbar, 20.07 °C), cold-temperature compensation, the calibration CRC against Application Note AN520's example, and the SPI command sequence against a simulated chip. `test_motion` simulates the tracker's step planner (`firmware/tracker/motion_plan.c`) step by step. It checks the speed and acceleration limits, settling without hunting or overshoot, mid-move retargets in both directions, and tracking moving targets.
 
 **Python tests.** These cover the generated codecs against the same golden vectors, framing, signing, the USB link client against a fake board, the station core against a fake rocket, the ground station service end to end (a real WebSocket server and client in front of a fake modem and vehicle, and a fake tracker for the tracker support; skipped if `websockets` isn't installed), and the desktop app (including the battery estimate and the time axis) (its data model, replay, and the real window drawn off-screen; the window test is skipped if PySide6 isn't installed):
 

@@ -75,11 +75,13 @@ public enum DeviceLink {
         public static let MSC = Capability(rawValue: 0x2)
         public static let GNSS = Capability(rawValue: 0x4)
         public static let TRACKER = Capability(rawValue: 0x8)
+        public static let BARO = Capability(rawValue: 0x10)
         public static let names: [(value: Int, name: String)] = [
             (0x1, "RADIO"),
             (0x2, "MSC"),
             (0x4, "GNSS"),
             (0x8, "TRACKER"),
+            (0x10, "BARO"),
         ]
         /// Names of the set bits; unknown bits as hex.
         public var names: [String] {

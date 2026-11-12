@@ -73,11 +73,12 @@ There are four firmwares, built from this one repository:
 | Tracker panel (app) | Control and calibrate the antenna tracker, follow a vehicle | [app.md](app.md#tracker-panel), [tracker.md](tracker.md) |
 | Tracker console (`STATUS`, `PROBE`, `REG`, `PINTEST`) | Check the tracker's drivers and wiring by hand | [tracker.md](tracker.md#using-it) |
 | `BATT` (console) | Show the flight computer's battery voltage | [console.md](console.md#batt-battery-voltage) |
+| `BARO` (console) | Show the barometer's pressure, temperature and altitude above the pad | [console.md](console.md#baro-barometer) |
 | `make -C tests/host` and the Python tests | Run the automated tests (no hardware needed) | [developer-tools.md](developer-tools.md#running-the-tests) |
 
 ## Current limitations
 
-- **No barometer driver yet.** Barometric altitude and vertical speed always read "unknown".
+- **No vertical speed yet.** Barometric altitude above the pad is measured (MS5611), but vertical speed waits for the navigation filter and always reads "unknown".
 - **No low-battery warning yet.** The battery voltage is measured and sent, but nothing acts on it: there's no fault for a low battery, and the recovery beacon doesn't slow down to save power.
 - **Attitude isn't sent yet.** The BNO055 runs in raw-sensor mode on purpose: its built-in fusion wasn't designed for rocket flight. The attitude fields stay at "unknown" (all zeros) until an onboard filter, such as a Kalman filter, exists.
 - **No automatic launch, apogee or landing detection yet.** Flight states change only when you arm or disarm over the radio, or force them with the bench-only `MODE` console command.

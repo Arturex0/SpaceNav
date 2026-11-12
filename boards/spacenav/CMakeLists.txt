@@ -3,6 +3,7 @@
 # the linking firmware's own definitions.
 add_library(spacenav_board INTERFACE)
 target_sources(spacenav_board INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/baro.c
     ${CMAKE_CURRENT_LIST_DIR}/battery.c
     ${CMAKE_CURRENT_LIST_DIR}/bno055.c
     ${CMAKE_CURRENT_LIST_DIR}/bno055_support.c
@@ -15,6 +16,7 @@ target_sources(spacenav_board INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/led.c
     ${CMAKE_CURRENT_LIST_DIR}/lfs_config.c
     ${CMAKE_CURRENT_LIST_DIR}/log.c
+    ${CMAKE_CURRENT_LIST_DIR}/ms5611.c
     ${CMAKE_CURRENT_LIST_DIR}/msc_device.c
     ${CMAKE_CURRENT_LIST_DIR}/spacenav_board.c
     ${CMAKE_CURRENT_LIST_DIR}/status_indicator.c

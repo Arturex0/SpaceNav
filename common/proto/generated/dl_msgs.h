@@ -34,6 +34,7 @@
 #define DL_CAPABILITY_MSC 0x2
 #define DL_CAPABILITY_GNSS 0x4
 #define DL_CAPABILITY_TRACKER 0x8
+#define DL_CAPABILITY_BARO 0x10
 
 /* radio_state */
 #define DL_RADIO_STATE_NONE 0

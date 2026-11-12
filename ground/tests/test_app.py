@@ -44,7 +44,8 @@ class Formatting(unittest.TestCase):
     def test_faults(self):
         self.assertEqual(f.fault_names(0), [])
         self.assertEqual(f.fault_names(0x41), ["IMU", "RADIO"])
-        self.assertEqual(f.fault_names(0x180), ["0x180"])
+        self.assertEqual(f.fault_names(0x80), ["BARO"])
+        self.assertEqual(f.fault_names(0x300), ["0x300"])
         self.assertTrue(f.has_critical_fault(rl.FaultBits.GPS))
         self.assertFalse(f.has_critical_fault(rl.FaultBits.LOG_SPACE_LOW))
 

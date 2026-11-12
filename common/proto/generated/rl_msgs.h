@@ -64,6 +64,7 @@
 #define RL_FAULT_BITS_LOG_SPACE_LOW 0x10
 #define RL_FAULT_BITS_LOG_SPACE_FULL 0x20
 #define RL_FAULT_BITS_RADIO 0x40
+#define RL_FAULT_BITS_BARO 0x80
 
 /* sys_flags (bit flags) */
 #define RL_SYS_FLAGS_LOGGING 0x1
@@ -102,6 +103,7 @@
 #define RL_SENSOR_GNSS 0
 #define RL_SENSOR_IMU 1
 #define RL_SENSOR_RADIO 2
+#define RL_SENSOR_BARO 3
 
 /* config_key */
 #define RL_CONFIG_KEY_VEHICLE_ID 1

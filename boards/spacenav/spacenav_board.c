@@ -8,6 +8,7 @@
 #include "flash_driver.h"
 #include "imu.h"
 #include "battery.h"
+#include "baro.h"
 #include "gnss.h"
 #include "log.h"
 
@@ -89,6 +90,12 @@ void spacenav_board_init(void) {
     // with no battery is a normal bench setup, so it just reports unknown.
     battery_init();
     battery_print_status();
+
+    // BARO INIT - MS5611 on SPI0 (shared with the radio, which is brought
+    // up after this POST). Sets up the bus and deselects the radio first,
+    // checks the PROM CRC and one reading, and reports FAULT_BARO_0 itself
+    // on failure. Doesn't halt boot: baro_task() keeps retrying.
+    baro_init();
 
     // IMU INIT - reports FAULT_IMU_0 itself on failure; does not halt
     // boot, since the device should still log/operate without it and

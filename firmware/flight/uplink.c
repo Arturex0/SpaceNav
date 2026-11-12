@@ -192,6 +192,7 @@ static exec_result_t execute(uint8_t command, const uint8_t *args, uint8_t args_
                 case RL_SENSOR_GNSS:  target = RESET_SENSOR_GNSS;  break;
                 case RL_SENSOR_IMU:   target = RESET_SENSOR_IMU;   break;
                 case RL_SENSOR_RADIO: target = RESET_SENSOR_RADIO; break;
+                case RL_SENSOR_BARO:  target = RESET_SENSOR_BARO;  break;
                 default:
                     r.result = RL_ACK_RESULT_BAD_ARGS;
                     return r;

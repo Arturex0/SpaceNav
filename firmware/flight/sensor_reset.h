@@ -7,6 +7,7 @@ typedef enum {
     RESET_SENSOR_GNSS,
     RESET_SENSOR_IMU,
     RESET_SENSOR_RADIO,
+    RESET_SENSOR_BARO,      // no reset pin - a software reset (MS5611 RESET command)
 } reset_sensor_t;
 
 // Pulses the sensor's dedicated hardware RST pin (active-low) and

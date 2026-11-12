@@ -55,7 +55,7 @@ Within a couple of seconds you should get one line per second like:
 | `margin` | How far above the decoding limit the signal is, in dB. Above about 10 dB is comfortable. Near 0, frames start getting lost. |
 | the rest | Every field of the message |
 
-`-2147483648` is the "unknown" value. Indoors without a GPS fix, `lat`, `lon` and `gps_alt` show it, which is expected. `baro_alt` unknown is expected too: there's no barometer driver yet. `battery_mv` is the flight computer's battery voltage in millivolts. It is `0` (unknown) when no battery is connected. With only USB connected it can still read around 5000 if the board feeds USB power onto its battery input. Compare with a multimeter, and use the `BATT` console command ([console.md](console.md#batt-battery-voltage)).
+`-2147483648` is the "unknown" value. Indoors without a GPS fix, `lat`, `lon` and `gps_alt` show it, which is expected. `baro_alt` is the height above the pad from the barometer, in cm. On a desk it hovers within a few tens of cm of 0. If it's unknown, the barometer isn't working: check `BARO` on the console ([console.md](console.md#baro-barometer)). `battery_mv` is the flight computer's battery voltage in millivolts. It is `0` (unknown) when no battery is connected. With only USB connected it can still read around 5000 if the board feeds USB power onto its battery input. Compare with a multimeter, and use the `BATT` console command ([console.md](console.md#batt-battery-voltage)).
 
 Every 10 seconds a summary line shows frames received, lost, duplicated and rejected. On a desk you should see 0 lost. Leave this running in its own terminal window for the next steps, and press Ctrl-C to stop it.
 

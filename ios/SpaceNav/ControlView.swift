@@ -127,7 +127,7 @@ struct ControlView: View {
             }
 
             Picker("Sensor", selection: $sensor) {
-                ForEach(["gnss", "radio", "imu"], id: \.self) { Text($0.uppercased()).tag($0) }
+                ForEach(["gnss", "radio", "imu", "baro"], id: \.self) { Text($0.uppercased()).tag($0) }
             }
             .sensoryFeedback(.selection, trigger: sensor)
             ActionRow(title: "Reset \(sensor.uppercased())", icon: "arrow.triangle.2.circlepath",

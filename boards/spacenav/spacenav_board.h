@@ -19,12 +19,16 @@
 #define SPACENAV_RADIO_PIN_DIO0  6
 #define SPACENAV_RADIO_PIN_DIO1  7
 
+// MS5611 barometer: on the radio's SPI0 bus (same MISO/MOSI/SCK, same
+// 8 MHz mode 0), with its own chip select. baro.c drives both CS lines.
+#define SPACENAV_BARO_PIN_CS     21
+
 // For radio_init().
 extern const sx127x_pins_t SPACENAV_RADIO_PINS;
 
 // Power-on self test for everything on the board except the radio:
 // health, button, LED, buzzer (+ boot chime), status indicator, flash,
-// IMU, GNSS and the flight log. Every check reports into health.c and
+// battery, barometer, IMU, GNSS and the flight log. Every check reports into health.c and
 // none of them halts boot. Needs usb_device_start() to have run first so
 // the POST output isn't lost.
 void spacenav_board_init(void);

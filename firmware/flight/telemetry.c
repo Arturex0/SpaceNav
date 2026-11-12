@@ -7,6 +7,7 @@
 #include "gnss.h"
 #include "imu.h"
 #include "battery.h"
+#include "baro.h"
 #include "log.h"
 #include "flash_driver.h"
 #include "event_log.h"
@@ -113,6 +114,7 @@ static bool     restore_flight_profile = false;
 static uint32_t launch_ms = 0, apogee_ms = 0, landing_ms = 0;
 static bool     have_launch = false, have_apogee = false, have_landing = false;
 static int16_t  max_accel_cg = INT16_MIN;
+static int32_t  max_baro_alt_cm = INT32_MIN;   // highest baro altitude since arming
 static uint64_t recovery_entered_us = 0;
 static bool     recovery_auto_switch_done = false;
 static uint32_t beacon_count = 0;
@@ -149,6 +151,20 @@ static int16_t clamp_i16(double v) {
     if (v > 32767.0) return 32767;
     if (v < -32767.0) return -32767;
     return (int16_t)lround(v);
+}
+
+static int32_t clamp_i32(double v) {
+    // INT32_MIN is reserved as "unknown".
+    if (v > 2147483647.0) return INT32_MAX;
+    if (v < -2147483647.0) return -INT32_MAX;
+    return (int32_t)lround(v);
+}
+
+// Barometric altitude above the pad, cm, or INT32_MIN if unknown.
+static int32_t baro_alt_cm(void) {
+    baro_data_t b;
+    baro_get_data(&b);
+    return b.valid ? clamp_i32((double)b.altitude_m * 100.0) : INT32_MIN;
 }
 
 static uint16_t clamp_u16(uint32_t v) {
@@ -205,9 +221,13 @@ static int build_status(uint8_t *out, size_t cap) {
     m.lon = g.lon;
     m.gps_alt = g.alt_cm;
     m.gps_fix_sats = g.fix_sats;
-    m.baro_alt = INT32_MIN;                 // no barometer driver yet
-    if (imu.valid) {
-        double t = imu.temperature;
+    m.baro_alt = baro_alt_cm();
+    // Board temperature: the barometer's die sensor (0.01 degC resolution,
+    // calibrated) when it's working, else the IMU's.
+    baro_data_t baro;
+    baro_get_data(&baro);
+    if (baro.valid || imu.valid) {
+        double t = baro.valid ? (double)baro.temperature_c : imu.temperature;
         m.temperature = (int8_t)(t > 127 ? 127 : (t < -127 ? -127 : lround(t)));
     } else {
         m.temperature = INT8_MIN;
@@ -232,8 +252,8 @@ static int build_flight(uint8_t *out, size_t cap) {
 
     rl_flight_t m;
     memset(&m, 0, sizeof(m));
-    m.baro_alt = INT32_MIN;
-    m.vel_z = INT16_MIN;
+    m.baro_alt = baro_alt_cm();
+    m.vel_z = INT16_MIN;                    // waits for the navigation filter
     m.accel_axial = imu.valid ? clamp_i16(AXIAL_ACCEL(imu) / STANDARD_GRAVITY * 100.0) : INT16_MIN;
     m.lat = g.lat;
     m.lon = g.lon;
@@ -267,7 +287,7 @@ static int build_beacon(uint8_t *out, size_t cap) {
 static int build_summary(uint8_t *out, size_t cap) {
     rl_summary_t m;
     memset(&m, 0, sizeof(m));
-    m.apogee = INT32_MIN;                   // needs the barometer
+    m.apogee = max_baro_alt_cm;             // highest baro altitude since arming
     m.max_vel_z = INT16_MIN;
     m.max_accel = max_accel_cg;
     m.t_apogee = (have_launch && have_apogee) ? clamp_u16((apogee_ms - launch_ms) / 100) : 0xFFFF;
@@ -492,6 +512,16 @@ static void poll_sensors(uint64_t now) {
             if (max_accel_cg == INT16_MIN || cg > max_accel_cg) max_accel_cg = cg;
         }
     }
+
+    // Highest barometric altitude, from arming on (also at the poll rate -
+    // the vehicle is close to still at apogee, so 10 Hz loses next to
+    // nothing).
+    if (mode == ARMED_MODE || mode == ASCENT_MODE || mode == DESCENT_MODE || mode == RECOVERY_MODE) {
+        int32_t alt = baro_alt_cm();
+        if (alt != INT32_MIN && (max_baro_alt_cm == INT32_MIN || alt > max_baro_alt_cm)) {
+            max_baro_alt_cm = alt;
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -526,6 +556,7 @@ void telemetry_on_mode_change(enum FlightMode from, enum FlightMode to) {
         sticky_events = 0;
         have_launch = have_apogee = have_landing = false;
         max_accel_cg = INT16_MIN;
+        max_baro_alt_cm = INT32_MIN;
         recovery_auto_switch_done = false;
         beacon_count = 0;
         telemetry_report_event(RL_EVENT_ARMED, 0);
@@ -540,7 +571,7 @@ void telemetry_on_mode_change(enum FlightMode from, enum FlightMode to) {
     } else if (to == DESCENT_MODE) {
         sticky_events |= RL_EVENT_BITS_APOGEE;
         apogee_ms = t; have_apogee = true;
-        telemetry_report_event(RL_EVENT_APOGEE, INT32_MIN);   // altitude unknown without baro
+        telemetry_report_event(RL_EVENT_APOGEE, baro_alt_cm());   // cm above pad, INT32_MIN if unknown
     } else if (to == RECOVERY_MODE) {
         sticky_events |= RL_EVENT_BITS_LANDED;
         landing_ms = t; have_landing = true;

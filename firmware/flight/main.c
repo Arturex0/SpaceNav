@@ -20,6 +20,7 @@
 #include "version.h"
 #include "imu.h"
 #include "battery.h"
+#include "baro.h"
 #include "led.h"
 #include "crc32.h"
 #include "log.h"
@@ -212,6 +213,7 @@ int main() {
         // drained and debug features like GNSS forwarding never fire.
         while(1){
             gnss_task();
+            baro_task();
             battery_task();
             radio_service();
             status_indicator_tick();
@@ -245,7 +247,7 @@ int main() {
     while(true){
         //  1. Read sensors - each sensor tags and logs its own reading at
         //     its own read point (gnss_task on its own async cadence,
-        //     imu_sample on this loop's cadence), instead of one combined
+        //     imu_sample and baro_task on this loop's cadence), instead of one combined
         //     row assembled here.
         gnss_task();
 
@@ -255,6 +257,9 @@ int main() {
             last_imu_sample = time_us_64();
             imu_sample();
         }
+
+        // Pressure at ~90 Hz - its own schedule, never blocks (baro.h).
+        baro_task();
 
         battery_task();
 
@@ -303,8 +308,8 @@ int main() {
 
 void init (){
 
-    // Health, button, LED, buzzer, status indicator, flash, IMU, GNSS and
-    // the flight log - shared with the handheld (boards/spacenav).
+    // Health, button, LED, buzzer, status indicator, flash, battery,
+    // barometer, IMU, GNSS and the flight log - shared with the handheld (boards/spacenav).
     spacenav_board_init();
 
     // RADIO INIT - reset, probe, full configure with register readback,
@@ -327,7 +332,7 @@ void init (){
     const dl_device_info_t info = {
         .device_type  = DL_DEVICE_TYPE_FLIGHT,
         .fw_version   = SPACENAV_FW_VERSION,
-        .capabilities = DL_CAPABILITY_MSC | DL_CAPABILITY_GNSS,
+        .capabilities = DL_CAPABILITY_MSC | DL_CAPABILITY_GNSS | DL_CAPABILITY_BARO,
     };
     device_link_init(&info);
     device_link_set_reboot_hooks(fc_reboot_allowed, fc_before_reboot);

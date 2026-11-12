@@ -12,7 +12,7 @@ public enum Fmt {
 
     /// Faults that block arming - mirrors CRITICAL_FAULT_MASK in common/core/health.c.
     public static let criticalFaults: Radio.FaultBits = [.IMU, .GPS, .FLASH_NOT_RESPONDING, .FLASH_ID_MISMATCH,
-                                                         .LOG_SPACE_FULL, .RADIO]
+                                                         .LOG_SPACE_FULL, .RADIO, .BARO]
 
     // ---------------------------------------------------------------- names
 

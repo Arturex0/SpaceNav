@@ -32,7 +32,7 @@ values = { MODEM = 1, HANDHELD = 2, FLIGHT = 3, TRACKER = 4 }
 [[enums]]
 name = "capability"
 flags = true
-values = { RADIO = 0x00000001, MSC = 0x00000002, GNSS = 0x00000004, TRACKER = 0x00000008 }
+values = { RADIO = 0x00000001, MSC = 0x00000002, GNSS = 0x00000004, TRACKER = 0x00000008, BARO = 0x00000010 }
 
 # Wire values for radio.c's radio_state_t - mapped explicitly, never by enum order.
 [[enums]]

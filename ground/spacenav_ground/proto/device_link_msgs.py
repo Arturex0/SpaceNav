@@ -38,6 +38,7 @@ class Capability(IntFlag):
     MSC = 0x2
     GNSS = 0x4
     TRACKER = 0x8
+    BARO = 0x10
 
 
 class RadioState(IntEnum):

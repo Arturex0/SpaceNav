@@ -59,7 +59,7 @@ class CommandsPanel(QWidget):
 
         row = 3
         self.sensor = QComboBox()
-        self.sensor.addItems(["gnss", "radio", "imu"])
+        self.sensor.addItems(["gnss", "radio", "imu", "baro"])
         reset = QPushButton("Reset sensor")
         reset.clicked.connect(lambda: self.command_requested.emit(["reset", self.sensor.currentText()]))
         grid.addWidget(QLabel("Sensor"), row, 0)

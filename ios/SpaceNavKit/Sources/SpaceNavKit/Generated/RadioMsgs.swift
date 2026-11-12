@@ -150,6 +150,7 @@ public enum Radio {
         public static let LOG_SPACE_LOW = FaultBits(rawValue: 0x10)
         public static let LOG_SPACE_FULL = FaultBits(rawValue: 0x20)
         public static let RADIO = FaultBits(rawValue: 0x40)
+        public static let BARO = FaultBits(rawValue: 0x80)
         public static let names: [(value: Int, name: String)] = [
             (0x1, "IMU"),
             (0x2, "GPS"),
@@ -158,6 +159,7 @@ public enum Radio {
             (0x10, "LOG_SPACE_LOW"),
             (0x20, "LOG_SPACE_FULL"),
             (0x40, "RADIO"),
+            (0x80, "BARO"),
         ]
         /// Names of the set bits; unknown bits as hex.
         public var names: [String] {
@@ -264,10 +266,12 @@ public enum Radio {
         public static let GNSS = Sensor(rawValue: 0)
         public static let IMU = Sensor(rawValue: 1)
         public static let RADIO = Sensor(rawValue: 2)
+        public static let BARO = Sensor(rawValue: 3)
         public static let names: [(value: Int, name: String)] = [
             (0, "GNSS"),
             (1, "IMU"),
             (2, "RADIO"),
+            (3, "BARO"),
         ]
         public var name: String? { Self.names.first { $0.value == rawValue }?.name }
         public var description: String { name ?? "\(rawValue)" }

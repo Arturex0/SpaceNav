@@ -47,7 +47,7 @@ values = { LAUNCH = 0x0001, BURNOUT = 0x0002, APOGEE = 0x0004, DROGUE = 0x0008, 
 [[enums]]
 name = "fault_bits"
 flags = true
-values = { IMU = 0x01, GPS = 0x02, FLASH_NOT_RESPONDING = 0x04, FLASH_ID_MISMATCH = 0x08, LOG_SPACE_LOW = 0x10, LOG_SPACE_FULL = 0x20, RADIO = 0x40 }
+values = { IMU = 0x01, GPS = 0x02, FLASH_NOT_RESPONDING = 0x04, FLASH_ID_MISMATCH = 0x08, LOG_SPACE_LOW = 0x10, LOG_SPACE_FULL = 0x20, RADIO = 0x40, BARO = 0x80 }
 
 [[enums]]
 name = "sys_flags"
@@ -64,7 +64,7 @@ values = { PING = 0x01, REQUEST_STATUS = 0x02, REQUEST_ID = 0x03, ARM_REQUEST = 
 
 [[enums]]
 name = "sensor"
-values = { GNSS = 0, IMU = 1, RADIO = 2 }
+values = { GNSS = 0, IMU = 1, RADIO = 2, BARO = 3 }
 
 # Keys for GET_CONFIG / SET_CONFIG. The callsign and the authentication
 # key are deliberately not here - they can only be set over USB.

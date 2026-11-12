@@ -114,7 +114,7 @@ Common encodings:
 | `baro_alt` | i32 | cm above the pad (reference captured at arming / standby) | `INT32_MIN` |
 | `gps_fix_sats` | u8 | bits 7-5: fix type (0 none, 1 2D, 2 3D, 3 DGPS), bits 4-0: satellites (0-31) | `0` |
 | `battery_mv` | u16 | mV | `0` |
-| `faults` | u32 / u16 | health.c fault bitmask (u16 = its low 16 bits) | - |
+| `faults` | u32 / u16 | health.c fault bitmask (u16 = its low 16 bits): 0x01 IMU, 0x02 GPS, 0x04 flash not responding, 0x08 flash ID mismatch, 0x10 log space low, 0x20 log space full, 0x40 radio, 0x80 barometer | - |
 
 **STATUS (0x01)** - 41 bytes. On the ground, before flight.
 
@@ -287,7 +287,7 @@ The vehicle always talks first. The ground only transmits right after hearing th
 | 0x21 | SET_BEACON_INTERVAL | `seconds` u16 | RECOVERY | - |
 | 0x22 | LOCATE_BUZZER | `on` u8 | STANDBY, RECOVERY | - |
 | 0x23 | CAMERA | `on` u8 | STANDBY | - |
-| 0x30 | RESET_SENSOR | `sensor` u8 (0 GNSS, 1 IMU, 2 RADIO) | STANDBY | - |
+| 0x30 | RESET_SENSOR | `sensor` u8 (0 GNSS, 1 IMU, 2 RADIO, 3 BARO) | STANDBY | - |
 | 0x31 | GET_CONFIG | `key` u16 | STANDBY | `value` (≤ 8 B) |
 | 0x32 | SET_CONFIG | `key` u16, `value` (≤ 8 B) | STANDBY | - (staged in RAM) |
 | 0x33 | SAVE_CONFIG | - | STANDBY | - (written to flash) |
@@ -390,7 +390,7 @@ Separating them means debug text can never corrupt the binary stream, and a huma
 
 | Type | Name | Request payload | Response / event payload |
 |---|---|---|---|
-| 0x01 | GET_INFO | - | `device_type` u8 (1 modem, 2 handheld, 3 flight, 4 tracker), `fw_version` u16, `link_proto` major u8 + minor u8, `radio_proto` major u8 + minor u8, `unique_id` 8 B, `capabilities` u32 (bit0 radio, bit1 msc, bit2 gnss, bit3 tracker, ...), `max_message` u16 |
+| 0x01 | GET_INFO | - | `device_type` u8 (1 modem, 2 handheld, 3 flight, 4 tracker), `fw_version` u16, `link_proto` major u8 + minor u8, `radio_proto` major u8 + minor u8, `unique_id` 8 B, `capabilities` u32 (bit0 radio, bit1 msc, bit2 gnss, bit3 tracker, bit4 baro, ...), `max_message` u16 |
 | 0x02 | GET_STATUS | - | `uptime_us` u64, `faults` u32, plus the radio block below when the device has a radio |
 | 0x03 | PING | `host_time` u64 (opaque to the device) | `host_time` echoed, `device_time_us` u64 (device clock when the request was handled) |
 | 0x04 | RESET_STATS | - | - |
@@ -554,7 +554,7 @@ Behaviour decided while implementing:
 - **Config changes need a reboot.** SET_CONFIG and the console `CONFIG` commands edit a staged copy. SAVE_CONFIG / `CONFIG SAVE` writes it to the RP2040's own flash (last 4 KB sector), and the firmware runs on it after the next boot - so a new vehicle id or key can't cut off the session that set it. The boot counter is written every boot.
 - **No key, no commands.** Until `CONFIG KEY <64 hex>` is saved, every radio command is answered AUTH_FAILED. `spacenav keygen FILE` makes a key and prints the console line.
 - **Battery** is measured through the divider on GPIO 28 (`boards/spacenav/battery.c`), filtered over ~40 ms, and sent as `0` (unknown) below 1 V, i.e. no battery connected. The beacon doesn't slow down on low battery yet.
-- **Fields with no data source yet** send their "unknown" value: barometric altitude and vertical speed (no barometer driver), attitude quaternion (the BNO055 deliberately runs in raw AMG mode - its built-in fusion wasn't designed for rocket flight - so attitude waits for an onboard filter, e.g. a Kalman filter). The axial acceleration assumes the IMU's z axis is along the airframe. SUMMARY's peak acceleration is sampled at 10 Hz - a placeholder until flight logic tracks it at the IMU rate.
+- **Fields with no data source yet** send their "unknown" value: vertical speed (waits for the navigation filter), attitude quaternion (the BNO055 deliberately runs in raw AMG mode - its built-in fusion wasn't designed for rocket flight - so attitude waits for an onboard filter, e.g. a Kalman filter). The axial acceleration assumes the IMU's z axis is along the airframe. SUMMARY's peak acceleration and `apogee` (the highest `baro_alt` since arming) are sampled at 10 Hz - a placeholder until flight logic tracks them at the sensor rate.
 - **Launch / apogee / landing detection doesn't exist yet.** Flight states change only by command (ARM / DISARM) or the bench-only console `MODE` command, which bypasses every check. The schedule, events, profile switch and recovery beacon all follow whatever the state is.
 - **CAMERA** always answers FAILED - there is no camera control on the board yet.
 - **`TELEM OFF`** on the flight console stops all transmission - for bench work without an antenna.
