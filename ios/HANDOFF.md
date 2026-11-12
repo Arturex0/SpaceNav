@@ -75,6 +75,10 @@ Last updated: 2026-11-12, end of phase 5.
 - UX rule from the user: never show/hide rows on fast-changing state (the tracker's Target row and speed line flashed at 10 Hz while following). Keep rows permanent and change only values.
 - Removed the "Plot signal and altitude" link from Vehicle (user: unnecessary).
 
+## Logo work (in progress, 2026-11-12)
+
+- docs/brand: rounds 1-4 (drafts, beacons, styles, palettes; generators make_*.py; galleries rendered with `qlmanage -t -s 2000`). User favourites: Beacon "Pure", "Glass", "Ping"; round 4 shows them in 6 palettes. Waiting for the user's pick; then refine and install as AppIcon (1024 px PNG + dark/tinted), optionally layered in Icon Composer.
+
 ## Next: phase 6 (recording, replay, polish)
 
 1. Record the session on the phone (append station records to a .jsonl in Documents, like the desktop app's Record box), list recordings, share (ShareLink), delete.

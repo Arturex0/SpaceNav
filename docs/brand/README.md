@@ -36,3 +36,7 @@ qlmanage -t -s 2000 -o /tmp docs/brand/drafts.svg
 ## Other styles (third round)
 
 `styles.png`: eight directions that aren't based on Beacon (`style-*.svg`, drawn by `make_styles.py`): Orbit, North Star, Horizon, Monogram, Pin, Scope, Dish, Constellation.
+
+## Palettes (fourth round)
+
+`palettes.png`: the three favourites (Pure, Glass, Ping) in six palettes: Midnight, Indigo, Teal, Sunset, Graphite, Rocket Red (`palette-*.svg`, drawn by `make_palettes.py`). Next step: pick one, then refine it (inset the waves, continuous corners), make the dark and tinted versions, export the 1024 px icon into `ios/SpaceNav/Assets.xcassets/AppIcon.appiconset`.
