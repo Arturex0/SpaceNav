@@ -125,6 +125,8 @@ public final class StationSession {
     public private(set) var tracker: JSONValue?
     /// The station's modem: connected, port, info (GET_INFO fields).
     public private(set) var modem: JSONValue?
+    /// The station settings (tracker calibration, follow, manual position), once read.
+    public private(set) var settings: JSONValue?
     /// The modem's latest heartbeat record (radio state, counters).
     public private(set) var heartbeat: Record?
     public private(set) var vehicles: [Int: VehicleModel] = [:]
@@ -370,10 +372,24 @@ public final class StationSession {
         let id = logStart(label)
         do {
             let r = try await request(type, fields)
+            absorb(type, r)
             return logEnd(id, "done", true) { $0.reply = r }
         } catch {
             return logEnd(id, Self.describe(error), false)
         }
+    }
+
+    /// Reads the station settings into `settings`.
+    public func refreshSettings() async {
+        if let r = try? await request("settings", ["values": .null]) { absorb("settings", r) }
+    }
+
+    /// Keeps what a reply tells us about the settings. (A tracker reply's
+    /// snapshot is taken before the tracker reports its new state, so the
+    /// tracker is only taken from the live tracker_status stream.)
+    private func absorb(_ type: String, _ reply: JSONValue) {
+        if type == "settings", let s = reply["settings"] { settings = s }
+        if type == "tracker", reply["config"] == nil, reply["connected"] != nil, tracker == nil { tracker = reply }
     }
 
     /// A line in the command log for something the app itself refused to send.
