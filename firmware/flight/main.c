@@ -258,7 +258,7 @@ int main() {
             imu_sample();
         }
 
-        // Pressure at ~90 Hz - its own schedule, never blocks (baro.h).
+        // Pressure at up to ~95 Hz (main-loop limited, ~50 today) - its own schedule, never blocks (baro.h).
         baro_task();
 
         battery_task();

@@ -113,7 +113,7 @@ Barometer (MS5611, SPI0, CS GPIO 21): ok
 ```
 
 - **PROM**: the chip's factory calibration (C1-C6). `CRC BAD`, especially with every value 65535, means the chip isn't answering at all.
-- **pressure, temperature**: the latest reading, compensated with the calibration (the datasheet's first- and second-order formulas). It measures about 90 times a second.
+- **pressure, temperature**: the latest reading, compensated with the calibration (the datasheet's first- and second-order formulas). It measures about 50 times a second (the chip could do about 95; the flight computer's main loop is what limits it today).
 - **pressure altitude**: altitude in the standard atmosphere (1013.25 hPa at sea level). It shifts with the weather, so don't compare it with GPS altitude.
 - **above reference**: height above the pad. This is what goes out as `baro_alt` in STATUS and FLIGHT frames. While on the ground (CONFIG or STANDBY) the reference follows the pressure slowly (about 10 s), so weather drift doesn't build up. From ARMED until the rocket is back in STANDBY it is frozen, so the whole flight is measured from the pad.
 
@@ -122,17 +122,6 @@ Barometer (MS5611, SPI0, CS GPIO 21): ok
 The barometer also gives the board temperature in STATUS frames (the IMU's is used if the barometer isn't working), the `apogee` in SUMMARY frames (the highest `baro_alt` since arming), and the value of the APOGEE event. Every reading goes into the flight log as a `BARO` line ([log-tools.md](log-tools.md)).
 
 If the barometer doesn't answer at power-up, or gives 5 bad readings in a row, `FAULT_BARO_0` is set (6 red pulses, blocks arming). It then retries the chip once a second without stopping anything else, and the fault clears by itself at the next good reading. `RESET BARO` retries straight away.
-
-#### Testing the barometer in I2C mode
-
-The MS5611's PS pin picks its interface: GND = SPI (what the firmware uses), 3.3 V = I2C. If PS ended up at 3.3 V on a board wired for SPI, `spacenav_baro_i2c_test.uf2` checks whether the chip works in I2C mode anyway. It's a separate test image (`firmware/baro_i2c_test/`), so the flight firmware is untouched. Flash it like any firmware ([setup.md](setup.md)) and open the console. It runs by itself after 3 seconds:
-
-0. It checks its own bit-banged I2C on the IMU's bus first. The BNO055 must answer at 0x28, or the rest means nothing.
-1. Levels of the four barometer lines with nothing driving them, and whether GPIO 21 can pull CSB low.
-2. A scan of every I2C address, with the chip's SCLK on GPIO 18 as SCL and its SDI on GPIO 19 as SDA (then the two swapped), and CSB low (address 0x77) then high (0x76).
-3. If the chip answers: its calibration with the CRC check, then a reading every 500 ms.
-
-Commands: `SCAN` (run it again), `READ`, `STREAM ON|OFF`, `NOISE` (50 readings, standard deviation), `HALF <us>` (slower I2C clock), `BOOTSEL`. The radio is held in reset the whole time, because it shares those two lines. Put the flight firmware back afterwards: `spacenav bootloader --device flight` still works, then copy `spacenav_flight.uf2`.
 
 ### MODE: force a flight state (bench testing only)
 

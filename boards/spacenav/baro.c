@@ -238,6 +238,19 @@ void baro_reinit(void) {
     report_bring_up(bring_up(true));
 }
 
+// Starts the next conversion: temperature when one is due, else pressure.
+static void start_next(uint64_t now) {
+    if (!have_d2 || pressure_since_temp >= BARO_TEMP_EVERY_N) {
+        ms5611_start_temperature(&dev, BARO_TEMP_OSR);
+        due_us = now + ms5611_conversion_us(BARO_TEMP_OSR);
+        state = ST_WAIT_TEMP;
+    } else {
+        ms5611_start_pressure(&dev, BARO_PRESSURE_OSR);
+        due_us = now + ms5611_conversion_us(BARO_PRESSURE_OSR);
+        state = ST_WAIT_PRESSURE;
+    }
+}
+
 void baro_task(void) {
     if (!initialized) return;
     uint64_t now = time_us_64();
@@ -266,15 +279,7 @@ void baro_task(void) {
             break;
 
         case ST_IDLE:
-            if (!have_d2 || pressure_since_temp >= BARO_TEMP_EVERY_N) {
-                ms5611_start_temperature(&dev, BARO_TEMP_OSR);
-                due_us = now + ms5611_conversion_us(BARO_TEMP_OSR);
-                state = ST_WAIT_TEMP;
-            } else {
-                ms5611_start_pressure(&dev, BARO_PRESSURE_OSR);
-                due_us = now + ms5611_conversion_us(BARO_PRESSURE_OSR);
-                state = ST_WAIT_PRESSURE;
-            }
+            start_next(now);
             break;
 
         case ST_WAIT_TEMP: {
@@ -312,7 +317,10 @@ void baro_task(void) {
                 health_clear_fault(FAULT_BARO_0);
             }
             accept_sample(&r, now);
-            state = ST_IDLE;
+            // Next conversion right away, not on the next loop pass: the
+            // main loop is often slower than a conversion, so a pass spent
+            // idle would cost a whole sample.
+            start_next(now);
             break;
         }
     }

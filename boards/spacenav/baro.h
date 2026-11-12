@@ -12,9 +12,11 @@
 // Sampling: pressure at OSR 4096 (~9 ms per conversion, ~0.012 mbar /
 // ~10 cm RMS noise), with a temperature conversion slotted in before every
 // BARO_TEMP_EVERY_N-th pressure one - the die temperature changes far
-// slower than pressure does. That gives roughly 90 pressure samples a
-// second. Nothing here ever blocks the main loop: baro_task() starts a
-// conversion and comes back for the result once it's due.
+// slower than pressure does. The chip could give ~95 pressure samples a
+// second; in practice it's one step per main-loop pass, so the loop sets
+// the rate (~50/s on the bench FC, 2026-11-12). Nothing here ever blocks
+// the main loop: baro_task() starts a conversion and comes back for the
+// result once it's due.
 
 typedef struct {
     int32_t  pressure_pa;       // compensated pressure, Pa

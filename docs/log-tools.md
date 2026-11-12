@@ -18,7 +18,7 @@ Each line of a log is a comma-separated record tagged by its first field:
 | `EVENT` | `timestamp_us, event_number, value` (the same events the telemetry reports: boot, armed, launch...) |
 | `RESET` | `timestamp_us, sensor` (a sensor reset from the console or by radio) |
 | `BATT` | `timestamp_us, battery_mV` (10 times a second; `0` = no battery connected) |
-| `BARO` | `timestamp_us, pressure_Pa, temp °C, altitude_m` (about 90 times a second; altitude is above the pad reference, see [console.md](console.md#baro-barometer)) |
+| `BARO` | `timestamp_us, pressure_Pa, temp °C, altitude_m` (about 50 times a second; altitude is above the pad reference, see [console.md](console.md#baro-barometer)) |
 
 ## Setting up the analysis scripts (once)
 
