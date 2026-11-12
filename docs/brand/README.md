@@ -1,4 +1,14 @@
-# SpaceNav logo (drafts)
+# SpaceNav logo
+
+**Chosen (2026-11-12): Pure · Midnight**, a white rocket sending an orange signal, on deep navy. It's the iPhone app's icon: `ios/SpaceNav/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (1024 px, square, no transparency: iOS rounds the corners itself), exported from `appicon.svg`. To export it again after a change:
+
+```bash
+qlmanage -t -s 1024 -o /tmp docs/brand/appicon.svg && sips -s format jpeg /tmp/appicon.svg.png --out /tmp/appicon.jpg && sips -s format png /tmp/appicon.jpg --out ios/SpaceNav/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+```
+
+(The detour through JPEG removes the transparency channel, which App Store icons mustn't have.)
+
+## How it was chosen
 
 `drafts.png` shows the three directions, each at app-icon size and at 120, 60 and 29 pt, plus direction A in the iOS light, dark and tinted appearances and as a lockup with the name. The single icons are SVG files in this folder.
 

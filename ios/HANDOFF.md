@@ -77,7 +77,7 @@ Last updated: 2026-11-12, end of phase 5.
 
 ## Logo work (in progress, 2026-11-12)
 
-- docs/brand: rounds 1-4 (drafts, beacons, styles, palettes; generators make_*.py; galleries rendered with `qlmanage -t -s 2000`). User favourites: Beacon "Pure", "Glass", "Ping"; round 4 shows them in 6 palettes. Waiting for the user's pick; then refine and install as AppIcon (1024 px PNG + dark/tinted), optionally layered in Icon Composer.
+- docs/brand: rounds 1-4 (drafts, beacons, styles, palettes; generators make_*.py; galleries rendered with `qlmanage -t -s 2000`). User favourites: Beacon "Pure", "Glass", "Ping"; round 4 shows them in 6 palettes. CHOSEN: Pure · Midnight, installed as AppIcon.png (single 1024 px; dark/tinted variants and an Icon Composer layered version not made yet - optional polish).
 
 ## Next: phase 6 (recording, replay, polish)
 
