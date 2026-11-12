@@ -3,7 +3,7 @@
 Read this first if you are picking up the iPhone app work. Keep it current:
 update it at every milestone and before pausing.
 
-Last updated: 2026-11-11, end of phase 0-1.
+Last updated: 2026-11-12, phase 2 in progress (kit done, screens next).
 
 ## Context
 
@@ -26,7 +26,13 @@ Last updated: 2026-11-11, end of phase 0-1.
 - Phase 1: Swift backend in `tools/protogen/protogen.py` (`gen_swift`) -> `ios/SpaceNavKit/Sources/SpaceNavKit/Generated/{Radio,DeviceLink}Msgs.swift`; `Wire.swift`, `CRC32.swift`, `RadioFrame.swift`, `Recording.swift` (JSONValue, Record, replay), `VehicleCore.swift` (port of core.py receive side); tests: golden vectors (both protocols), frame checks, Python parity on a damaged recording (`Tests/make_parity_fixture.py`).
 - CI: `ios` job (macos-15) runs `swift test`. Docs: ios-app.md, ios-app-plan.md, README and developer-tools links.
 
-## Next (phase 2: station link + monitoring)
+## Phase 2 progress
+
+- Done in SpaceNavKit: `StationClient.swift` (URLSessionWebSocketTask actor; hello/subscribe/history/record/status/tracker_status/modem/reply; request/command/device/setTime), `StationSession.swift` (@MainActor @Observable model: connection state, reconnect every 2 s with `since`, VehicleModel per vehicle with latest frames + series, events, frames, set_time on connect), `Formatting.swift` (Fmt), `Battery.swift`.
+- Tests: `StationTests.swift` runs `Tests/fake_station.py` (real Station server + fakes) - connect, decode, ping command, error kinds, drop + reconnect. 17 tests pass.
+- Remaining: app screens (Connect, Vehicle, Station), verify in simulator against the real Pi (192.168.4.1, Mac is on SpaceNav-GS), docs, CI step installing websockets for the station tests.
+
+## Original phase 2 plan
 
 1. `SpaceNavKit/StationClient.swift`: WebSocket to `ws://<host>:8765` (Network.framework `NWProtocolWebSocket`, or URLSessionWebSocketTask). Read `hello` (check `protocol == 1`), send `subscribe {since}`, handle `history` (chunks, `final`), `record`, `modem`, `status`, `tracker_status`, `reply` (match by `id`). Requests: `command`, `device`, `set_time`, `tracker`, `settings`, `station`. Reconnect with `since` = last record's `t`. Mirror `station/client.py`.
 2. Test it against a real station server: `ground/tests/test_station.py` shows how to run `Station` with fakes; a small Python script in Tests/ could start one on localhost for a Swift integration test (skip if Python/websockets missing).
