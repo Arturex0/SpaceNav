@@ -14,8 +14,9 @@ final class FakeStation: @unchecked Sendable {
     let port: Int
 
     static let python: String? = {
-        let candidates = [repoRoot.appending(path: ".venv/bin/python").path, "/usr/bin/python3", "/opt/homebrew/bin/python3",
-                          "/usr/local/bin/python3", "/Library/Frameworks/Python.framework/Versions/Current/bin/python3"]
+        let onPath = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map { "\($0)/python3" }
+        let candidates = [repoRoot.appending(path: ".venv/bin/python").path] + onPath
+            + ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"]
         return candidates.first { path in
             guard FileManager.default.isExecutableFile(atPath: path) else { return false }
             let p = Process()
