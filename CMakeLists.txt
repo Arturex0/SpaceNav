@@ -38,3 +38,4 @@ add_subdirectory(firmware/flight)
 add_subdirectory(firmware/modem)
 add_subdirectory(firmware/handheld)
 add_subdirectory(firmware/tracker)
+add_subdirectory(firmware/baro_i2c_test)   # bench test image, see its main.c
