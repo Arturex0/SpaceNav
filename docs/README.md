@@ -9,6 +9,7 @@ SpaceNav is a rocket flight computer plus the ground equipment that talks to it 
 | Set up your computer, build the firmware and flash a board | [setup.md](setup.md) |
 | Check that a flight computer and a modem work together, step by step | [bench-test.md](bench-test.md) |
 | Watch a flight and command the rocket in a window with live plots | [app.md](app.md) |
+| Build and run the iPhone app, or see its plan | [ios-app.md](ios-app.md), [ios-app-plan.md](ios-app-plan.md) |
 | Use the `spacenav` command (monitor telemetry, send commands, replay logs) | [spacenav-cli.md](spacenav-cli.md) |
 | Connect to the ground station Pi, its Wi-Fi network, update its software | [ground-station.md](ground-station.md) |
 | Use, configure or troubleshoot the ground station service (recording, commands, clock, pointing) | [ground-station-service.md](ground-station-service.md) |
@@ -48,6 +49,7 @@ There are four firmwares, built from this one repository:
 | Tool | What it's for | Guide |
 |---|---|---|
 | `spacenav-app` | The desktop ground app: live plots, vehicle dashboard, link quality, command buttons, recording and replay, for every device type | [app.md](app.md) |
+| SpaceNav for iPhone (`ios/`) | The iPhone app: connects to the ground station over Wi-Fi (in development) | [ios-app.md](ios-app.md) |
 | `spacenav ports` | List connected SpaceNav boards and their serial ports | [spacenav-cli.md](spacenav-cli.md#spacenav-ports) |
 | `spacenav info` | Identify a board and show its status | [spacenav-cli.md](spacenav-cli.md#spacenav-info) |
 | `spacenav monitor` | Show every telemetry frame the modem hears, optionally recording it | [spacenav-cli.md](spacenav-cli.md#spacenav-monitor) |

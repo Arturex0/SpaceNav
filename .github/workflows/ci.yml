@@ -21,3 +21,12 @@ jobs:
         run: python3 -m pip install "websockets>=13"
       - name: Python ground tests
         run: PYTHONPATH=ground:ground/tests python3 -m unittest discover -s ground/tests -v
+
+  ios:
+    # SpaceNavKit (the iPhone app's protocol core): golden vectors and
+    # parity with the Python decoder. Runs on the Mac toolchain, no simulator.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: SpaceNavKit tests
+        run: swift test --package-path ios/SpaceNavKit

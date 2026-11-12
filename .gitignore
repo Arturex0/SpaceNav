@@ -14,3 +14,10 @@ __pycache__/
 
 # Python virtual environment (docs/setup.md)
 .venv/
+
+# iPhone app (ios/): SwiftPM and Xcode per-user state
+ios/SpaceNavKit/.build/
+ios/SpaceNavKit/.swiftpm/
+xcuserdata/
+*.xcuserstate
+DerivedData/

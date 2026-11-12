@@ -6,6 +6,7 @@ Outputs (all committed - firmware builds never need Python):
   ground/spacenav_ground/proto/<py_module>.py       Python dataclasses
   tests/vectors/<name>.json                         golden vectors (Python tests)
   tests/host/generated/golden_<c_prefix>.c          golden vectors (C tests)
+  ios/SpaceNavKit/Sources/SpaceNavKit/Generated/<Name>Msgs.swift   Swift codecs (iPhone app)
 
 Usage:
   python3 tools/protogen/protogen.py           regenerate everything
@@ -599,6 +600,187 @@ def gen_python(proto: Protocol) -> str:
     return "\n".join(L)
 
 
+# --------------------------------------------------------------------------- Swift
+
+SWIFT_INT = {"u8": "UInt8", "i8": "Int8", "u16": "UInt16", "i16": "Int16",
+             "u32": "UInt32", "i32": "Int32", "u64": "UInt64", "i64": "Int64"}
+SWIFT_KEYWORDS = {"associatedtype", "class", "deinit", "enum", "extension", "func", "import", "init",
+                  "inout", "internal", "let", "operator", "private", "protocol", "public", "static",
+                  "struct", "subscript", "typealias", "var", "break", "case", "continue", "default",
+                  "defer", "do", "else", "fallthrough", "for", "guard", "if", "in", "repeat",
+                  "return", "switch", "where", "while", "as", "is", "nil", "self", "super", "throw",
+                  "throws", "true", "false", "try", "rethrows", "any", "some"}
+
+
+def swift_namespace(proto: Protocol) -> str:
+    return camel(proto.name)            # "radio" -> Radio, "device_link" -> DeviceLink
+
+
+def swift_ident(name: str) -> str:
+    parts = name.split("_")
+    ident = parts[0] + "".join(p.capitalize() for p in parts[1:])
+    return f"`{ident}`" if ident in SWIFT_KEYWORDS else ident
+
+
+def swift_type(f: Field) -> str:
+    if f.is_int:
+        return SWIFT_INT[f.type]
+    return "String" if f.type == "chars" else "Data"
+
+
+def swift_default(f: Field) -> str:
+    if f.is_int:
+        return "0"
+    if f.type == "chars":
+        return '""'
+    if f.type == "bytes":
+        return f"Data(count: {f.length})"
+    return "Data()"
+
+
+def gen_swift(proto: Protocol) -> str:
+    ns = swift_namespace(proto)
+    L = [f"// {HEADER_NOTE.format(schema=proto.schema_path)}", "",
+         "import Foundation", "",
+         f"public enum {ns} {{", f"    public static let protoMajor = {proto.major}",
+         f"    public static let protoMinor = {proto.minor}", ""]
+
+    for e in proto.enums:
+        t = camel(e.name)
+        conform = "OptionSet, Hashable, Sendable" if e.flags else "RawRepresentable, Hashable, Sendable, CustomStringConvertible"
+        L.append(f"    public struct {t}: {conform} {{")
+        L.append("        public let rawValue: Int")
+        L.append("        public init(rawValue: Int) { self.rawValue = rawValue }")
+        L.append("        public init<T: BinaryInteger>(_ value: T) { self.rawValue = Int(value) }")
+        for k, v in e.values.items():
+            L.append(f"        public static let {k} = {t}(rawValue: {('0x%X' % v) if e.flags else v})")
+        L.append("        public static let names: [(value: Int, name: String)] = [")
+        for k, v in e.values.items():
+            L.append(f'            ({("0x%X" % v) if e.flags else v}, "{k}"),')
+        L.append("        ]")
+        if e.flags:
+            L.append("        /// Names of the set bits; unknown bits as hex.")
+            L.append("        public var names: [String] {")
+            L.append("            var out: [String] = []; var rest = rawValue")
+            L.append("            for (v, n) in Self.names where rawValue & v == v && v != 0 { out.append(n); rest &= ~v }")
+            L.append('            if rest != 0 { out.append("0x" + String(rest, radix: 16, uppercase: true)) }')
+            L.append("            return out")
+            L.append("        }")
+        else:
+            L.append("        public var name: String? { Self.names.first { $0.value == rawValue }?.name }")
+            L.append('        public var description: String { name ?? "\\(rawValue)" }')
+        L.append("    }")
+        L.append("")
+
+    for m in proto.messages:
+        L.append(f"    public static let MSG_{m.name.upper()} = 0x{m.id:02X}")
+    L.append("")
+    L.append("    public static let messageNames: [Int: String] = [")
+    for m in proto.messages:
+        L.append(f'        MSG_{m.name.upper()}: "{m.name}",')
+    L.append("    ]")
+    L.append("")
+
+    for s in proto.shapes.values():
+        if s.alias_of:
+            continue
+        L.append(f"    /// {s.name}{(' - ' + s.doc) if s.doc else ''}")
+        L.append(f"    public struct {s.py_name}: WirePayload, Equatable, Sendable {{")
+        L.append(f'        public static let shapeName = "{s.name}"')
+        L.append(f"        public static let minSize = {s.min_size}")
+        L.append(f"        public static let maxSize = {s.max_size}")
+        for f in s.fields:
+            note = f.comment()
+            if note:
+                L.append(f"        /// {note}")
+            L.append(f"        public var {swift_ident(f.name)}: {swift_type(f)}")
+        params = ", ".join(f"{swift_ident(f.name).strip('`')}: {swift_type(f)} = {swift_default(f)}"
+                           for f in s.fields)
+        L.append(f"        public init({params}) {{")
+        for f in s.fields:
+            i = swift_ident(f.name)
+            L.append(f"            self.{i} = {i.strip('`')}")
+        L.append("        }")
+        L.append("        public init(decoding data: Data) throws {")
+        if s.fields:
+            L.append("            var r = WireReader(data)")
+        for f in s.fields:
+            i = swift_ident(f.name)
+            if f.is_int:
+                call = f"try r.int({SWIFT_INT[f.type]}.self)"
+            elif f.type == "chars":
+                call = f"try r.chars({f.length})"
+            elif f.type == "bytes":
+                call = f"try r.fixed({f.length})"
+            else:
+                call = f"try r.blob({f.max})"
+            L.append(f"            self.{i} = {call}")
+        L.append("        }")
+        L.append("        public func encode() throws -> Data {")
+        L.append("            var w = WireWriter()" if s.fields else "            Data()")
+        for f in s.fields:
+            i = swift_ident(f.name)
+            if f.is_int:
+                L.append(f"            w.int(self.{i})")
+            elif f.type == "chars":
+                L.append(f"            try w.chars(self.{i}, {f.length})")
+            elif f.type == "bytes":
+                L.append(f"            try w.fixed(self.{i}, {f.length})")
+            else:
+                L.append(f"            try w.blob(self.{i}, {f.max})")
+        if s.fields:
+            L.append("            return w.data")
+        L.append("        }")
+        L.append("        /// Every field in wire order, with its schema name.")
+        L.append("        public var fieldValues: [(name: String, value: WireValue)] {")
+        if not s.fields:
+            L.append("            []")
+        else:
+            L.append("            [")
+            for f in s.fields:
+                i = swift_ident(f.name)
+                if f.is_int:
+                    v = f".int(Int64(self.{i}))" if f.type.startswith("i") else f".uint(UInt64(self.{i}))"
+                elif f.type == "chars":
+                    v = f".string(self.{i})"
+                else:
+                    v = f".bytes(self.{i})"
+                L.append(f'                ("{f.name}", {v}),')
+            L.append("            ]")
+        L.append("        }")
+        L.append("    }")
+        L.append("")
+
+    for s in proto.shapes.values():
+        if s.alias_of:
+            L.append(f"    public typealias {s.py_name} = {proto.shapes[s.alias_of].py_name}")
+    L.append("")
+
+    def table(var: str, role: str, doc: str):
+        L.append(f"    /// message type -> {doc}")
+        L.append(f"    public static let {var}: [Int: any WirePayload.Type] = [")
+        for m in proto.messages:
+            if role in m.shapes:
+                L.append(f"        MSG_{m.name.upper()}: {proto.shapes[m.shapes[role]].py_name}.self,")
+        L.append("    ]")
+
+    if proto.kind == "radio":
+        table("messages", "payload", "payload type")
+    else:
+        table("requests", "request", "request payload type")
+        table("responses", "response", "response payload type")
+        table("events", "event", "event payload type")
+    L.append("")
+    L.append("    /// Every codec, by schema shape name (for golden-vector tests and generic display).")
+    L.append("    public static let shapes: [String: any WirePayload.Type] = [")
+    for s in codec_shapes(proto):
+        L.append(f'        "{s.name}": {s.py_name}.self,')
+    L.append("    ]")
+    L.append("}")
+    L.append("")
+    return "\n".join(L)
+
+
 # --------------------------------------------------------------------------- vectors
 
 def gen_vectors(proto: Protocol) -> str:
@@ -630,6 +812,7 @@ def outputs() -> dict[Path, str]:
         files[ROOT / f"ground/spacenav_ground/proto/{proto.py_module}.py"] = gen_python(proto)
         files[ROOT / f"tests/vectors/{proto.name}.json"] = gen_vectors(proto)
         files[ROOT / f"tests/host/generated/golden_{p}.c"] = gen_c_golden(proto)
+        files[ROOT / f"ios/SpaceNavKit/Sources/SpaceNavKit/Generated/{swift_namespace(proto)}Msgs.swift"] = gen_swift(proto)
     return files
 
 

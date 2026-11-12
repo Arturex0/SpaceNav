@@ -35,6 +35,7 @@ Every radio and USB message is defined once, in `schema/radio.toml` and `schema/
 
 - C encoders/decoders: `common/proto/generated/`
 - Python classes: `ground/spacenav_ground/proto/radio_msgs.py`, `device_link_msgs.py`
+- Swift types for the iPhone app: `ios/SpaceNavKit/Sources/SpaceNavKit/Generated/` ([ios-app.md](ios-app.md))
 - Golden test vectors: `tests/vectors/*.json` and `tests/host/generated/golden_*.c`
 
 After editing a schema:
@@ -75,6 +76,12 @@ You should see `test_proto: all passed`, `test_radio: all passed` and `test_moti
 
 ```bash
 PYTHONPATH=ground:ground/tests python3 -m unittest discover -s ground/tests
+```
+
+**iPhone app tests** (macOS with Xcode). The Swift codecs against the same golden vectors, and the Swift decoder against the Python one on a damaged recording. See [ios-app.md](ios-app.md#tests):
+
+```bash
+swift test --package-path ios/SpaceNavKit
 ```
 
 **Firmware build with extra warnings.** Build normally ([setup.md](setup.md#2-build-the-firmware)). CMake's default flags don't include `-Wall`, so when you've changed C code, also compile those files with `-Wall -Wextra` (the commands used are in the build's `flags.make` files).

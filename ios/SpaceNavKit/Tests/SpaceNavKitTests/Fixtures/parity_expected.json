@@ -1,0 +1,37 @@
+{
+ "rejected": {
+  "bad_crc": 25,
+  "lora_crc": 19
+ },
+ "repeat_events": 7,
+ "telemetry": 289,
+ "telemetry_duplicates": 25,
+ "type_counts": {
+  "beacon": 9,
+  "event": 11,
+  "flight": 234,
+  "id": 1,
+  "status": 32,
+  "summary": 2
+ },
+ "vehicles": {
+  "1": {
+   "boot": 4,
+   "duplicates": 25,
+   "flight_state": 5,
+   "frame_interval_s": 5.9031909047905735,
+   "last_margin_db": 12.5,
+   "last_rssi_dbm": -110,
+   "last_rx_host_time": 1760000167.05,
+   "last_seq": 355,
+   "last_snr_db": -5.0,
+   "last_status_battery_mv": 8098,
+   "lost": 90,
+   "nonce": 305441741,
+   "reboots": 2,
+   "received": 264,
+   "rejected": {},
+   "unix_time_at_boot": 1759999400
+  }
+ }
+}
