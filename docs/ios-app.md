@@ -4,11 +4,11 @@ The iPhone app connects to the ground station over its Wi-Fi network, the same w
 
 | Works today | Coming |
 |---|---|
-| Finds ground stations on the network, or connects by address | Commands and modem settings (phase 3) |
-| Live vehicle dashboard: flight state, GPS, battery with time left, faults, link quality | Plots, map and recovery arrow (phase 4) |
-| Station status: clock, modem, GPS, recording, where to point, tracker | Tracker control (phase 5) |
-| Frame and event log | Recording and replay on the phone (phase 6) |
-| Reconnects by itself after a Wi-Fi dropout and catches up on what it missed | |
+| Finds ground stations on the network, or connects by address | Plots, map and recovery arrow (phase 4) |
+| Live vehicle dashboard: flight state, GPS, battery with time left, faults, link quality | Tracker control (phase 5) |
+| Commands to the rocket, including arming (slide to arm, off by default) | Recording and replay on the phone (phase 6) |
+| Station status, the modem's radio settings, the station's position, restarts | |
+| Frame and event log; reconnects by itself after a Wi-Fi dropout and catches up | |
 
 ## What you need
 
@@ -29,13 +29,43 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 open ios/SpaceNav.xcodeproj
 ```
 
-**On your iPhone:** connect it by cable, pick it at the top of the Xcode window, and in the SpaceNav target's **Signing & Capabilities** tab choose your **Team**. If Xcode says the bundle identifier is taken, change `space.spacenav.app` to something of your own. The first time, the phone asks you to trust the developer: Settings → General → VPN & Device Management.
+**On your iPhone:** see [Install it on your iPhone](#install-it-on-your-iphone) below.
 
 **From the command line** (simulator build, no signing):
 
 ```bash
 xcodebuild -project ios/SpaceNav.xcodeproj -scheme SpaceNav -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
 ```
+
+## Install it on your iPhone
+
+The app isn't on the App Store; you build it with Xcode and Xcode installs it on your phone. You need your iPhone, its USB cable, and an Apple ID. Do steps 1-4 once.
+
+1. **Add your Apple ID to Xcode.** Xcode → Settings… → **Accounts** → **+** → Apple Account, and sign in. A normal (free) Apple ID shows up as "*Your Name* (Personal Team)".
+2. **Connect the iPhone** by cable and unlock it. When it asks "Trust This Computer?", tap **Trust** and enter its passcode.
+3. **Turn on Developer Mode on the iPhone.** Settings → Privacy & Security → **Developer Mode** → on. The phone restarts; after it starts, unlock it and tap **Turn On**. (The Developer Mode switch only appears after the phone has been connected to a Mac running Xcode, so do step 2 first. If it still isn't there, open `ios/SpaceNav.xcodeproj` and pick the phone as in step 5; that makes it appear.)
+4. **Set up signing in the project.** Open the project:
+
+   ```bash
+   open ios/SpaceNav.xcodeproj
+   ```
+
+   In the left sidebar click **SpaceNav** (the blue project icon), then the **SpaceNav** target, then the **Signing & Capabilities** tab:
+   - leave **Automatically manage signing** ticked
+   - **Team:** pick your Personal Team
+   - **Bundle Identifier:** change `space.spacenav.app` to something only you use, such as `com.yourname.spacenav`. Every app identifier must be unique across all Apple developers, and Xcode shows a red error here until it is.
+
+5. **Run it on the phone.** At the top of the Xcode window, click the device name next to "SpaceNav" and choose your iPhone, then press **▶** (or ⌘R). The first time takes a few minutes while Xcode prepares the phone. The app opens on the phone when it's done.
+6. **Trust yourself as a developer (first time only).** If the phone says "Untrusted Developer", go to Settings → General → **VPN & Device Management**, tap your Apple ID under Developer App, and tap **Trust**. Then open SpaceNav from the home screen.
+7. When the app asks to **find devices on your local network**, tap **Allow**. Join **SpaceNav-GS** in the phone's Wi-Fi settings and connect (below).
+
+**After that:** to update the app after pulling new code, plug the phone in (or use Wi-Fi, below) and press ▶ again. Your settings are kept.
+
+**Without the cable:** with the phone plugged in once, open Window → **Devices and Simulators**, select the phone and tick **Connect via network**. From then on Xcode can install over Wi-Fi when the Mac and the phone are on the same network (not while the phone is on SpaceNav-GS and the Mac isn't).
+
+**With a free Apple ID** the installed app stops opening after **7 days**; press ▶ in Xcode again to renew it for another 7 days. A free account can also have at most 3 such apps on a phone. The paid **Apple Developer Program** (99 USD a year) makes installs last a year and lets you share the app with others through **TestFlight**. Nothing in the project needs to change for that, only the Team.
+
+Don't commit your Team and bundle identifier change if others use the repo with their own accounts; or do, if it's only you. Both are in `ios/SpaceNav.xcodeproj/project.pbxproj`.
 
 ### Local Network permission
 
@@ -49,13 +79,24 @@ Join **SpaceNav-GS** in the iPhone's Wi-Fi settings ([ground-station.md](ground-
 
 **Connecting.** The first screen lists the ground stations it finds on the network. Tap one, or type an address and press **Connect** (on SpaceNav-GS the station is `192.168.4.1`; the app remembers the last one). If the station can't be reached you get the reason and **Try again**.
 
-Once connected there are three tabs:
+Once connected there are four tabs:
 
 | Tab | Shows |
 |---|---|
 | **Vehicle** | The flight state in large letters and when the rocket was last heard (red after 10 s of silence), then position, flight values, system health (battery, faults, temperature, log space), link quality (signal, SNR, margin, lost frames) and, after landing, the recovery summary. With more than one vehicle, a picker at the top. |
-| **Station** | The station's name, whether you may command, its vehicle key, clock source, recording, connected clients; the modem and its radio counters; the station's GPS position; azimuth, elevation and range to the vehicle; the antenna tracker; notices such as reconnections. |
+| **Control** | Commands to the rocket: ping, request status or ID, locate buzzer on/off, save config, disarm, restart (asks first), beacon interval, sensor reset, switching the rocket's radio (asks first), or any command typed as for `spacenav command`. Then **Arm** (below), and a log of everything sent from this phone with the answer (OK, REFUSED_STATE…) and how many tries it took. Greyed out when this phone may only watch. |
+| **Station** | The station's name, whether you may command, its vehicle key, clock source, recording, connected clients; the modem and its radio counters; the station's GPS position; azimuth, elevation and range to the vehicle; the antenna tracker; notices such as reconnections. Below that, **modem controls** (the station's own modem: profile, auto-follow, TX power, reset counters, restart), **Station position…** (type it, or take this phone's location when the station has no GPS fix) and **Restart station service…**. |
 | **Log** | The last 500 frames received (newest first, with signal and a one-line summary), or the flight events. |
+
+### Arming
+
+Arming from the phone is protected three ways:
+
+1. **It's off on every phone until someone turns it on**: gear icon (top left) → **Allow arming on this phone**. It switches itself off again every time the app starts, so a phone handed to a helper can't arm.
+2. **The app checks before it lets you arm** and shows each reason it won't: not on the station's Wi-Fi, the station has no vehicle key or no modem, the rocket isn't in STANDBY, it doesn't report arm-ready (with the fault that blocks it, e.g. GPS), or its last STATUS is more than 5 s old.
+3. **You slide to arm**: drag the red knob all the way to the right. Letting go early cancels. Typing `arm` in the command box is refused.
+
+The station then does the two-step arming with the rocket (ARM_REQUEST, then ARM_CONFIRM with the rocket's token), and the rocket itself still refuses unless it's ready. The result appears in the log, and the arm control is replaced by "The vehicle is in ARMED". **Disarm** is always a single tap.
 
 A coloured bar at the top appears only when something needs attention: connecting, **reconnecting** (red: the Wi-Fi dropped; it keeps trying every 2 seconds and then fills in what it missed from the station's history), catching up on history, or **watch only** (you're not on SpaceNav-GS, so commands will be refused). **Disconnect** (top right) goes back to the first screen. The screen doesn't lock while you're connected.
 
@@ -75,7 +116,7 @@ It needs `websockets` (the repo's `.venv` has it, see [setup.md](setup.md)). Sto
 ios/
   SpaceNav.xcodeproj        the Xcode project (files in SpaceNav/ are picked up automatically)
   SpaceNav-Info.plist       the few Info.plist keys that can't be build settings (Bonjour, local networking)
-  SpaceNav/                 the app: SwiftUI screens (Connect, Vehicle, Station, Log)
+  SpaceNav/                 the app: SwiftUI screens (Connect, Vehicle, Control, Station, Log, App settings)
   SpaceNavKit/              a Swift package with everything that isn't UI
     Sources/SpaceNavKit/
       Generated/            radio and device link codecs, written by tools/protogen - don't edit
@@ -88,6 +129,7 @@ ios/
       StationSession.swift  what the screens show, kept up to date; reconnects (like StationSession in app/sessions.py)
       Formatting.swift      values to text (Fmt), like app/formatting.py
       Battery.swift         charge and time left from the voltage, like app/battery.py
+      ArmCheck.swift        the pre-arm checks
     Tests/
       SpaceNavKitTests/     the Swift tests, and Fixtures/ (the parity recording)
       make_parity_fixture.py  writes Fixtures/
@@ -113,6 +155,7 @@ They check:
 - **frames:** CRC-32, building and parsing frames, each rejection reason
 - **formatting and battery:** the same answers as the Python originals for the same inputs
 - **the station client:** against `fake_station.py` (the real server code): hello, history, live frames, a command answered by the fake rocket, refusals, and the station going away and coming back (skipped if no Python with `websockets` is found)
+- **control:** the pre-arm checks, arming through the station (the fake rocket goes to ARMED), refused commands in the log, modem requests, reading and changing station settings
 - **parity with Python:** a recording of a synthetic flight, damaged on purpose (lost frames, duplicates, bad CRCs, failed LoRa CRCs, reboots), goes through `VehicleCore`; every count and last value must equal what the Python core got
 
 To regenerate the parity recording and the Python results (after changing `core.py` or `ground/tests/sample_recording.py`):

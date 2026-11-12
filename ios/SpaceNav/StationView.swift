@@ -26,6 +26,7 @@ struct StationView: View {
             }
 
             modemSection
+            StationControlsSection(session: session)
 
             if let st = session.status {
                 gpsSection(st)

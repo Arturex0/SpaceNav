@@ -3,14 +3,14 @@
 Read this first if you are picking up the iPhone app work. Keep it current:
 update it at every milestone and before pausing.
 
-Last updated: 2026-11-12, end of phase 2.
+Last updated: 2026-11-12, end of phase 3.
 
 ## Context
 
 - Plan: [docs/ios-app-plan.md](../docs/ios-app-plan.md) (phases, screens, decisions). User docs: [docs/ios-app.md](../docs/ios-app.md).
 - Station protocol (what the app speaks): [docs/ground-station-service.md](../docs/ground-station-service.md#the-protocol). Reference client: `ground/spacenav_ground/station/client.py`, `station/protocol.py`; the desktop app's use of it: `ground/spacenav_ground/app/sessions.py` (StationSession).
 - Repo rules (from the user): commit and push to master after changes; update docs/ after major changes, written for newcomers. `tools/gs_sync.sh` only matters when ground/ Python code changes.
-- Defaults chosen without the user's answer (they can change them): iOS 17 minimum; bundle id `space.spacenav.app`; no signing team set (simulator builds need none); arming from the phone will be behind an off-by-default setting with slide-to-confirm; BLE direct link only on the roadmap.
+- Defaults chosen without the user's answer (they can change them): iOS 17 minimum; bundle id `space.spacenav.app`; no signing team set (simulator builds need none); arming DECIDED by the user: slide-to-arm behind 'Allow arming on this phone' (off by default, reset at every launch), blocked with reasons unless pre-checks pass (ArmCheck.swift); BLE direct link only on the roadmap.
 
 ## Toolchain notes
 
@@ -35,12 +35,20 @@ Last updated: 2026-11-12, end of phase 2.
 - CI ios job installs websockets so the station tests run there; not verified (no `gh` here).
 - Simulator screenshots lag one action behind - take a second screenshot to see the result of a tap.
 
-## Next: phase 3 (control)
+## Phase 3 (done)
 
-1. Commands screen/tab: vehicle picker, ping, status, id, locate on/off, camera on/off, beacon interval, disarm, reboot (`StationSession.command(vehicle:words:)`; words as in `ground/spacenav_ground/cli.py` `parse_command`). Show result_name and attempts; disable when `!mayCommand` with the reason.
-2. Arm: two-step through the station (`words: ["arm"]`; check what the station does with it in `station/server.py`), behind an off-by-default setting + slide-to-confirm.
-3. Modem settings (device requests: set_profile, set_tx_power, set_auto_follow, reset_stats, reboot), station settings read/write (`settings`), restart service (`station` action restart). Desktop equivalents: `app/panels/commands.py`, `app/panels/device.py`.
-4. Tests for any new kit logic against fake_station.py; bench test with the real FC (`locate on/off`).
+- Kit: `ArmCheck.swift` (pre-arm blockers), `StationSession.run(vehicle:words:)` / `perform(label:type:fields:)` / `noteLocally` with `commandLog`; JSONValue literals. `fake_station.py` now sends an arm-ready STATUS (GPS fix, 2S battery) and ARMED after arming.
+- App: `ControlView` (Control tab: command grid, vehicle settings, typed command, Arm section, log), `SlideToArm.swift` (SlideToConfirm), `AppSettingsView` (gear, top left; allowArming reset in `SpaceNavApp.init`), `StationControls.swift` (modem controls, station position with CoreLocation one-shot `PhoneLocation`, restart service). NSLocationWhenInUseUsageDescription added to the pbxproj build settings.
+- Tests: 22 pass (ControlTests: arm via station, refusals, set_profile, settings read/write, restart refused by the fake). The shared fake modem (ground/tests/fakes.py) doesn't implement SET_TX_POWER, so that's not covered by tests.
+- Verified in the simulator: against the fake station - ping, half slide springs back without sending, full slide arms (ARMED shown, control replaced by the blocker); against the real Pi - ping to vehicle 1 OK (1 attempt). The real rocket was NOT armed.
+- Known: catching up on a long station history (~50k records) takes a few seconds on the main actor and the Vehicle tab shows "No vehicle heard yet" meanwhile; decode history off the main actor (phase 4, plots will need it too).
+
+## Next: phase 4 (plots + map / recovery)
+
+1. Plots tab with Swift Charts: altitude (gps_alt, baro_alt), signal (rssi, snr), motion (vel_z, accel) from `VehicleModel.series`; time window picker; decimate to ~1000 points per series.
+2. Map / recovery: MapKit `Map` with the vehicle track (positions from status/flight/beacon - add a `track` series of lat/lon to VehicleModel), the station (status.gps or settings), the phone (CoreLocation); distance + bearing from the phone to the vehicle with a compass arrow (CLHeading, true heading). NSLocationWhenInUse is already declared.
+3. Move history ingest off the main actor (decode in StationClient's actor or a background task, then apply in batches).
+4. Desktop reference: `ground/spacenav_ground/app/panels/plots.py`.
 
 ## Original phase 2 plan (done)
 

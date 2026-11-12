@@ -66,6 +66,15 @@ public struct FrameRow: Sendable, Identifiable {
     public let summary: String
 }
 
+/// One line in the command log: something this phone asked for, and how it went.
+public struct CommandLogEntry: Sendable, Identifiable {
+    public let id: Int
+    public let t: Double
+    public let what: String
+    public var outcome: String?          // nil while waiting for the answer
+    public var ok: Bool?
+}
+
 public struct CommandResult: Sendable {
     public var result: Int
     public var resultName: String
@@ -102,6 +111,8 @@ public final class StationSession {
     public private(set) var rejected: [String: Int] = [:]
     public private(set) var notices: [String] = []
     public private(set) var historyLoaded = false
+    /// What this phone asked for (commands, modem and station requests), newest last.
+    public private(set) var commandLog: [CommandLogEntry] = []
     public private(set) var lastRecordTime: Double?
 
     public static let maxFrames = 500
@@ -282,6 +293,62 @@ public final class StationSession {
         return CommandResult(result: result, resultName: r["result_name"]?.string ?? Fmt.ackResultName(result),
                              data: r["data"]?.string.flatMap { Data(hexString: $0) } ?? Data(),
                              attempts: Int(r["attempts"]?.int64 ?? 0))
+    }
+
+    /// Sends a vehicle command and records it and its answer in `commandLog`.
+    @discardableResult
+    public func run(vehicle: Int, words: [String]) async -> CommandResult? {
+        let id = logStart("vehicle \(vehicle): \(words.joined(separator: " "))")
+        do {
+            let r = try await command(vehicle: vehicle, words: words)
+            let tries = r.attempts == 1 ? "1 attempt" : "\(r.attempts) attempts"
+            logEnd(id, "\(r.resultName) (\(tries))" + (r.data.isEmpty ? "" : ", data \(r.data.hexString)"), r.ok)
+            return r
+        } catch {
+            logEnd(id, Self.describe(error), false)
+            return nil
+        }
+    }
+
+    /// Any other request (device, settings, station, tracker), logged under `label`.
+    @discardableResult
+    public func perform(_ label: String, _ type: String, _ fields: [String: JSONValue] = [:]) async -> JSONValue? {
+        let id = logStart(label)
+        do {
+            let r = try await request(type, fields)
+            logEnd(id, "done", true)
+            return r
+        } catch {
+            logEnd(id, Self.describe(error), false)
+            return nil
+        }
+    }
+
+    /// A line in the command log for something the app itself refused to send.
+    public func noteLocally(_ text: String) {
+        logEnd(logStart(text), "not sent", false)
+    }
+
+    public static func describe(_ error: Error) -> String {
+        guard let e = error as? StationError else { return error.localizedDescription }
+        switch e.kind {
+        case StationError.notAllowed: return "refused: this phone may only watch (join SpaceNav-GS)"
+        case StationError.timeout: return "no answer from the vehicle - \(e.message)"
+        default: return e.message
+        }
+    }
+
+    private func logStart(_ what: String) -> Int {
+        rowId += 1
+        commandLog.append(CommandLogEntry(id: rowId, t: Date().timeIntervalSince1970, what: what))
+        if commandLog.count > 200 { commandLog.removeFirst() }
+        return rowId
+    }
+
+    private func logEnd(_ id: Int, _ outcome: String, _ ok: Bool) {
+        guard let i = commandLog.lastIndex(where: { $0.id == id }) else { return }
+        commandLog[i].outcome = outcome
+        commandLog[i].ok = ok
     }
 
     public func device(_ request: String, _ fields: [String: JSONValue] = [:]) async throws -> JSONValue? {

@@ -6,8 +6,10 @@ the simulator without hardware).
     python3 ios/SpaceNavKit/Tests/fake_station.py [--port 8765] [--interval 0.2]
 
 Prints "PORT <n>" once it listens (port 0 = any free port), then sends a
-STATUS frame from vehicle 1 every --interval seconds. Commands are signed by
-the station and answered by the fake vehicle (ping -> OK, arm -> two-step).
+STATUS frame from vehicle 1 every --interval seconds (arm-ready, on a pad,
+ARMED once armed). Commands are signed by the station and answered by the
+fake vehicle (ping -> OK, arm -> two-step). Station settings are kept in a
+temporary folder; "restart" isn't available (not running as a service).
 Stops when stdin closes (so a test that dies takes it along) or on Ctrl-C.
 Needs `websockets` (the repo's .venv has it).
 """
@@ -23,8 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "ground"), str(ROOT / "ground/tests")]
 
-from fakes import FakeDevice, FakeVehicle, wire_vehicle             # noqa: E402
+from fakes import FakeDevice, FakeVehicle, downlink, wire_vehicle   # noqa: E402
 from spacenav_ground.device_link import DeviceLink, MemoryTransport  # noqa: E402
+from spacenav_ground.proto import radio_msgs as rl                   # noqa: E402
 from spacenav_ground.station.server import Station                  # noqa: E402
 
 KEY = bytes(range(32))
@@ -66,9 +69,20 @@ async def main() -> None:
         await asyncio.sleep(0.05)
     print(f"PORT {port}", flush=True)
 
+    def status_frame() -> bytes:
+        # An arm-ready rocket on a pad, with a GPS fix and a 2S battery.
+        # After a successful arm it reports ARMED.
+        vehicle.seq += 1
+        state = rl.FlightState.ARMED if vehicle.armed else rl.FlightState.STANDBY
+        msg = rl.StatusMsg(battery_mv=8100, lat=353466000, lon=-1178089000, gps_alt=62000,
+                           gps_fix_sats=(2 << 5) | 9, baro_alt=0, temperature=21, log_free_pct=93,
+                           sys_flags=rl.SysFlags.LOGGING | rl.SysFlags.ARM_READY,
+                           session_nonce=vehicle.nonce, uplink_rssi=-32768)
+        return downlink(vehicle.vehicle_id, msg, seq=vehicle.seq, state=state)
+
     async def frames():
         while True:
-            await device.emit_frame(vehicle.status_frame())
+            await device.emit_frame(status_frame())
             await asyncio.sleep(args.interval)
 
     async def stdin_closed():

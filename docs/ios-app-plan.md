@@ -1,6 +1,6 @@
 # iPhone app (SpaceNav for iOS) - plan
 
-Status: **phases 0-2 done** (monitoring through the station works), phase 3 next (see [ios/HANDOFF.md](../ios/HANDOFF.md) for the live state of the work).
+Status: **phases 0-3 done** (monitoring and control through the station work), phase 4 next (see [ios/HANDOFF.md](../ios/HANDOFF.md) for the live state of the work).
 
 ## Summary
 
@@ -70,7 +70,7 @@ The station forwards `rx_frame` records raw (hex), so the phone decodes them wit
 
 - **Minimum iOS 17.**
 - **Signing:** builds for the simulator need none; installing on a phone needs your Apple ID team chosen in Xcode (free: installs expire after 7 days; paid: TestFlight / 1 year).
-- **Arming from the phone:** possible, behind a setting that is off by default, with slide-to-confirm.
+- **Arming from the phone (decided 2026-11-12):** a slide-to-arm control behind "Allow arming on this phone" (off by default, and off again at every app start); arming is blocked, with the reasons shown, unless the vehicle is in STANDBY, arm-ready, heard within 5 s, and this phone may command.
 - **BLE direct link:** kept on the roadmap, not started.
 
 ## Screens

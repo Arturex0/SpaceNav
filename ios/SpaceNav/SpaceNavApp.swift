@@ -7,6 +7,10 @@ import SpaceNavKit
 
 @main
 struct SpaceNavApp: App {
+    init() {
+        AppSettings.resetForLaunch()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -50,6 +54,11 @@ struct MainView: View {
                 }
                 .tabItem { Label("Vehicle", systemImage: "location.north.circle") }
                 NavigationStack {
+                    ControlView(session: session, vehicleId: $vehicleId)
+                        .toolbar { toolbar }
+                }
+                .tabItem { Label("Control", systemImage: "paperplane") }
+                NavigationStack {
                     StationView(session: session, vehicleId: vehicleId)
                         .toolbar { toolbar }
                 }
@@ -61,14 +70,21 @@ struct MainView: View {
                 .tabItem { Label("Log", systemImage: "list.bullet.rectangle") }
             }
             .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(session: session) }
+            .sheet(isPresented: $showSettings) { AppSettingsView() }
             // A flight is watched with the phone in hand: don't let it lock.
             .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         }
     }
 
+    @State private var showSettings = false
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                .accessibilityLabel("App settings")
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Button("Disconnect", role: .destructive, action: disconnect)
         }
