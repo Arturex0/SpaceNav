@@ -87,11 +87,11 @@ struct TrackerView: View {
                         Text(String(format: "Points at %.1f° %@, %.1f° up", p.azimuth, Geo.compassPoint(p.azimuth), p.elevation.noNegativeZero))
                             .font(.subheadline.weight(.medium))
                     }
-                    if t.hasFault, let f = t.fault {
-                        Text(f.explanation).font(.footnote).foregroundStyle(.red)
-                    } else if t.moving, let az = t.azSpeed, let el = t.elSpeed {
-                        Text(String(format: "Moving %.1f°/s az, %.1f°/s tilt", az, el)).font(.footnote).foregroundStyle(.secondary)
-                    }
+                    // Always one line, so nothing below jumps when it starts or stops moving.
+                    Text(detailLine(t))
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(t.hasFault ? Color.red : Color.secondary)
+                        .lineLimit(2, reservesSpace: t.hasFault)
                 }
                 Spacer(minLength: 0)
             }
@@ -103,10 +103,13 @@ struct TrackerView: View {
                 if t.follow != nil { Chip("Following", on: true, tint: .blue) }
             }
             Row("Mount", String(format: "az %.2f° · tilt %.2f°", t.az ?? 0, t.el ?? 0))
-            if t.moving {
-                Row("Target", String(format: "az %.2f° · tilt %.2f°", t.azTarget ?? 0, t.elTarget ?? 0))
-            }
+            Row("Target", String(format: "az %.2f° · tilt %.2f°", t.azTarget ?? 0, t.elTarget ?? 0))
         }
+    }
+
+    private func detailLine(_ t: TrackerModel) -> String {
+        if t.hasFault, let f = t.fault { return f.explanation }
+        return String(format: "Speed %.1f°/s az · %.1f°/s tilt", abs(t.azSpeed ?? 0), abs(t.elSpeed ?? 0))
     }
 
     private func stateTint(_ t: TrackerModel) -> Color {
@@ -131,11 +134,14 @@ struct TrackerView: View {
                     }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule)
                 }
+                // One row whatever following is doing, so the list doesn't jump.
                 if !t.followNote.isEmpty {
-                    Label(t.followNote, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                    Row("Aiming at", t.followNote, .orange)
                 } else if let az = t.aimAzimuth, let el = t.aimElevation {
                     Row("Aiming at", String(format: "%.1f° %@, %.1f° up", az, Geo.compassPoint(az), el)
                         + (t.aimRange.map { ", \(Geo.formatDistance($0)) away" } ?? ""))
+                } else {
+                    Row("Aiming at", Fmt.dash)
                 }
             } else {
                 CommandTile(label: "Follow vehicle \(vid)", icon: "scope", busy: busy.contains("Follow"), wide: true) {
@@ -235,17 +241,12 @@ struct TrackerView: View {
 
     private func setupSection(_ t: TrackerModel) -> some View {
         Section {
-            // An explicit action, not a switch: the tracker's state arrives
-            // with a delay, and the button always says what it will do.
-            if t.enabled {
-                ActionRow(title: "Turn motors off", icon: "bolt.slash", busy: busy.contains("Motors off")) {
-                    act("Motors off", ["action": "enable", "enabled": false], success: "Motors off - it can be turned by hand")
-                }
-            } else {
-                ActionRow(title: t.hasFault ? "Turn motors on (clears the fault)" : "Turn motors on", icon: "bolt.fill",
-                          busy: busy.contains("Motors on")) {
-                    act("Motors on", ["action": "enable", "enabled": true], success: t.hasFault ? "Motors on, fault cleared" : "Motors on")
-                }
+            Toggle(isOn: Binding(get: { t.enabled }, set: { on in
+                Haptics.select()
+                act(on ? "Motors on" : "Motors off", ["action": "enable", "enabled": .bool(on)],
+                    success: on ? "Motors on" + (t.hasFault ? ", fault cleared" : "") : "Motors off - it can be turned by hand")
+            })) {
+                Label(t.hasFault ? "Motors (on clears the fault)" : "Motors", systemImage: "bolt")
             }
             ActionRow(title: "Home elevation", icon: "house", busy: busy.contains("Home")) {
                 act("Home", ["action": "home"], success: "Homing - it finds the switch, then stops")

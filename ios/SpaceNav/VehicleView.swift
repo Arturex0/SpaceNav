@@ -147,7 +147,6 @@ struct VehicleView: View {
                 s.lossRatio > 0.2 ? .orange : nil)
             Row("Duplicates", "\(s.duplicates)")
             if s.reboots > 0 { Row("Reboots seen", "\(s.reboots)", .orange) }
-            ActionRow(title: "Plot signal and altitude", icon: "chart.xyaxis.line") { show(.plots) }
             NavigationLink { LogView(session: session) } label: {
                 Label("Frames and events", systemImage: "list.bullet.rectangle")
             }

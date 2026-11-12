@@ -68,9 +68,12 @@ Last updated: 2026-11-12, end of phase 5.
 
 - Kit: `Tracker.swift` (TrackerModel from tracker_status/snapshot JSON; `skyDirection` = inverse of station mount_angles; TrackerFault.explanation). `StationSession.trackerModel` is STORED and only reassigned when it changes (the station sends 10 Hz, mostly identical; re-rendering the screen 10x/s made taps unreliable). Tracker reply snapshots are NOT absorbed (they're taken before the tracker reports the new state -> stale flicker). `settings` cached + `refreshSettings()`; `trackerNorth`.
 - fake_station.py: `MovingTracker` (subclass of ground/tests/test_tracker.py FakeTracker) moves at 30/20 °/s, handles relative jogs, home, stop/E-stop, enable, set_position.
-- App: `TrackerView` (status dial + chips, follow, jog step picker + 4 tiles, point at direction / at vehicle, setup: explicit "Turn motors on/off" buttons (not a Toggle: remote state lags), home, calibrate north with phone compass (`LocationTracker.headingAccuracy`), restart). Stop + EMERGENCY STOP pinned in a bottom bar; `toaster.bottomInset = 72` so toasts never cover them. `TrackerSummary` row at the top of the Station tab links to it.
+- App: `TrackerView` (status dial + chips, follow, jog step picker + 4 tiles, point at direction / at vehicle, setup: Motors Toggle (the user prefers a toggle; an earlier 'toggle bug' was the user tapping it by hand), home, calibrate north with phone compass (`LocationTracker.headingAccuracy`), restart). Stop + EMERGENCY STOP pinned in a bottom bar; `toaster.bottomInset = 72` so toasts never cover them. `TrackerSummary` row at the top of the Station tab links to it.
 - Tests: 31 pass (TrackerModelTests, TrackerControlTests with 10 s waits - the ingest perf test loads the main actor in parallel).
 - Verified in the simulator: fake tracker (jog 2x45° -> az 90°, E-stop -> FAULT with reason, motors on clears it); real Pi tracker shown read-only (IDLE, az 24.47°, tilt -90°, 204.5° SW). The real tracker was NOT moved. Compass calibration needs a real phone.
+
+- UX rule from the user: never show/hide rows on fast-changing state (the tracker's Target row and speed line flashed at 10 Hz while following). Keep rows permanent and change only values.
+- Removed the "Plot signal and altitude" link from Vehicle (user: unnecessary).
 
 ## Next: phase 6 (recording, replay, polish)
 
