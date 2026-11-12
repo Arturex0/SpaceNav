@@ -32,3 +32,7 @@ qlmanage -t -s 2000 -o /tmp docs/brand/drafts.svg
 | 4 · Daylight | A light icon: orange rocket, blue signal on white |
 | 5 · Fan | The signal as a bold fan, rocket in front (too close to the RSS feed icon) |
 | 6 · Glass | Pure with an iOS 26 Liquid Glass feel: light from above, glass-like waves |
+
+## Other styles (third round)
+
+`styles.png`: eight directions that aren't based on Beacon (`style-*.svg`, drawn by `make_styles.py`): Orbit, North Star, Horizon, Monogram, Pin, Scope, Dish, Constellation.
