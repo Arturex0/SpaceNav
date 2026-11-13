@@ -10,6 +10,7 @@ SpaceNav is a rocket flight computer plus the ground equipment that talks to it 
 | Check that a flight computer and a modem work together, step by step | [bench-test.md](bench-test.md) |
 | Watch a flight and command the rocket in a window with live plots | [app.md](app.md) |
 | Build and run the iPhone app, or see its plan | [ios-app.md](ios-app.md), [ios-app-plan.md](ios-app-plan.md) |
+| Read the design proposal for the flight computer's navigation (sensor fusion, attitude, GPS, telemetry) | [navigation-plan.md](navigation-plan.md) |
 | See the logo drafts | [brand/README.md](brand/README.md) |
 | Use the `spacenav` command (monitor telemetry, send commands, replay logs) | [spacenav-cli.md](spacenav-cli.md) |
 | Connect to the ground station Pi, its Wi-Fi network, update its software | [ground-station.md](ground-station.md) |
@@ -78,7 +79,7 @@ There are four firmwares, built from this one repository:
 
 ## Current limitations
 
-- **No vertical speed yet.** Barometric altitude above the pad is measured (MS5611), but vertical speed waits for the navigation filter and always reads "unknown".
+- **No vertical speed yet.** Barometric altitude above the pad is measured (MS5611), but vertical speed waits for the navigation filter ([navigation-plan.md](navigation-plan.md)) and always reads "unknown".
 - **No low-battery warning yet.** The battery voltage is measured and sent, but nothing acts on it: there's no fault for a low battery, and the recovery beacon doesn't slow down to save power.
 - **Attitude isn't sent yet.** The BNO055 runs in raw-sensor mode on purpose: its built-in fusion wasn't designed for rocket flight. The attitude fields stay at "unknown" (all zeros) until an onboard filter, such as a Kalman filter, exists.
 - **No automatic launch, apogee or landing detection yet.** Flight states change only when you arm or disarm over the radio, or force them with the bench-only `MODE` console command.
