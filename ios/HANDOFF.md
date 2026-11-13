@@ -79,6 +79,10 @@ Last updated: 2026-11-12, end of phase 5.
 
 - docs/brand: rounds 1-4 (drafts, beacons, styles, palettes; generators make_*.py; galleries rendered with `qlmanage -t -s 2000`). User favourites: Beacon "Pure", "Glass", "Ping"; round 4 shows them in 6 palettes. CHOSEN: Pure · Midnight, installed as AppIcon.png (single 1024 px; dark/tinted variants and an Icon Composer layered version not made yet - optional polish).
 
+## Altitude frames (done, 2026-11-12)
+
+- Radio 1.2: STATUS has `padPressure` / `padGpsAlt`. `VehicleModel.padGpsAltM` / `padPressurePa`, `gpsAbovePad()`, `baroAboveSea()`; series `gps_agl`, `baro_msl`. PlotsView `Kind` now holds `lines` (multi-line cards): "Altitude above pad" (baro dashed + GPS) and "Altitude above sea level". Builds; not yet looked at in the simulator with live data.
+
 ## Next: phase 6 (recording, replay, polish)
 
 1. Record the session on the phone (append station records to a .jsonl in Documents, like the desktop app's Record box), list recordings, share (ShareLink), delete.
