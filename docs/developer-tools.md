@@ -54,7 +54,7 @@ Never edit generated files by hand: the next run overwrites them.
 
 ### Adding a field or a message
 
-1. **Add it to the schema.** Within the current major version, only *append* fields to the end of a message, and only add new message types. Removing, reordering or resizing anything needs a major version bump (`major` in the schema's `[protocol]` table). Field types: `u8 i8 u16 i16 u32 i32 u64 i64`, `chars` (fixed text), `bytes` (fixed bytes), `blob` (length-prefixed bytes).
+1. **Add it to the schema.** Within the current major version, only *append* fields to the end of a message, and only add new message types. Removing, reordering or resizing anything needs a major version bump (`major` in the schema's `[protocol]` table). When you append a field, bump `minor` and mark the field `since = <that minor>` (integer fields only): payloads from older senders, and old recordings, then still decode, with that field at its `unknown` value. Field types: `u8 i8 u16 i16 u32 i32 u64 i64`, `chars` (fixed text), `bytes` (fixed bytes), `blob` (length-prefixed bytes).
 2. Run the generator.
 3. Fill in the field where the message is built (e.g. `firmware/flight/telemetry.c`) and use it where it's read (e.g. `ground/spacenav_ground/core.py`).
 4. Run all the tests below.

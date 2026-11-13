@@ -19,6 +19,7 @@ Each line of a log is a comma-separated record tagged by its first field:
 | `RESET` | `timestamp_us, sensor` (a sensor reset from the console or by radio) |
 | `BATT` | `timestamp_us, battery_mV` (10 times a second; `0` = no battery connected) |
 | `BARO` | `timestamp_us, pressure_Pa, temp °C, altitude_m` (about 50 times a second; altitude is above the pad reference, see [console.md](console.md#baro-barometer)) |
+| `PAD` | `timestamp_us, pressure_Pa, gps_alt_m` (once, when the pad reference freezes at arming; `nan` if there was no GPS fix yet) |
 
 ## Setting up the analysis scripts (once)
 

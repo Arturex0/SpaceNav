@@ -143,7 +143,8 @@ def message_summary(msg) -> str:
         faults = ",".join(fault_names(msg.faults)) or "none"
         return (f"faults {faults}, gps {fix}/{sats} sats, temp {fmt(temperature_c(msg.temperature), '{}', '°C')}, "
                 f"log free {msg.log_free_pct if msg.log_free_pct != 255 else DASH}%, "
-                f"battery {fmt(battery_v(msg.battery_mv), '{:.2f}', 'V')}")
+                f"battery {fmt(battery_v(msg.battery_mv), '{:.2f}', 'V')}, "
+                f"pad {fmt(cm_to_m(msg.pad_gps_alt), '{:.1f}', 'm MSL')}")
     if isinstance(msg, rl.FlightMsg):
         return (f"alt {fmt(cm_to_m(msg.gps_alt), '{:.1f}', 'm')} (gps) / {fmt(cm_to_m(msg.baro_alt), '{:.1f}', 'm')} (baro), "
                 f"accel {fmt(centi_g_to_g(msg.accel_axial), '{:.2f}', 'g')}, battery {fmt(battery_v(msg.battery_mv), '{:.2f}', 'V')}, "

@@ -77,6 +77,10 @@ class Reader:
     def _int(self, kind: str, size: int) -> int:
         return struct.unpack(_FORMATS[kind], self._take(size))[0]
 
+    def at_end(self) -> bool:
+        """No bytes left - an older sender stopped before the appended fields."""
+        return self._pos >= len(self._data)
+
     def u8(self) -> int: return self._int("u8", 1)
     def i8(self) -> int: return self._int("i8", 1)
     def u16(self) -> int: return self._int("u16", 2)

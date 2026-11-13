@@ -15,6 +15,8 @@ public struct Series: Sendable, Equatable {
     /// Trimmed in batches of this many, so adding a point stays O(1).
     static let slack = 2_000
 
+    public init() {}
+
     mutating func add(_ time: Double, _ value: Double?) {
         guard let value, value.isFinite else { return }
         t.append(time)
@@ -44,9 +46,26 @@ public struct VehicleModel: Sendable {
     public var lastHeard: Double?
     public var state: Int?
     public var stats = LinkStats()
-    /// "battery" (V), "gps_alt", "baro_alt" (m), "rssi" (dBm), "snr", "margin" (dB), "vel_z" (m/s),
-    /// "accel" (g), "temperature" (°C)
+    /// "battery" (V), "gps_alt", "baro_alt", "gps_agl", "baro_msl" (m), "rssi" (dBm), "snr",
+    /// "margin" (dB), "vel_z" (m/s), "accel" (g), "temperature" (°C). The vehicle sends GPS above sea
+    /// level and the barometer above the pad; gps_agl / baro_msl are the other frame of each, from the
+    /// pad's GPS height in STATUS (radio 1.2) - none until one arrives.
     public var series: [String: Series] = [:]
+    /// The pad's averaged GPS altitude (m MSL) and reference pressure (Pa), from the latest STATUS.
+    public var padGpsAltM: Double?
+    public var padPressurePa: Int?
+
+    /// GPS altitude above the pad, m.
+    public func gpsAbovePad(_ gpsAltCm: Int32) -> Double? {
+        guard let a = Fmt.cmToM(gpsAltCm), let pad = padGpsAltM else { return nil }
+        return a - pad
+    }
+
+    /// Barometric altitude above sea level (pad GPS height + baro above pad), m.
+    public func baroAboveSea(_ baroAltCm: Int32) -> Double? {
+        guard let a = Fmt.cmToM(baroAltCm), let pad = padGpsAltM else { return nil }
+        return pad + a
+    }
     /// GPS positions with a fix, oldest first.
     public var track: [TrackPoint] = []
     public static let maxTrack = 20_000
@@ -319,19 +338,26 @@ public final class StationSession {
         let pos = PositionFix(tel.message)
         switch tel.message {
         case let m as Radio.StatusMsg:
+            vs[id]!.padGpsAltM = Fmt.cmToM(m.padGpsAlt)
+            vs[id]!.padPressurePa = m.padPressure == 0 ? nil : Int(m.padPressure)
             add("battery", Fmt.batteryV(m.batteryMv))
             add("gps_alt", Fmt.cmToM(m.gpsAlt))
+            add("gps_agl", vs[id]!.gpsAbovePad(m.gpsAlt))
             add("baro_alt", Fmt.cmToM(m.baroAlt))
+            add("baro_msl", vs[id]!.baroAboveSea(m.baroAlt))
             add("temperature", Fmt.temperatureC(m.temperature).map(Double.init))
         case let m as Radio.FlightMsg:
             add("battery", Fmt.batteryV(m.batteryMv))
             add("gps_alt", Fmt.cmToM(m.gpsAlt))
+            add("gps_agl", vs[id]!.gpsAbovePad(m.gpsAlt))
             add("baro_alt", Fmt.cmToM(m.baroAlt))
+            add("baro_msl", vs[id]!.baroAboveSea(m.baroAlt))
             add("vel_z", Fmt.dmsToMs(m.velZ))
             add("accel", Fmt.centiGToG(m.accelAxial))
         case let m as Radio.BeaconMsg:
             add("battery", Fmt.batteryV(m.batteryMv))
             add("gps_alt", Fmt.cmToM(m.gpsAlt))
+            add("gps_agl", vs[id]!.gpsAbovePad(m.gpsAlt))
         default:
             break
         }

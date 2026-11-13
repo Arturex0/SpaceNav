@@ -8,7 +8,7 @@ from enum import IntEnum, IntFlag
 from ._wire import Reader, Writer
 
 PROTO_MAJOR = 1
-PROTO_MINOR = 1
+PROTO_MINOR = 2
 
 
 class FlightState(IntEnum):
@@ -367,7 +367,7 @@ class StatusMsg:
     """status - down, type 0x01"""
 
     MIN_SIZE = 41
-    MAX_SIZE = 41
+    MAX_SIZE = 49
 
     battery_mv: int = 0  # mV; unknown = 0
     faults: int = 0
@@ -385,6 +385,8 @@ class StatusMsg:
     uplink_snr_q4: int = 0  # 0.25 dB
     radio_tx_failures: int = 0
     radio_rx_crc_errors: int = 0
+    pad_pressure: int = 0  # Pa; unknown = 0; barometer reference pressure that baro_alt is measured from; since 1.2: absent from older senders, decoded as unknown
+    pad_gps_alt: int = 0  # cm MSL; unknown = INT32_MIN; averaged GPS altitude of the pad; since 1.2: absent from older senders, decoded as unknown
 
     def encode(self) -> bytes:
         w = Writer()
@@ -404,12 +406,14 @@ class StatusMsg:
         w.i8(self.uplink_snr_q4)
         w.u16(self.radio_tx_failures)
         w.u16(self.radio_rx_crc_errors)
+        w.u32(self.pad_pressure)
+        w.i32(self.pad_gps_alt)
         return w.getvalue()
 
     @classmethod
     def decode(cls, data: bytes) -> "StatusMsg":
         r = Reader(data)
-        return cls(
+        v = dict(
             battery_mv=r.u16(),
             faults=r.u32(),
             lat=r.i32(),
@@ -427,6 +431,11 @@ class StatusMsg:
             radio_tx_failures=r.u16(),
             radio_rx_crc_errors=r.u16(),
         )
+        if r.at_end():  # an older 1.1 sender: the rest decodes as unknown
+            return cls(**v, pad_pressure=0, pad_gps_alt=-2147483648)
+        v["pad_pressure"] = r.u32()
+        v["pad_gps_alt"] = r.i32()
+        return cls(**v)
 
 
 @dataclass

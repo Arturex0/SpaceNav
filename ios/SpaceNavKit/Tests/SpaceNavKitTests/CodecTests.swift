@@ -60,6 +60,15 @@ func matches(_ value: WireValue, _ json: JSONValue) -> Bool {
         // A longer payload (a newer minor version appended fields) is accepted.
         #expect(try Radio.StatusMsg(decoding: full + Data([1, 2, 3])) == Radio.StatusMsg())
     }
+
+    @Test func olderMinorPayload() throws {
+        // A 1.1 sender's STATUS stops before the 1.2 pad fields: they decode as unknown.
+        let full = try Radio.StatusMsg(baroAlt: 1234, padPressure: 84200, padGpsAlt: 156000).encode()
+        let old = try Radio.StatusMsg(decoding: full.prefix(Radio.StatusMsg.minSize))
+        #expect(old.baroAlt == 1234 && old.padPressure == 0 && old.padGpsAlt == Int32.min)
+        #expect(try Radio.StatusMsg(decoding: full).padGpsAlt == 156000)
+        #expect(throws: WireError.self) { try Radio.StatusMsg(decoding: full.prefix(Radio.StatusMsg.minSize + 2)) }
+    }
 }
 
 @Suite struct FrameChecks {

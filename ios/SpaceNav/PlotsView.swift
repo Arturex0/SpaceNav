@@ -1,6 +1,7 @@
 // Live plots of the selected vehicle (Swift Charts), mirroring the desktop
 // app's plots (app/panels/plots.py). One card per quantity, so every chart has
-// one unit and one honest scale; cards without data are hidden. Dragging on
+// one unit and one honest scale; altitude has one card per frame (above the
+// pad, above sea level), each with both sensors. Cards without data are hidden. Dragging on
 // any chart scrubs all of them to the same moment.
 
 import Charts
@@ -26,21 +27,45 @@ struct PlotsView: View {
         }
     }
 
-    /// One plotted quantity.
+    /// One line on a chart: a series and how it's drawn.
+    struct Line {
+        let series: String       // VehicleModel.series name
+        let label: String        // legend name; "" for a single-line card
+        let color: Color
+        var dashed = false
+    }
+
+    /// One plotted quantity: one card, one unit, one or more lines.
     struct Kind: Identifiable {
-        let id: String           // series name
+        let id: String
         let title: String
         let unit: String
         let digits: Int
-        let color: Color
+        let lines: [Line]
         var guides: [(Double, String)] = []
+
+        init(id: String, title: String, unit: String, digits: Int, color: Color, guides: [(Double, String)] = []) {
+            self.init(id: id, title: title, unit: unit, digits: digits,
+                      lines: [Line(series: id, label: "", color: color)], guides: guides)
+        }
+
+        init(id: String, title: String, unit: String, digits: Int, lines: [Line], guides: [(Double, String)] = []) {
+            self.id = id; self.title = title; self.unit = unit; self.digits = digits
+            self.lines = lines; self.guides = guides
+        }
     }
 
+    // GPS teal and baro blue in both altitude cards; baro dashed so they
+    // differ without colour too.
     static let kinds: [Kind] = [
-        Kind(id: "baro_alt", title: "Altitude above pad", unit: "m", digits: 1, color: .blue),
+        Kind(id: "alt_agl", title: "Altitude above pad", unit: "m", digits: 1, lines: [
+            Line(series: "baro_alt", label: "Baro", color: .blue, dashed: true),
+            Line(series: "gps_agl", label: "GPS", color: .teal)]),
         Kind(id: "vel_z", title: "Vertical speed", unit: "m/s", digits: 1, color: .green),
         Kind(id: "accel", title: "Axial acceleration", unit: "g", digits: 2, color: .purple),
-        Kind(id: "gps_alt", title: "GPS altitude (sea level)", unit: "m", digits: 1, color: .teal),
+        Kind(id: "alt_msl", title: "Altitude above sea level", unit: "m", digits: 1, lines: [
+            Line(series: "gps_alt", label: "GPS", color: .teal),
+            Line(series: "baro_msl", label: "Baro + pad GPS", color: .blue, dashed: true)]),
         Kind(id: "margin", title: "Link margin", unit: "dB", digits: 1, color: .mint,
              guides: [(10, "comfortable"), (3, "marginal"), (0, "frames lost")]),
         Kind(id: "rssi", title: "Signal strength", unit: "dBm", digits: 0, color: .indigo),
@@ -55,12 +80,13 @@ struct PlotsView: View {
             if let id = vid, let v = session.vehicles[id] {
                 let end = latestTime(v)
                 let start = window == .all ? nil : end.map { $0 - Double(window.rawValue) }
-                let cards = Self.kinds.filter { !(v.series[$0.id]?.isEmpty ?? true) }
+                let cards = Self.kinds.filter { k in k.lines.contains { !(v.series[$0.series]?.isEmpty ?? true) } }
                 ScrollView {
                     LazyVStack(spacing: 14) {
                         controls
                         ForEach(cards) { kind in
-                            PlotCard(kind: kind, series: v.series[kind.id]!, start: start, scrub: $scrub)
+                            PlotCard(kind: kind, series: kind.lines.map { v.series[$0.series] ?? Series() },
+                                     start: start, scrub: $scrub)
                         }
                         if cards.isEmpty {
                             ContentUnavailableView("Nothing to plot yet", systemImage: "chart.xyaxis.line")
@@ -105,26 +131,40 @@ struct PlotsView: View {
     }
 }
 
-/// One chart: title, the latest (or scrubbed) value large, then the line.
+/// One chart: title, the latest (or scrubbed) value large, then the line(s).
+/// With several lines, a legend row gives each one's value.
 struct PlotCard: View {
     let kind: PlotsView.Kind
-    let series: Series
+    let series: [Series]         // one per kind.lines entry
     let start: Double?
     @Binding var scrub: Date?
 
     var body: some View {
-        let points = visiblePoints()
-        let shown = scrubbedValue(points) ?? series.v.last
+        let points = series.map(visiblePoints)
+        let shown = points.indices.map { scrubbedValue(points[$0]) ?? series[$0].v.last }
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Label(kind.title, systemImage: "circle.fill")
-                    .labelStyle(TitleDotStyle(color: kind.color))
+                    .labelStyle(TitleDotStyle(color: kind.lines[0].color))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Text(shown.map { String(format: "%.\(kind.digits)f", $0) } ?? Fmt.dash)
+                Text(shown[0].map { String(format: "%.\(kind.digits)f", $0) } ?? Fmt.dash)
                     .font(.title3.weight(.semibold).monospacedDigit())
                     .contentTransition(.numericText())
                 Text(kind.unit).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if kind.lines.count > 1 {
+                HStack(spacing: 14) {
+                    ForEach(kind.lines.indices, id: \.self) { i in
+                        HStack(spacing: 5) {
+                            LineSwatch(color: kind.lines[i].color, dashed: kind.lines[i].dashed)
+                            Text(kind.lines[i].label)
+                            Text(shown[i].map { String(format: "%.\(kind.digits)f", $0) } ?? Fmt.dash)
+                                .monospacedDigit().foregroundStyle(.primary)
+                        }
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
             }
             Chart {
                 ForEach(kind.guides, id: \.0) { value, label in
@@ -135,11 +175,16 @@ struct PlotCard: View {
                             Text(label).font(.caption2).foregroundStyle(.secondary)
                         }
                 }
-                ForEach(points.indices, id: \.self) { i in
-                    LineMark(x: .value("Time", Date(timeIntervalSince1970: points[i].t)),
-                             y: .value(kind.title, points[i].v))
-                        .foregroundStyle(kind.color)
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                ForEach(points.indices, id: \.self) { l in
+                    let line = kind.lines[l]
+                    ForEach(points[l].indices, id: \.self) { i in
+                        LineMark(x: .value("Time", Date(timeIntervalSince1970: points[l][i].t)),
+                                 y: .value(kind.title, points[l][i].v),
+                                 series: .value("Line", line.series))
+                            .foregroundStyle(line.color)
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round,
+                                                   dash: line.dashed ? [5, 4] : []))
+                    }
                 }
                 if let scrub {
                     RuleMark(x: .value("Selected", scrub))
@@ -163,7 +208,7 @@ struct PlotCard: View {
     }
 
     /// The points inside the time window, reduced to at most ~600.
-    private func visiblePoints() -> [(t: Double, v: Double)] {
+    private func visiblePoints(_ series: Series) -> [(t: Double, v: Double)] {
         let t = series.t, v = series.v
         var lo = 0
         if let start {
@@ -176,6 +221,17 @@ struct PlotCard: View {
     private func scrubbedValue(_ points: [(t: Double, v: Double)]) -> Double? {
         guard let s = scrub?.timeIntervalSince1970, !points.isEmpty else { return nil }
         return points.min { abs($0.t - s) < abs($1.t - s) }?.v
+    }
+}
+
+/// A short line sample for a legend entry: solid or dashed, like its line.
+struct LineSwatch: View {
+    let color: Color
+    let dashed: Bool
+    var body: some View {
+        Path { p in p.move(to: CGPoint(x: 0, y: 1)); p.addLine(to: CGPoint(x: 14, y: 1)) }
+            .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dashed ? [4, 3] : []))
+            .frame(width: 14, height: 2)
     }
 }
 

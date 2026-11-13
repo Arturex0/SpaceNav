@@ -56,6 +56,9 @@ public struct WireReader {
 
     public init(_ data: Data) { bytes = [UInt8](data) }
 
+    /// No bytes left - an older sender stopped before the appended fields.
+    public var isAtEnd: Bool { position >= bytes.count }
+
     private mutating func take(_ n: Int) throws -> ArraySlice<UInt8> {
         guard position + n <= bytes.count else { throw WireError.truncated(need: position + n, have: bytes.count) }
         defer { position += n }

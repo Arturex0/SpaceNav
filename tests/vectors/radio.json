@@ -325,10 +325,12 @@
     "uplink_rssi": 11529,
     "uplink_snr_q4": -17,
     "radio_tx_failures": 12180,
-    "radio_rx_crc_errors": 11637
+    "radio_rx_crc_errors": 11637,
+    "pad_pressure": 3938352994,
+    "pad_gps_alt": -1092115339
    },
    "bytes_fields": [],
-   "hex": "5f48b3634e6383c492043ed14ff6df3a294d7fcb90815f7d64420004377bc1867ee7092def942f752d"
+   "hex": "5f48b3634e6383c492043ed14ff6df3a294d7fcb90815f7d64420004377bc1867ee7092def942f752d627fbeea75a4e7be"
   },
   {
    "shape": "status",
@@ -350,10 +352,12 @@
     "uplink_rssi": -32768,
     "uplink_snr_q4": -128,
     "radio_tx_failures": 0,
-    "radio_rx_crc_errors": 0
+    "radio_rx_crc_errors": 0,
+    "pad_pressure": 0,
+    "pad_gps_alt": -2147483648
    },
    "bytes_fields": [],
-   "hex": "0000000000000000008000000080000000800000000080800000000000000000000000808000000000"
+   "hex": "00000000000000000080000000800000008000000000808000000000000000000000008080000000000000000000000080"
   },
   {
    "shape": "status",
@@ -375,10 +379,12 @@
     "uplink_rssi": 32767,
     "uplink_snr_q4": 127,
     "radio_tx_failures": 65535,
-    "radio_rx_crc_errors": 65535
+    "radio_rx_crc_errors": 65535,
+    "pad_pressure": 4294967295,
+    "pad_gps_alt": 2147483647
    },
    "bytes_fields": [],
-   "hex": "ffffffffffffffffff7fffffff7fffffff7fffffffff7f7fffffffffffffffffffffff7f7fffffffff"
+   "hex": "ffffffffffffffffff7fffffff7fffffff7fffffffff7f7fffffffffffffffffffffff7f7fffffffffffffffffffffff7f"
   },
   {
    "shape": "flight",

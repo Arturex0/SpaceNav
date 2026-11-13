@@ -7,6 +7,7 @@
 #include "mode_manager.h"
 #include "battery.h"
 #include "baro.h"
+#include "pad_reference.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -171,6 +172,7 @@ void usb_command_handle_line(const char *line) {
             return;
         }
         baro_print_status();
+        pad_reference_print();
         return;
     }
 

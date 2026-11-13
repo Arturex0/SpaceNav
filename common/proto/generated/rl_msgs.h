@@ -8,7 +8,7 @@
 #include <stddef.h>
 
 #define RL_PROTO_MAJOR 1
-#define RL_PROTO_MINOR 1
+#define RL_PROTO_MINOR 2
 
 /* flight_state */
 #define RL_FLIGHT_STATE_CONFIG 0
@@ -217,7 +217,7 @@ bool rl_ack_arm_token_decode(rl_ack_arm_token_t *m, const uint8_t *buf, size_t l
 
 /* status - down, type 0x01 */
 #define RL_STATUS_MIN_SIZE 41
-#define RL_STATUS_MAX_SIZE 41
+#define RL_STATUS_MAX_SIZE 49
 typedef struct {
     uint16_t battery_mv;  /* mV; unknown = 0 */
     uint32_t faults;
@@ -235,6 +235,8 @@ typedef struct {
     int8_t uplink_snr_q4;  /* 0.25 dB */
     uint16_t radio_tx_failures;
     uint16_t radio_rx_crc_errors;
+    uint32_t pad_pressure;  /* Pa; unknown = 0; barometer reference pressure that baro_alt is measured from; since 1.2: absent from older senders, decoded as unknown */
+    int32_t pad_gps_alt;  /* cm MSL; unknown = INT32_MIN; averaged GPS altitude of the pad; since 1.2: absent from older senders, decoded as unknown */
 } rl_status_t;
 int  rl_status_encode(const rl_status_t *m, uint8_t *buf, size_t cap);
 bool rl_status_decode(rl_status_t *m, const uint8_t *buf, size_t len);

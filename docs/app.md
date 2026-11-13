@@ -91,7 +91,7 @@ Every panel can be dragged to another edge, stacked as tabs, floated as its own 
 
 ### Plots
 
-The middle of the window is a board of plots for the selected vehicle, with time in seconds since the session started. It starts with four (Signal, Altitude, Motion, GPS track), but you choose which plots there are and where they go.
+The middle of the window is a board of plots for the selected vehicle, with time in seconds since the session started. It starts with four (Signal, Altitude above pad, Motion, GPS track), but you choose which plots there are and where they go.
 
 **Each plot has a title bar** with:
 
@@ -113,7 +113,10 @@ The middle of the window is a board of plots for the selected vehicle, with time
 | Signal | RSSI (signal strength, dBm), SNR (signal-to-noise ratio, dB) and margin together |
 | Link margin | How many dB the signal is above the weakest one this radio profile can still decode, with guide lines at 10 dB (comfortable), 3 dB (marginal) and 0 dB (frames get lost) |
 | RSSI | Signal strength alone, dBm |
-| Altitude | GPS altitude (above sea level) and barometric altitude (above the pad) |
+| Altitude above pad | GPS and barometer, both above the pad |
+| Altitude above sea level | GPS and barometer, both above sea level |
+
+The rocket sends the GPS above sea level and the barometer above the pad, plus the pad's own GPS altitude in STATUS frames. The app uses that to put both sensors in both frames, so the two lines in each plot should lie on top of each other. Until the first STATUS from firmware with the pad reference arrives, only the GPS appears in the sea-level plot and only the barometer in the above-pad plot.
 | Motion | Axial acceleration (g) and vertical speed (m/s) together |
 | Acceleration | Axial acceleration alone, g |
 | Vertical speed | Vertical speed alone, m/s |
@@ -132,8 +135,8 @@ The time axis reads as a clock from the start of the session (`0:45`, `12:30`, `
 The rocket's latest values, decoded:
 
 - **The state** in large letters (STANDBY, ARMED, ASCENT, DESCENT, RECOVERY…), with **last heard N s ago** below it. That line turns red if nothing has arrived for more than 10 seconds.
-- **Position (GPS):** latitude, longitude, altitude, fix type and number of satellites, and how old the fix is.
-- **Flight:** barometric altitude, vertical speed, axial acceleration and the flight events that have happened (launch, apogee, …).
+- **Position (GPS):** latitude, longitude, altitude (above sea level and above the pad), the pad (its averaged GPS altitude and reference pressure), fix type and number of satellites, and how old the fix is.
+- **Flight:** barometric altitude (above the pad and above sea level), vertical speed, axial acceleration and the flight events that have happened (launch, apogee, …).
 - **System:** faults (red means a critical one such as IMU or GPS; orange is a warning such as low log space), battery (voltage, the pack's estimated charge and the estimated time left, see below), temperature, free log space, status flags, how strong our commands arrive at the rocket ("uplink heard"), and GPS time.
 - **Recovery:** after landing, how long ago it landed, the apogee, maximum acceleration, time to apogee and flight time.
 - **Identity:** the callsign, the rocket's firmware version and its current radio profile.

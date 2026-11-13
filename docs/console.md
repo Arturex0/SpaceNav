@@ -110,6 +110,7 @@ Barometer (MS5611, SPI0, CS GPIO 21): ok
   pressure 100009 Pa (1000.09 hPa), temperature 20.07 C, 4 ms ago
   pressure altitude 110.13 m (ISA), 0.12 m above reference
   reference 100010.4 Pa (tracking), 18233 samples, 0 bad reads, 0 recovery resets
+Pad (following): pressure 100010 Pa, GPS altitude 110.40 m MSL (averaged over 30 fixes)
 ```
 
 - **PROM**: the chip's factory calibration (C1-C6). `CRC BAD`, especially with every value 65535, means the chip isn't answering at all.
@@ -117,7 +118,11 @@ Barometer (MS5611, SPI0, CS GPIO 21): ok
 - **pressure altitude**: altitude in the standard atmosphere (1013.25 hPa at sea level). It shifts with the weather, so don't compare it with GPS altitude.
 - **above reference**: height above the pad. This is what goes out as `baro_alt` in STATUS and FLIGHT frames. While on the ground (CONFIG or STANDBY) the reference follows the pressure slowly (about 10 s), so weather drift doesn't build up. From ARMED until the rocket is back in STANDBY it is frozen, so the whole flight is measured from the pad.
 
+- **Pad**: the pad reference sent in STATUS frames. Its pressure is the barometer's reference above, and its GPS altitude is the GPS altitude averaged over the last ~30 fixes (one fix jitters by metres; it says "unknown" until 5 fixes). Both freeze at arming with the barometer's reference, and the flight log gets a `PAD` line at that moment. The ground app and the iPhone app use it to show both sensors above the pad and above sea level.
+
 `BARO ZERO` sets the reference to the current pressure right away (CONFIG or STANDBY only).
+
+**Temperature correction.** The pressure reading is corrected for the chip's own temperature (the datasheet's first- and second-order formulas). The altitude formula assumes standard-atmosphere air temperatures, though, and it can't measure the real air: both temperature sensors are inside chips on a warm board. On a hot day the height above the pad reads a few percent low (about 1 % per 3 °C warmer than standard; standard at 1500 m is about 5 °C). The raw pressure is in the log, so a flight can be recomputed afterwards with the real air temperature.
 
 The barometer also gives the board temperature in STATUS frames (the IMU's is used if the barometer isn't working), the `apogee` in SUMMARY frames (the highest `baro_alt` since arming), and the value of the APOGEE event. Every reading goes into the flight log as a `BARO` line ([log-tools.md](log-tools.md)).
 

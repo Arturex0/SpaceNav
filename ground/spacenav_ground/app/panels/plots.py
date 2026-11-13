@@ -114,8 +114,11 @@ KINDS: dict[str, PlotKind] = {k.key: k for k in (
     PlotKind("margin", "Link margin", "dB", (Curve("margin", "margin", GREEN),),
              refs=((10.0, "comfortable"), (3.0, "marginal"), (0.0, "frames lost"))),
     PlotKind("rssi", "RSSI", "dBm", (Curve("rssi", "RSSI", BLUE),)),
-    PlotKind("altitude", "Altitude", "m", (Curve("gps_alt", "GPS (MSL)", BLUE),
-                                            Curve("baro_alt", "baro (above pad)", RED))),
+    # One frame per plot, both sensors in each (GPS blue, baro red in both).
+    PlotKind("altitude", "Altitude above pad", "m", (Curve("gps_agl", "GPS", BLUE),
+                                                     Curve("baro_alt", "baro", RED))),
+    PlotKind("altitude_msl", "Altitude above sea level", "m", (Curve("gps_alt", "GPS", BLUE),
+                                                               Curve("baro_msl", "baro (+ pad GPS height)", RED))),
     PlotKind("motion", "Motion", "", (Curve("accel", "axial accel (g)", PURPLE),
                                       Curve("vel_z", "vertical speed (m/s)", GREEN))),
     PlotKind("accel", "Acceleration", "g", (Curve("accel", "axial", PURPLE),)),

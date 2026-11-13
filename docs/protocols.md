@@ -29,7 +29,8 @@ The Pi ↔ laptop protocol (the ground station service's WebSocket API) is a thi
 - **Versioning.**
   - Each protocol has a **major** version, carried in every frame (radio) or in the handshake (USB). A receiver drops anything with a major version it doesn't know and counts it.
   - Within one major version, changes are additive only: new message types, and new fields **appended to the end** of an existing payload.
-  - A receiver therefore accepts a payload *longer* than it expects and ignores the extra tail, and rejects one that is shorter.
+  - A receiver therefore accepts a payload *longer* than it expects and ignores the extra tail.
+  - Each appended field is marked with the minor version that added it (`since = 2` in the schema). A payload from an older sender that stops exactly before such a group still decodes, with those fields at their "unknown" value, so new ground software reads old vehicles and old recordings. A payload that stops anywhere else (inside a field, or short of the original layout) is rejected.
   - Anything else - reordering, resizing, removing or re-scaling a field - is a major version bump.
 - **Unknown message types** are counted and skipped, never treated as errors that break the link.
 
@@ -111,12 +112,12 @@ Common encodings:
 |---|---|---|---|
 | `lat`, `lon` | i32 | 1e-7 degree | `INT32_MIN` |
 | `gps_alt` | i32 | cm above MSL | `INT32_MIN` |
-| `baro_alt` | i32 | cm above the pad (reference captured at arming / standby) | `INT32_MIN` |
+| `baro_alt` | i32 | cm above the pad (the reference follows the pad on the ground and is frozen from ARMED; it is `pad_pressure` in STATUS) | `INT32_MIN` |
 | `gps_fix_sats` | u8 | bits 7-5: fix type (0 none, 1 2D, 2 3D, 3 DGPS), bits 4-0: satellites (0-31) | `0` |
 | `battery_mv` | u16 | mV | `0` |
 | `faults` | u32 / u16 | health.c fault bitmask (u16 = its low 16 bits): 0x01 IMU, 0x02 GPS, 0x04 flash not responding, 0x08 flash ID mismatch, 0x10 log space low, 0x20 log space full, 0x40 radio, 0x80 barometer | - |
 
-**STATUS (0x01)** - 41 bytes. On the ground, before flight.
+**STATUS (0x01)** - 49 bytes (41 from a 1.1 sender). On the ground, before flight.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -135,6 +136,10 @@ Common encodings:
 | `uplink_snr_q4` | i8 | 0.25 dB |
 | `radio_tx_failures` | u16 | `radio.c` TX timeouts since boot |
 | `radio_rx_crc_errors` | u16 | Uplink frames that failed the CRC |
+| `pad_pressure` | u32 | Since 1.2. Pa: the barometer reference that `baro_alt` is measured from; 0 unknown |
+| `pad_gps_alt` | i32 | Since 1.2. cm above sea level: the pad's GPS altitude, averaged over ~30 fixes; `INT32_MIN` until 5 fixes |
+
+Both pad fields follow the pad slowly while on the ground (CONFIG / STANDBY) and are frozen from ARMED until the vehicle is back in STANDBY. With them, a receiver can show both sensors in both frames: GPS above the pad is `gps_alt - pad_gps_alt`, and barometric altitude above sea level is `pad_gps_alt + baro_alt`. The vehicle sends each sensor in the frame it measures well (GPS: sea level; barometer: pad). The barometer's own sea-level estimate, from the standard atmosphere, is off by the weather (about 8 m per hPa), so it isn't sent.
 
 **FLIGHT (0x02)** - 36 bytes. In flight, sent as fast as the schedule allows.
 

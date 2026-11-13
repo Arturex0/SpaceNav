@@ -21,6 +21,7 @@
 #include "imu.h"
 #include "battery.h"
 #include "baro.h"
+#include "pad_reference.h"
 #include "led.h"
 #include "crc32.h"
 #include "log.h"
@@ -214,6 +215,7 @@ int main() {
         while(1){
             gnss_task();
             baro_task();
+            pad_reference_task();
             battery_task();
             radio_service();
             status_indicator_tick();
@@ -260,6 +262,7 @@ int main() {
 
         // Pressure at up to ~95 Hz (main-loop limited, ~50 today) - its own schedule, never blocks (baro.h).
         baro_task();
+        pad_reference_task();
 
         battery_task();
 

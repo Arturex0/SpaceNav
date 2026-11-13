@@ -340,6 +340,10 @@ void baro_hold_ground_reference(bool hold) {
     ground_held = hold;
 }
 
+uint32_t baro_get_ground_reference_pa(void) {
+    return ground_valid ? (uint32_t)lroundf(ground_pa) : 0;
+}
+
 void baro_zero_ground_reference(void) {
     baro_data_t d;
     baro_get_data(&d);

@@ -81,7 +81,13 @@ struct VehicleView: View {
             Section("Position (GPS)") {
                 Row("Latitude", Fmt.num(p.lat, 6, "°"))
                 Row("Longitude", Fmt.num(p.lon, 6, "°"))
-                Row("Altitude", Fmt.num(p.alt, 1, "m MSL"))
+                Row("Altitude", Fmt.num(p.alt, 1, "m MSL")
+                    + (p.alt.flatMap { a in v.padGpsAltM.map { String(format: ", %.1f m above pad", a - $0) } } ?? ""))
+                if v.padGpsAltM != nil || v.padPressurePa != nil {
+                    Row("Pad", [v.padGpsAltM.map { String(format: "%.1f m MSL (GPS average)", $0) },
+                                v.padPressurePa.map { String(format: "%.2f hPa", Double($0) / 100) }]
+                        .compactMap { $0 }.joined(separator: ", "))
+                }
                 let (fix, sats) = Fmt.fixAndSats(p.fixSats)
                 Row("Fix", "\(fix), \(sats) satellites", fix == "no fix" ? .red : nil)
                 if let m = t.message as? Radio.FlightMsg {
@@ -98,7 +104,8 @@ struct VehicleView: View {
     private func flight(_ v: VehicleModel) -> some View {
         if let m = v.latest["flight"]?.message as? Radio.FlightMsg {
             Section("Flight") {
-                Row("Baro altitude", Fmt.num(Fmt.cmToM(m.baroAlt), 1, "m above pad"))
+                Row("Baro altitude", Fmt.num(Fmt.cmToM(m.baroAlt), 1, "m above pad")
+                    + (v.baroAboveSea(m.baroAlt).map { String(format: ", %.1f m MSL", $0) } ?? ""))
                 Row("Vertical speed", Fmt.num(Fmt.dmsToMs(m.velZ), 1, "m/s"))
                 Row("Axial accel", Fmt.num(Fmt.centiGToG(m.accelAxial), 2, "g"))
                 Row("Events", Radio.EventBits(m.events).names.joined(separator: ", ").ifEmpty("none"))

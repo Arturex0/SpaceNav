@@ -8,6 +8,7 @@
 #include "imu.h"
 #include "battery.h"
 #include "baro.h"
+#include "pad_reference.h"
 #include "log.h"
 #include "flash_driver.h"
 #include "event_log.h"
@@ -242,6 +243,8 @@ static int build_status(uint8_t *out, size_t cap) {
     m.uplink_snr_q4 = uplink_snr_q4;
     m.radio_tx_failures = clamp_u16(rs->tx_timeouts);
     m.radio_rx_crc_errors = clamp_u16(rs->rx_crc_errors + uplink_crc_errors);
+    m.pad_pressure = pad_reference_pressure_pa();
+    m.pad_gps_alt = pad_reference_gps_alt_cm();
     return rl_status_encode(&m, out, cap);
 }
 

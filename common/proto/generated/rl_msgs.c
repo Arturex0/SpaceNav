@@ -206,6 +206,10 @@ int rl_status_encode(const rl_status_t *m, uint8_t *buf, size_t cap) {
     wire_put_u16(buf + o, m->radio_tx_failures); o += 2;
     if (o + 2 > cap) return -1;
     wire_put_u16(buf + o, m->radio_rx_crc_errors); o += 2;
+    if (o + 4 > cap) return -1;
+    wire_put_u32(buf + o, m->pad_pressure); o += 4;
+    if (o + 4 > cap) return -1;
+    wire_put_i32(buf + o, m->pad_gps_alt); o += 4;
     return (int)o;
 }
 
@@ -243,6 +247,15 @@ bool rl_status_decode(rl_status_t *m, const uint8_t *buf, size_t len) {
     m->radio_tx_failures = wire_get_u16(buf + o); o += 2;
     if (o + 2 > len) return false;
     m->radio_rx_crc_errors = wire_get_u16(buf + o); o += 2;
+    if (o == len) { /* an older 1.1 sender: the rest decodes as unknown */
+        m->pad_pressure = 0u;
+        m->pad_gps_alt = (-2147483647 - 1);
+        return true;
+    }
+    if (o + 4 > len) return false;
+    m->pad_pressure = wire_get_u32(buf + o); o += 4;
+    if (o + 4 > len) return false;
+    m->pad_gps_alt = wire_get_i32(buf + o); o += 4;
     return true; /* trailing bytes from a newer minor version are ignored */
 }
 

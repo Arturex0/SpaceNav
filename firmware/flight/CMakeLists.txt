@@ -8,6 +8,7 @@ add_executable(spacenav_flight
     mode_manager.c
     armed_alert.c
     sensor_reset.c
+    pad_reference.c
     camera_control.c
     config_mode.c
 )

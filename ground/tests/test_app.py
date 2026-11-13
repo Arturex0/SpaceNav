@@ -121,6 +121,21 @@ class Model(unittest.TestCase):
         self.assertEqual([e.name for e in model.events], ["APOGEE"])   # repeats not listed twice
         self.assertIn("(repeat)", model.frames[-1].detail)
 
+    def test_altitude_in_both_frames(self):
+        core, model = StationCore(), AppModel()
+        core.subscribe(model.on_telemetry)
+        # No pad reference yet: only the frame each sensor reports in.
+        core.handle_rx_frame(rx(downlink(1, rl.FlightMsg(baro_alt=1000, gps_alt=157000, vel_z=f.UNKNOWN_I16), seq=1)), 99.0)
+        status = rl.StatusMsg(gps_alt=156050, baro_alt=20, pad_gps_alt=156000, pad_pressure=84200)
+        core.handle_rx_frame(rx(downlink(1, status, seq=2)), 100.0)
+        core.handle_rx_frame(rx(downlink(1, rl.FlightMsg(baro_alt=85400, gps_alt=241000, vel_z=f.UNKNOWN_I16), seq=3)), 101.0)
+        v = model.vehicles[1]
+        self.assertEqual(list(v.series["gps_alt"].v), [1570.0, 1560.5, 2410.0])
+        self.assertEqual([round(x, 2) for x in v.series["gps_agl"].v], [0.5, 850.0])
+        self.assertEqual(list(v.series["baro_alt"].v), [10.0, 0.2, 854.0])
+        self.assertEqual([round(x, 2) for x in v.series["baro_msl"].v], [1560.2, 2414.0])
+        self.assertEqual(v.pad_pressure_pa, 84200)
+
     def test_battery_series(self):
         core, model = StationCore(), AppModel()
         core.subscribe(model.on_telemetry)

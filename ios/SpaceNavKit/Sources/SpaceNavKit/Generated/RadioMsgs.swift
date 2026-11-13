@@ -4,7 +4,7 @@ import Foundation
 
 public enum Radio {
     public static let protoMajor = 1
-    public static let protoMinor = 1
+    public static let protoMinor = 2
 
     public struct FlightState: RawRepresentable, Hashable, Sendable, CustomStringConvertible {
         public let rawValue: Int
@@ -618,7 +618,7 @@ public enum Radio {
     public struct StatusMsg: WirePayload, Equatable, Sendable {
         public static let shapeName = "status"
         public static let minSize = 41
-        public static let maxSize = 41
+        public static let maxSize = 49
         /// mV; unknown = 0
         public var batteryMv: UInt16
         public var faults: UInt32
@@ -648,7 +648,11 @@ public enum Radio {
         public var uplinkSnrQ4: Int8
         public var radioTxFailures: UInt16
         public var radioRxCrcErrors: UInt16
-        public init(batteryMv: UInt16 = 0, faults: UInt32 = 0, lat: Int32 = 0, lon: Int32 = 0, gpsAlt: Int32 = 0, gpsFixSats: UInt8 = 0, baroAlt: Int32 = 0, temperature: Int8 = 0, logFreePct: UInt8 = 0, sysFlags: UInt8 = 0, sessionNonce: UInt32 = 0, unixTimeAtBoot: UInt32 = 0, uplinkRssi: Int16 = 0, uplinkSnrQ4: Int8 = 0, radioTxFailures: UInt16 = 0, radioRxCrcErrors: UInt16 = 0) {
+        /// Pa; unknown = 0; barometer reference pressure that baro_alt is measured from; since 1.2: absent from older senders, decoded as unknown
+        public var padPressure: UInt32
+        /// cm MSL; unknown = INT32_MIN; averaged GPS altitude of the pad; since 1.2: absent from older senders, decoded as unknown
+        public var padGpsAlt: Int32
+        public init(batteryMv: UInt16 = 0, faults: UInt32 = 0, lat: Int32 = 0, lon: Int32 = 0, gpsAlt: Int32 = 0, gpsFixSats: UInt8 = 0, baroAlt: Int32 = 0, temperature: Int8 = 0, logFreePct: UInt8 = 0, sysFlags: UInt8 = 0, sessionNonce: UInt32 = 0, unixTimeAtBoot: UInt32 = 0, uplinkRssi: Int16 = 0, uplinkSnrQ4: Int8 = 0, radioTxFailures: UInt16 = 0, radioRxCrcErrors: UInt16 = 0, padPressure: UInt32 = 0, padGpsAlt: Int32 = 0) {
             self.batteryMv = batteryMv
             self.faults = faults
             self.lat = lat
@@ -665,6 +669,8 @@ public enum Radio {
             self.uplinkSnrQ4 = uplinkSnrQ4
             self.radioTxFailures = radioTxFailures
             self.radioRxCrcErrors = radioRxCrcErrors
+            self.padPressure = padPressure
+            self.padGpsAlt = padGpsAlt
         }
         public init(decoding data: Data) throws {
             var r = WireReader(data)
@@ -684,6 +690,13 @@ public enum Radio {
             self.uplinkSnrQ4 = try r.int(Int8.self)
             self.radioTxFailures = try r.int(UInt16.self)
             self.radioRxCrcErrors = try r.int(UInt16.self)
+            if r.isAtEnd {  // an older 1.1 sender: the rest decodes as unknown
+                self.padPressure = 0
+                self.padGpsAlt = -2147483648
+                return
+            }
+            self.padPressure = try r.int(UInt32.self)
+            self.padGpsAlt = try r.int(Int32.self)
         }
         public func encode() throws -> Data {
             var w = WireWriter()
@@ -703,6 +716,8 @@ public enum Radio {
             w.int(self.uplinkSnrQ4)
             w.int(self.radioTxFailures)
             w.int(self.radioRxCrcErrors)
+            w.int(self.padPressure)
+            w.int(self.padGpsAlt)
             return w.data
         }
         /// Every field in wire order, with its schema name.
@@ -724,6 +739,8 @@ public enum Radio {
                 ("uplink_snr_q4", .int(Int64(self.uplinkSnrQ4))),
                 ("radio_tx_failures", .uint(UInt64(self.radioTxFailures))),
                 ("radio_rx_crc_errors", .uint(UInt64(self.radioRxCrcErrors))),
+                ("pad_pressure", .uint(UInt64(self.padPressure))),
+                ("pad_gps_alt", .int(Int64(self.padGpsAlt))),
             ]
         }
     }

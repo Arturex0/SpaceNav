@@ -55,7 +55,8 @@ class VehiclePanel(QWidget):
 
         grid = QGridLayout()
         self.position = ValueForm("Position (GPS)", [
-            ("lat", "Latitude"), ("lon", "Longitude"), ("alt", "Altitude"), ("fix", "Fix"), ("age", "Fix age")])
+            ("lat", "Latitude"), ("lon", "Longitude"), ("alt", "Altitude"), ("pad", "Pad"), ("fix", "Fix"),
+            ("age", "Fix age")])
         self.flight = ValueForm("Flight", [
             ("baro", "Baro altitude"), ("velz", "Vertical speed"), ("accel", "Axial accel"), ("events", "Events")])
         self.system = ValueForm("System", [
@@ -114,7 +115,9 @@ class VehiclePanel(QWidget):
             m = pos_t.message
             self.position.set("lat", f.fmt(f.degrees(m.lat), "{:.6f}", "°"))
             self.position.set("lon", f.fmt(f.degrees(m.lon), "{:.6f}", "°"))
-            self.position.set("alt", f.fmt(f.cm_to_m(m.gps_alt), "{:.1f}", "m MSL"))
+            above = v.gps_above_pad(m.gps_alt)
+            self.position.set("alt", f.fmt(f.cm_to_m(m.gps_alt), "{:.1f}", "m MSL")
+                              + (f", {above:.1f} m above pad" if above is not None else ""))
             fix, sats = f.fix_and_sats(m.gps_fix_sats)
             self.position.set("fix", f"{fix}, {sats} satellites", BAD if fix == "no fix" else None)
             age_s = f.gps_age_s(m.gps_age) if isinstance(m, rl.FlightMsg) else None
@@ -123,7 +126,9 @@ class VehiclePanel(QWidget):
         ft = v.latest_of("flight")
         if ft is not None:
             m = ft.message
-            self.flight.set("baro", f.fmt(f.cm_to_m(m.baro_alt), "{:.1f}", "m above pad"))
+            msl = v.baro_above_sea(m.baro_alt)
+            self.flight.set("baro", f.fmt(f.cm_to_m(m.baro_alt), "{:.1f}", "m above pad")
+                            + (f", {msl:.1f} m MSL" if msl is not None else ""))
             self.flight.set("velz", f.fmt(f.dm_s_to_m_s(m.vel_z), "{:.1f}", "m/s"))
             self.flight.set("accel", f.fmt(f.centi_g_to_g(m.accel_axial), "{:.2f}", "g"))
             self.flight.set("events", ", ".join(f.flag_names(rl.EventBits, m.events)) or "none")
@@ -146,6 +151,10 @@ class VehiclePanel(QWidget):
             self.system.set("faults", ", ".join(names) or "none",
                             BAD if f.has_critical_fault(m.faults) else (GOOD if not names else WARN))
             self.system.set("temp", f.fmt(f.temperature_c(m.temperature), "{}", "°C"))
+            pad = [f"{v.pad_gps_alt_m:.1f} m MSL (GPS average)"] if v.pad_gps_alt_m is not None else []
+            if v.pad_pressure_pa:
+                pad.append(f"{v.pad_pressure_pa / 100:.2f} hPa")
+            self.position.set("pad", ", ".join(pad) or f.DASH)
             self.system.set("log", "—" if m.log_free_pct == 255 else f"{m.log_free_pct} %",
                             WARN if m.log_free_pct != 255 and m.log_free_pct < 10 else None)
             self.system.set("flags", ", ".join(f.flag_names(rl.SysFlags, m.sys_flags)) or "none")

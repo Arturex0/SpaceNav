@@ -38,6 +38,15 @@ class GoldenVectors(unittest.TestCase):
     def test_device_link(self):
         self._run("device_link", device_link_msgs)
 
+    def test_older_minor_payload(self):
+        # A 1.1 sender's STATUS stops before the 1.2 pad fields: they decode as unknown.
+        full = rl.StatusMsg(baro_alt=1234, pad_pressure=84200, pad_gps_alt=156000).encode()
+        old = rl.StatusMsg.decode(full[:rl.StatusMsg.MIN_SIZE])
+        self.assertEqual((old.baro_alt, old.pad_pressure, old.pad_gps_alt), (1234, 0, -2**31))
+        self.assertEqual(rl.StatusMsg.decode(full).pad_gps_alt, 156000)
+        with self.assertRaises(DecodeError):      # half of the new group: truncated
+            rl.StatusMsg.decode(full[:rl.StatusMsg.MIN_SIZE + 2])
+
     def test_out_of_range_rejected(self):
         with self.assertRaises(EncodeError):
             rl.EventMsg(event=256).encode()

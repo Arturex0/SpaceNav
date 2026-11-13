@@ -55,6 +55,8 @@ void baro_get_data(baro_data_t *out);
 void baro_hold_ground_reference(bool hold);
 // Snaps the reference to the latest pressure now (altitude_m -> 0).
 void baro_zero_ground_reference(void);
+// The reference pressure in Pa (rounded), or 0 before the first good sample.
+uint32_t baro_get_ground_reference_pa(void);
 
 // Soft reset + PROM reload (the MS5611 has no reset pin). Same health
 // reporting as baro_init(). For the sensor-reset command.

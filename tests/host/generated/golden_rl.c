@@ -685,11 +685,12 @@ static int golden_rl_ack_arm_token_max(void) {
 }
 
 static int golden_rl_status_pattern(void) {
-    static const uint8_t expected[41] = {
+    static const uint8_t expected[49] = {
         0x5F, 0x48, 0xB3, 0x63, 0x4E, 0x63, 0x83, 0xC4, 0x92, 0x04, 0x3E, 0xD1,
         0x4F, 0xF6, 0xDF, 0x3A, 0x29, 0x4D, 0x7F, 0xCB, 0x90, 0x81, 0x5F, 0x7D,
         0x64, 0x42, 0x00, 0x04, 0x37, 0x7B, 0xC1, 0x86, 0x7E, 0xE7, 0x09, 0x2D,
-        0xEF, 0x94, 0x2F, 0x75, 0x2D,
+        0xEF, 0x94, 0x2F, 0x75, 0x2D, 0x62, 0x7F, 0xBE, 0xEA, 0x75, 0xA4, 0xE7,
+        0xBE,
     };
     rl_status_t m;
     memset(&m, 0, sizeof(m));
@@ -709,7 +710,9 @@ static int golden_rl_status_pattern(void) {
     m.uplink_snr_q4 = -17;
     m.radio_tx_failures = 12180u;
     m.radio_rx_crc_errors = 11637u;
-    uint8_t buf[41 + 8];
+    m.pad_pressure = 3938352994u;
+    m.pad_gps_alt = -1092115339;
+    uint8_t buf[49 + 8];
     int n = rl_status_encode(&m, buf, sizeof(buf));
     if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
     if (rl_status_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
@@ -732,20 +735,26 @@ static int golden_rl_status_pattern(void) {
     if (d.uplink_snr_q4 != m.uplink_snr_q4) { printf("FAIL %s: field uplink_snr_q4\n", __func__); return 1; }
     if (d.radio_tx_failures != m.radio_tx_failures) { printf("FAIL %s: field radio_tx_failures\n", __func__); return 1; }
     if (d.radio_rx_crc_errors != m.radio_rx_crc_errors) { printf("FAIL %s: field radio_rx_crc_errors\n", __func__); return 1; }
+    if (d.pad_pressure != m.pad_pressure) { printf("FAIL %s: field pad_pressure\n", __func__); return 1; }
+    if (d.pad_gps_alt != m.pad_gps_alt) { printf("FAIL %s: field pad_gps_alt\n", __func__); return 1; }
     uint8_t longer[sizeof(expected) + 1];
     memcpy(longer, expected, sizeof(expected));
     longer[sizeof(expected)] = 0x5A;
     if (!rl_status_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
     if (rl_status_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    if (!rl_status_decode(&d, expected, 41)) { printf("FAIL %s: older-minor payload rejected\n", __func__); return 1; }
+    if (d.pad_pressure != 0u) { printf("FAIL %s: absent pad_pressure not unknown\n", __func__); return 1; }
+    if (d.pad_gps_alt != (-2147483647 - 1)) { printf("FAIL %s: absent pad_gps_alt not unknown\n", __func__); return 1; }
     return 0;
 }
 
 static int golden_rl_status_min(void) {
-    static const uint8_t expected[41] = {
+    static const uint8_t expected[49] = {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00,
         0x00, 0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80,
-        0x80, 0x00, 0x00, 0x00, 0x00,
+        0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x80,
     };
     rl_status_t m;
     memset(&m, 0, sizeof(m));
@@ -765,7 +774,9 @@ static int golden_rl_status_min(void) {
     m.uplink_snr_q4 = (-127 - 1);
     m.radio_tx_failures = 0u;
     m.radio_rx_crc_errors = 0u;
-    uint8_t buf[41 + 8];
+    m.pad_pressure = 0u;
+    m.pad_gps_alt = (-2147483647 - 1);
+    uint8_t buf[49 + 8];
     int n = rl_status_encode(&m, buf, sizeof(buf));
     if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
     if (rl_status_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
@@ -788,20 +799,26 @@ static int golden_rl_status_min(void) {
     if (d.uplink_snr_q4 != m.uplink_snr_q4) { printf("FAIL %s: field uplink_snr_q4\n", __func__); return 1; }
     if (d.radio_tx_failures != m.radio_tx_failures) { printf("FAIL %s: field radio_tx_failures\n", __func__); return 1; }
     if (d.radio_rx_crc_errors != m.radio_rx_crc_errors) { printf("FAIL %s: field radio_rx_crc_errors\n", __func__); return 1; }
+    if (d.pad_pressure != m.pad_pressure) { printf("FAIL %s: field pad_pressure\n", __func__); return 1; }
+    if (d.pad_gps_alt != m.pad_gps_alt) { printf("FAIL %s: field pad_gps_alt\n", __func__); return 1; }
     uint8_t longer[sizeof(expected) + 1];
     memcpy(longer, expected, sizeof(expected));
     longer[sizeof(expected)] = 0x5A;
     if (!rl_status_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
     if (rl_status_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    if (!rl_status_decode(&d, expected, 41)) { printf("FAIL %s: older-minor payload rejected\n", __func__); return 1; }
+    if (d.pad_pressure != 0u) { printf("FAIL %s: absent pad_pressure not unknown\n", __func__); return 1; }
+    if (d.pad_gps_alt != (-2147483647 - 1)) { printf("FAIL %s: absent pad_gps_alt not unknown\n", __func__); return 1; }
     return 0;
 }
 
 static int golden_rl_status_max(void) {
-    static const uint8_t expected[41] = {
+    static const uint8_t expected[49] = {
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF,
         0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0x7F,
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F,
-        0x7F, 0xFF, 0xFF, 0xFF, 0xFF,
+        0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0x7F,
     };
     rl_status_t m;
     memset(&m, 0, sizeof(m));
@@ -821,7 +838,9 @@ static int golden_rl_status_max(void) {
     m.uplink_snr_q4 = 127;
     m.radio_tx_failures = 65535u;
     m.radio_rx_crc_errors = 65535u;
-    uint8_t buf[41 + 8];
+    m.pad_pressure = 4294967295u;
+    m.pad_gps_alt = 2147483647;
+    uint8_t buf[49 + 8];
     int n = rl_status_encode(&m, buf, sizeof(buf));
     if (n != (int)sizeof(expected) || memcmp(buf, expected, sizeof(expected)) != 0) { printf("FAIL %s: encode\n", __func__); return 1; }
     if (rl_status_encode(&m, buf, sizeof(expected) - 1) != -1) { printf("FAIL %s: encode into too-small buffer\n", __func__); return 1; }
@@ -844,11 +863,16 @@ static int golden_rl_status_max(void) {
     if (d.uplink_snr_q4 != m.uplink_snr_q4) { printf("FAIL %s: field uplink_snr_q4\n", __func__); return 1; }
     if (d.radio_tx_failures != m.radio_tx_failures) { printf("FAIL %s: field radio_tx_failures\n", __func__); return 1; }
     if (d.radio_rx_crc_errors != m.radio_rx_crc_errors) { printf("FAIL %s: field radio_rx_crc_errors\n", __func__); return 1; }
+    if (d.pad_pressure != m.pad_pressure) { printf("FAIL %s: field pad_pressure\n", __func__); return 1; }
+    if (d.pad_gps_alt != m.pad_gps_alt) { printf("FAIL %s: field pad_gps_alt\n", __func__); return 1; }
     uint8_t longer[sizeof(expected) + 1];
     memcpy(longer, expected, sizeof(expected));
     longer[sizeof(expected)] = 0x5A;
     if (!rl_status_decode(&d, longer, sizeof(longer))) { printf("FAIL %s: trailing byte rejected\n", __func__); return 1; }
     if (rl_status_decode(&d, expected, sizeof(expected) - 1)) { printf("FAIL %s: truncated input accepted\n", __func__); return 1; }
+    if (!rl_status_decode(&d, expected, 41)) { printf("FAIL %s: older-minor payload rejected\n", __func__); return 1; }
+    if (d.pad_pressure != 0u) { printf("FAIL %s: absent pad_pressure not unknown\n", __func__); return 1; }
+    if (d.pad_gps_alt != (-2147483647 - 1)) { printf("FAIL %s: absent pad_gps_alt not unknown\n", __func__); return 1; }
     return 0;
 }
 

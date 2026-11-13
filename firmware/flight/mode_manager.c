@@ -2,7 +2,7 @@
 #include "debug_mode.h"
 #include "msc_device.h"
 #include "telemetry.h"
-#include "baro.h"
+#include "pad_reference.h"
 
 enum FlightMode currentFlightMode = STANDBY_MODE;
 
@@ -43,10 +43,10 @@ void set_flight_mode(enum FlightMode mode){
         debug_mode_disable_all();
     }
 
-    // Barometric altitude is relative to the pad: the reference follows
-    // the weather while on the ground and is frozen from arming until the
-    // vehicle is back in STANDBY, so it's the same reference all flight.
-    baro_hold_ground_reference(currentFlightMode != CONFIG_MODE && currentFlightMode != STANDBY_MODE);
+    // Altitudes are relative to the pad: its reference (pressure + averaged
+    // GPS height) follows the weather while on the ground and is frozen from
+    // arming until the vehicle is back in STANDBY - the same pad all flight.
+    pad_reference_hold(currentFlightMode != CONFIG_MODE && currentFlightMode != STANDBY_MODE);
 
     // The flight log is only exposed as a USB drive in CONFIG_MODE - the
     // one mode where nothing is writing to it.

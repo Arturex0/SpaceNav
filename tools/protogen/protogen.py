@@ -56,6 +56,7 @@ class Field:
     unit: str | None = None
     unknown: object = None
     doc: str | None = None
+    since: int = 0           # minor version that appended it; 0 = in the original layout
 
     @property
     def is_int(self) -> bool:
@@ -83,7 +84,22 @@ class Field:
             parts.append(f"unknown = {self.unknown}")
         if self.doc:
             parts.append(self.doc)
+        if self.since:
+            parts.append(f"since 1.{self.since}: absent from older senders, decoded as unknown")
         return "; ".join(parts)
+
+    @property
+    def unknown_value(self) -> int:
+        """What an absent (newer-minor) field decodes as: its unknown value, else 0."""
+        if self.unknown is None:
+            return 0
+        if isinstance(self.unknown, int):
+            return self.unknown
+        named = {f"{k}_{b}": v for k, v in (("INT8", 8), ("INT16", 16), ("INT32", 32), ("INT64", 64))
+                 for b in ("MIN",)}
+        if self.unknown in named:
+            return -(1 << (named[self.unknown] - 1))
+        sys.exit(f"field {self.name}: can't evaluate unknown = {self.unknown!r}")
 
 
 @dataclass
@@ -97,11 +113,16 @@ class Shape:
 
     @property
     def min_size(self) -> int:
-        return sum(f.min_size for f in self.fields)
+        # Fields appended in a later minor version may be absent.
+        return sum(f.min_size for f in self.fields if not f.since)
 
     @property
     def max_size(self) -> int:
         return sum(f.max_size for f in self.fields)
+
+    def since_groups(self) -> list[int]:
+        """Indexes of the first field of each later-minor group."""
+        return [i for i, f in enumerate(self.fields) if f.since and (i == 0 or self.fields[i - 1].since != f.since)]
 
 
 @dataclass
@@ -144,7 +165,13 @@ def parse_fields(raw: list[dict], where: str) -> list[Field]:
         f = Field(
             name=r["name"], type=r["type"], length=r.get("len", 0), max=r.get("max", 0),
             enum=r.get("enum"), unit=r.get("unit"), unknown=r.get("unknown"), doc=r.get("doc"),
+            since=r.get("since", 0),
         )
+        if f.since and not f.is_int:
+            sys.exit(f"{where}.{f.name}: only integer fields can be appended with since")
+        if out and f.since < out[-1].since:
+            sys.exit(f"{where}.{f.name}: since must not decrease - appended fields go at the end")
+        f.unknown_value  # validates
         if f.name in seen:
             sys.exit(f"{where}: duplicate field {f.name}")
         seen.add(f.name)
@@ -390,7 +417,14 @@ def gen_c_source(proto: Protocol) -> str:
 
         L.append(f"bool {fn}_decode({t} *m, const uint8_t *buf, size_t len) {{")
         L.append("    size_t o = 0;")
-        for f in s.fields:
+        groups = set(s.since_groups())
+        for idx, f in enumerate(s.fields):
+            if idx in groups:
+                L.append(f"    if (o == len) {{ /* an older 1.{f.since - 1} sender: the rest decodes as unknown */")
+                for g in s.fields[idx:]:
+                    L.append(f"        m->{g.name} = {c_int_literal(g.type, g.unknown_value)};")
+                L.append("        return true;")
+                L.append("    }")
             if f.is_int:
                 size = INT_TYPES[f.type][1]
                 L.append(f"    if (o + {size} > len) return false;")
@@ -466,6 +500,12 @@ def gen_c_golden(proto: Protocol) -> str:
             L.append("    longer[sizeof(expected)] = 0x5A;")
             L.append(f'    if (!{p}_{s.name}_decode(&d, longer, sizeof(longer))) {{ printf("FAIL %s: trailing byte rejected\\n", __func__); return 1; }}')
             L.append(f'    if ({p}_{s.name}_decode(&d, expected, sizeof(expected) - 1)) {{ printf("FAIL %s: truncated input accepted\\n", __func__); return 1; }}')
+            if s.since_groups():
+                first = s.since_groups()[0]
+                base = sum(f.min_size for f in s.fields[:first])
+                L.append(f'    if (!{p}_{s.name}_decode(&d, expected, {base})) {{ printf("FAIL %s: older-minor payload rejected\\n", __func__); return 1; }}')
+                for g in s.fields[first:]:
+                    L.append(f'    if (d.{g.name} != {c_int_literal(g.type, g.unknown_value)}) {{ printf("FAIL %s: absent {g.name} not unknown\\n", __func__); return 1; }}')
             L.append("    return 0;")
             L.append("}")
             L.append("")
@@ -497,6 +537,16 @@ def py_default(f: Field) -> str:
     if f.type == "bytes":
         return f"bytes({f.length})"
     return 'b""'
+
+
+def py_read(f: Field) -> str:
+    if f.is_int:
+        return f"r.{f.type}()"
+    if f.type == "chars":
+        return f"r.chars({f.length})"
+    if f.type == "bytes":
+        return f"r.fixed({f.length})"
+    return f"r.blob({f.max})"
 
 
 def gen_python(proto: Protocol) -> str:
@@ -553,6 +603,23 @@ def gen_python(proto: Protocol) -> str:
         L.append("        r = Reader(data)")
         if not s.fields:
             L.append("        return cls()")
+        elif s.since_groups():
+            groups = s.since_groups() + [len(s.fields)]
+            def py_call(f):
+                return f"r.{f.type}()"
+            first = groups[0]
+            L.append("        v = dict(")
+            for f in s.fields[:first]:
+                L.append(f"            {f.name}={py_read(f)},")
+            L.append("        )")
+            for gi in range(len(groups) - 1):
+                a, b = groups[gi], groups[gi + 1]
+                L.append(f"        if r.at_end():  # an older 1.{s.fields[a].since - 1} sender: the rest decodes as unknown")
+                rest = ", ".join(f"{g.name}={g.unknown_value}" for g in s.fields[a:])
+                L.append(f"            return cls(**v, {rest})")
+                for f in s.fields[a:b]:
+                    L.append(f"        v[\"{f.name}\"] = {py_read(f)}")
+            L.append("        return cls(**v)")
         else:
             L.append("        return cls(")
             for f in s.fields:
@@ -704,8 +771,15 @@ def gen_swift(proto: Protocol) -> str:
         L.append("        public init(decoding data: Data) throws {")
         if s.fields:
             L.append("            var r = WireReader(data)")
-        for f in s.fields:
+        groups = set(s.since_groups())
+        for idx, f in enumerate(s.fields):
             i = swift_ident(f.name)
+            if idx in groups:
+                L.append(f"            if r.isAtEnd {{  // an older 1.{f.since - 1} sender: the rest decodes as unknown")
+                for g in s.fields[idx:]:
+                    L.append(f"                self.{swift_ident(g.name)} = {g.unknown_value}")
+                L.append("                return")
+                L.append("            }")
             if f.is_int:
                 call = f"try r.int({SWIFT_INT[f.type]}.self)"
             elif f.type == "chars":

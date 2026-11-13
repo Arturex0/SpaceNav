@@ -30,7 +30,12 @@ class Series:
             self.v.append(v)
 
 
-SERIES_NAMES = ("rssi", "snr", "margin", "gps_alt", "baro_alt", "accel", "vel_z", "temperature", "battery")
+# Altitude in both frames: the vehicle sends GPS above sea level (gps_alt)
+# and the barometer above the pad (baro_alt), plus the pad's own GPS height
+# in STATUS (1.2). gps_agl and baro_msl are the other frame of each, worked
+# out here from the latest pad reference (none until a 1.2 STATUS arrives).
+SERIES_NAMES = ("rssi", "snr", "margin", "gps_alt", "baro_alt", "gps_agl", "baro_msl",
+                "accel", "vel_z", "temperature", "battery")
 
 
 @dataclass
@@ -66,6 +71,16 @@ class VehicleModel:
         self.last_rel: float | None = None                # session time (s) of the newest frame
         self.state: int | None = None
         self.profile: int | None = None
+        self.pad_gps_alt_m: float | None = None           # from STATUS; frozen on the vehicle once armed
+        self.pad_pressure_pa: int | None = None
+
+    def gps_above_pad(self, gps_alt_cm: int) -> float | None:
+        alt = f.cm_to_m(gps_alt_cm)
+        return None if alt is None or self.pad_gps_alt_m is None else alt - self.pad_gps_alt_m
+
+    def baro_above_sea(self, baro_alt_cm: int) -> float | None:
+        alt = f.cm_to_m(baro_alt_cm)
+        return None if alt is None or self.pad_gps_alt_m is None else self.pad_gps_alt_m + alt
 
     def update(self, t: Telemetry, rel: float) -> None:
         self.latest[t.type_name] = t
@@ -81,8 +96,12 @@ class VehicleModel:
         s["margin"].add(rel, t.snr_db - SNR_LIMIT_DB[sf] if sf else None)
 
         m = t.message
+        if isinstance(m, rl.StatusMsg):
+            self.pad_gps_alt_m = f.cm_to_m(m.pad_gps_alt)
+            self.pad_pressure_pa = m.pad_pressure or None
         if isinstance(m, (rl.StatusMsg, rl.FlightMsg, rl.BeaconMsg)):
             s["gps_alt"].add(rel, f.cm_to_m(m.gps_alt))
+            s["gps_agl"].add(rel, self.gps_above_pad(m.gps_alt))
             s["battery"].add(rel, f.battery_v(m.battery_mv))
             lat, lon = f.degrees(m.lat), f.degrees(m.lon)
             if lat is not None and lon is not None:
@@ -90,6 +109,7 @@ class VehicleModel:
                 self.track_lon.append(lon)
         if isinstance(m, (rl.StatusMsg, rl.FlightMsg)):
             s["baro_alt"].add(rel, f.cm_to_m(m.baro_alt))
+            s["baro_msl"].add(rel, self.baro_above_sea(m.baro_alt))
         if isinstance(m, rl.FlightMsg):
             s["accel"].add(rel, f.centi_g_to_g(m.accel_axial))
             s["vel_z"].add(rel, f.dm_s_to_m_s(m.vel_z))

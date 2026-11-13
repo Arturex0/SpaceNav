@@ -5,14 +5,16 @@
 # Field types: u8 i8 u16 i16 u32 i32 u64 i64 (little-endian),
 #   chars (len = N, NUL-padded ASCII), bytes (len = N, fixed),
 #   blob (max = N, u8 length prefix + up to N bytes).
-# Compatibility: within a major version, fields may only be appended.
+# Compatibility: within a major version, fields may only be appended, each
+#   marked `since = <minor>`: a payload from an older sender that stops
+#   before them still decodes, with those fields at their unknown value.
 
 [protocol]
 name = "radio"
 c_prefix = "rl"      # "radio link" - radio_* is radio.c's namespace
 py_module = "radio_msgs"
 major = 1
-minor = 1
+minor = 2
 
 # ---------------------------------------------------------------- enums
 
@@ -111,6 +113,9 @@ fields = [
   { name = "uplink_snr_q4",       type = "i8",  unit = "0.25 dB" },
   { name = "radio_tx_failures",   type = "u16" },
   { name = "radio_rx_crc_errors", type = "u16" },
+  # 1.2: the pad reference (frozen from ARMED until back in STANDBY).
+  { name = "pad_pressure",        type = "u32", unit = "Pa", unknown = 0, since = 2, doc = "barometer reference pressure that baro_alt is measured from" },
+  { name = "pad_gps_alt",         type = "i32", unit = "cm MSL", unknown = "INT32_MIN", since = 2, doc = "averaged GPS altitude of the pad" },
 ]
 
 [[messages]]
