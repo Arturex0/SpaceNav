@@ -10,7 +10,8 @@ SpaceNav is a rocket flight computer plus the ground equipment that talks to it 
 | Check that a flight computer and a modem work together, step by step | [bench-test.md](bench-test.md) |
 | Watch a flight and command the rocket in a window with live plots | [app.md](app.md) |
 | Build and run the iPhone app, or see its plan | [ios-app.md](ios-app.md), [ios-app-plan.md](ios-app-plan.md) |
-| Read the design proposal for the flight computer's navigation (sensor fusion, attitude, GPS, telemetry) | [navigation-plan.md](navigation-plan.md) |
+| Read the design proposal for the flight computer's navigation (sensor fusion, attitude, GPS, telemetry) | [navigation-plan.md](navigation-plan.md), illustrated with charts and calculators in [navigation-plan.html](navigation-plan.html) (open in a browser) |
+| See what has to change in the main loop, sensor sampling and logging before navigation can work (step 0, with measurements) | [sampling-plan.md](sampling-plan.md) |
 | See the logo drafts | [brand/README.md](brand/README.md) |
 | Use the `spacenav` command (monitor telemetry, send commands, replay logs) | [spacenav-cli.md](spacenav-cli.md) |
 | Connect to the ground station Pi, its Wi-Fi network, update its software | [ground-station.md](ground-station.md) |

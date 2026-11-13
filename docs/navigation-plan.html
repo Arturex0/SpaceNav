@@ -1,0 +1,1444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceNav Navigation Plan</title>
+<meta name="description" content="Design proposal for the SpaceNav flight computer's navigation and its step 0 (fixed-rate sensor sampling), with measurements, diagrams and calculators.">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f3f2ef;
+  --surface: #fcfcfb;
+  --surface-2: #f0efec;
+  --border: #e2e1dc;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --muted: #76756f;
+  --accent: #2a78d6;
+  --accent-soft: #e3eefb;
+  --s1: #2a78d6;  /* blue */
+  --s2: #eb6834;  /* orange */
+  --s3: #1baf7a;  /* aqua */
+  --s4: #eda100;  /* yellow */
+  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+  --good-soft: #e5f4e5; --warn-soft: #fdf3dc; --crit-soft: #fae5e5;
+  --grid: #e8e7e2;
+  --code-bg: #efeee9;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #111110; --surface: #1a1a19; --surface-2: #242422; --border: #33332f;
+    --text: #f0efec; --text-2: #c3c2b7; --muted: #8f8e86;
+    --accent: #3987e5; --accent-soft: #1b2a3d;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --good-soft: #15281a; --warn-soft: #2e2614; --crit-soft: #321a1a;
+    --grid: #2b2b28; --code-bg: #232321;
+    --shadow: 0 1px 2px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #111110; --surface: #1a1a19; --surface-2: #242422; --border: #33332f;
+  --text: #f0efec; --text-2: #c3c2b7; --muted: #8f8e86;
+  --accent: #3987e5; --accent-soft: #1b2a3d;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --good-soft: #15281a; --warn-soft: #2e2614; --crit-soft: #321a1a;
+  --grid: #2b2b28; --code-bg: #232321;
+  --shadow: 0 1px 2px rgba(0,0,0,.3);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--page); color: var(--text);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; }
+code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+pre { background: var(--code-bg); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13px; line-height: 1.45; }
+h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
+h2 { font-size: 1.65rem; letter-spacing: -.01em; margin-bottom: .4rem; }
+h3 { font-size: 1.15rem; margin: 2rem 0 .6rem; }
+h4 { font-size: 1rem; margin: 1.2rem 0 .4rem; }
+p { margin: .6rem 0; }
+ul, ol { padding-left: 1.3rem; margin: .5rem 0; }
+li { margin: .25rem 0; }
+strong { font-weight: 650; }
+
+/* layout */
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px; display: grid; grid-template-columns: 1fr; gap: 32px; }
+@media (min-width: 1100px) { .wrap { grid-template-columns: 250px minmax(0, 1fr); } }
+nav.toc { display: none; }
+@media (min-width: 1100px) {
+  nav.toc { display: block; position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; padding: 8px 4px 24px 0; font-size: 14px; }
+}
+nav.toc .toc-title { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 8px 10px; }
+nav.toc a { display: block; padding: 4px 10px; border-radius: 6px; color: var(--text-2); border-left: 2px solid transparent; }
+nav.toc a.sub { padding-left: 22px; font-size: 13px; }
+nav.toc a:hover { background: var(--surface-2); text-decoration: none; }
+nav.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-soft); }
+details.toc-mobile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; }
+details.toc-mobile summary { cursor: pointer; font-weight: 600; }
+details.toc-mobile a { display: block; padding: 3px 0; }
+@media (min-width: 1100px) { details.toc-mobile { display: none; } }
+main { min-width: 0; padding-bottom: 80px; }
+.scroll-x { overflow-x: auto; }
+.scroll-x svg.dg { min-width: 620px; }
+ol.refs.s { list-style: none; padding-left: .4rem; }
+
+/* hero */
+.hero { padding: 40px 0 8px; }
+.eyebrow { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); font-weight: 650; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.02em; margin: .3rem 0 .5rem; }
+.hero .lede { font-size: 1.12rem; color: var(--text-2); max-width: 760px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); }
+.topbar { display: flex; justify-content: flex-end; padding-top: 12px; }
+.theme-btn { font: inherit; font-size: 13px; background: var(--surface); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+
+/* stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 20px 0; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
+.tile .num { font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile .unit { font-size: 1rem; font-weight: 600; color: var(--text-2); }
+.tile .lbl { font-size: 13.5px; color: var(--text-2); margin-top: 4px; line-height: 1.35; }
+.tile.bad { border-left: 4px solid var(--critical); }
+.tile.warn { border-left: 4px solid var(--warning); }
+.tile.ok { border-left: 4px solid var(--good); }
+
+/* sections */
+section.block { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 28px clamp(16px, 4vw, 36px); margin: 22px 0; box-shadow: var(--shadow); }
+.sec-num { font-size: 13px; font-weight: 650; color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+.part { margin: 48px 0 0; padding: 0 4px; }
+.part h2 { font-size: 1.1rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.intro { color: var(--text-2); font-size: 1.04rem; }
+
+/* tables */
+.table-wrap { overflow-x: auto; margin: 12px 0; border: 1px solid var(--border); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+th { background: var(--surface-2); font-weight: 650; font-size: 13.5px; color: var(--text-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.rec td { background: var(--accent-soft); }
+td.nowrap { white-space: nowrap; }
+
+/* callouts */
+.callout { border-radius: 12px; padding: 12px 16px; margin: 14px 0; border: 1px solid var(--border); background: var(--surface-2); }
+.callout.info { background: var(--accent-soft); border-color: transparent; }
+.callout.bad { background: var(--crit-soft); border-color: transparent; }
+.callout.warn { background: var(--warn-soft); border-color: transparent; }
+.callout.ok { background: var(--good-soft); border-color: transparent; }
+.callout .ct { font-weight: 700; display: block; margin-bottom: 2px; }
+.rec-badge { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: var(--accent); color: #fff; border-radius: 6px; padding: 1px 7px; margin-right: 6px; vertical-align: 1px; }
+
+/* answer cards */
+.qa { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 14px; }
+.qa .card { background: var(--surface-2); border-radius: 12px; padding: 14px 16px; }
+.qa .q { font-weight: 700; margin-bottom: 4px; }
+.qa .a { color: var(--text-2); font-size: 14.5px; }
+.qa .a strong { color: var(--text); }
+
+/* physics cards */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.fact { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.fact .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; margin-right: 6px; }
+.fact h4 { margin: 0 0 6px; display: flex; align-items: center; }
+.fact p { font-size: 14.5px; color: var(--text-2); margin: 0; }
+
+/* steps */
+.steps { counter-reset: none; display: grid; gap: 10px; margin-top: 12px; }
+.step { display: grid; grid-template-columns: 56px minmax(0,1fr); gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.step .id { font-weight: 800; font-size: 1.1rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.step .what { font-size: 14.5px; }
+.step .done { margin-top: 6px; font-size: 13.5px; color: var(--text-2); }
+.step .done::before { content: "Done when: "; font-weight: 700; color: var(--good); }
+
+/* figures and charts */
+figure { margin: 18px 0; }
+figcaption { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+.chart-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface); position: relative; }
+.chart-title { font-weight: 700; font-size: 15px; }
+.chart-sub { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+svg { display: block; max-width: 100%; height: auto; }
+svg text { font-family: inherit; }
+.ax text { font-size: 11px; fill: var(--muted); }
+.ax line, .ax path { stroke: var(--grid); }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,.15); opacity: 0; transition: opacity .12s; white-space: nowrap; z-index: 5; }
+.tip b { font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--text-2); margin: 6px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.sw.dot { width: 9px; height: 9px; border-radius: 50%; }
+.sw.dash { background: none !important; border-top: 2px dashed; height: 0; }
+
+/* diagram classes (inline SVG uses the theme) */
+.dg-box { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.2; }
+.dg-box.acc { fill: var(--accent-soft); stroke: var(--accent); }
+.dg-box.rt { fill: var(--accent-soft); stroke: var(--accent); }
+.dg-box.io { fill: var(--surface-2); stroke: var(--muted); }
+.dg-t { fill: var(--text); font-size: 13px; }
+.dg-t.b { font-weight: 700; }
+.dg-t.s { font-size: 11.5px; fill: var(--text-2); }
+.dg-t.m { fill: var(--muted); font-size: 11px; }
+.dg-line { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+.dg-line.acc { stroke: var(--accent); }
+.dg-fill-acc { fill: var(--accent); }
+.dg-fill-muted { fill: var(--muted); }
+
+/* controls */
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 18px; margin: 10px 0 14px; }
+.ctl label { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--text-2); gap: 8px; }
+.ctl label b { color: var(--text); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+select, input[type=number] { font: inherit; font-size: 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+input[type=number] { width: 90px; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.btn { font: inherit; font-size: 13.5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); cursor: pointer; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13.5px; border: 0; background: var(--surface); color: var(--text-2); padding: 5px 14px; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }
+.out-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.out-tiles .tile { padding: 10px 12px; box-shadow: none; }
+.out-tiles .num { font-size: 1.4rem; }
+
+/* phase explorer */
+.phase-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin: 10px 0; }
+.phase-bar .btn { white-space: nowrap; }
+.sensor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.sens { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.sens .nm { font-weight: 700; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.sens .nt { font-size: 13px; color: var(--text-2); margin-top: 4px; }
+.st { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.st.use { background: var(--good-soft); color: var(--good); }
+.st.lim { background: var(--warn-soft); color: #9a6a00; }
+.st.lost { background: var(--crit-soft); color: var(--critical); }
+.st.off { background: var(--surface-2); color: var(--muted); }
+:root[data-theme="dark"] .st.lim { color: var(--warning); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .st.lim { color: var(--warning); } }
+.phase-note { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); font-size: 14.5px; }
+
+/* roadmap */
+.road { display: grid; gap: 0; margin-top: 12px; }
+.road .r { display: grid; grid-template-columns: 36px minmax(0,1fr); gap: 12px; }
+.road .dot { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 800; font-size: 13px; border: 2px solid var(--accent); }
+.road .r:first-child .dot { background: var(--accent); color: #fff; }
+.road .line { width: 2px; background: var(--border); margin: 2px auto; min-height: 18px; height: calc(100% - 34px); }
+.road .body { padding-bottom: 16px; }
+.road .body b { display: block; }
+.road .body span { font-size: 14px; color: var(--text-2); }
+
+/* refs */
+ol.refs { font-size: 13.5px; color: var(--text-2); padding-left: 2.2rem; }
+ol.refs li { margin: 6px 0; overflow-wrap: anywhere; }
+.small { font-size: 13.5px; color: var(--muted); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+footer { color: var(--muted); font-size: 13px; text-align: center; padding: 30px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="toc" id="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#answers">Short answers</a>
+  <a href="#today">The board today (measured)</a>
+  <a href="#step0">Step 0: fixed-rate sampling</a>
+  <a class="sub" href="#timing-matters">Why timing matters</a>
+  <a class="sub" href="#sensor-rates">How fast each sensor goes</a>
+  <a class="sub" href="#fifo">The FIFO idea</a>
+  <a class="sub" href="#scheduling">Cores, RTOS or not</a>
+  <a class="sub" href="#timestamps">Timestamps</a>
+  <a class="sub" href="#logging">Logging and the radio</a>
+  <a class="sub" href="#gps">GPS and spaceshots</a>
+  <a class="sub" href="#mounting">Mounting</a>
+  <a class="sub" href="#worklist">The work list</a>
+  <a href="#physics">Physics that shapes it</a>
+  <a href="#sensors">The sensors</a>
+  <a href="#algorithms">Algorithm options</a>
+  <a href="#design">The recommended design</a>
+  <a href="#phases">Sensors by flight phase</a>
+  <a href="#integrity">Bad data and drift</a>
+  <a href="#mag">Magnetometer</a>
+  <a href="#calibration">Calibration</a>
+  <a href="#telemetry">Telemetry and logs</a>
+  <a href="#compute">Compute</a>
+  <a href="#hardware">Hardware</a>
+  <a href="#testing">Testing</a>
+  <a href="#roadmap">Roadmap</a>
+  <a href="#performance">Expected performance</a>
+  <a href="#safety">Safety and legal</a>
+  <a href="#open">Your answers, open questions</a>
+  <a href="#refs">References</a>
+</nav>
+
+<main>
+<div class="topbar"><button class="theme-btn" id="themeBtn" type="button" aria-label="Switch colour theme">Theme: auto</button></div>
+
+<header class="hero" id="top">
+  <div class="eyebrow">SpaceNav flight computer · design proposal</div>
+  <h1>Navigation plan</h1>
+  <p class="lede">How the flight computer will work out where the rocket is, how fast it's going and which way it points, from its sensors, in real time. It starts with <strong>step 0</strong>: making the sensor sampling regular and fast enough for any of that to work.</p>
+  <div class="chips">
+    <span class="chip">Proposal: nothing built yet</span>
+    <span class="chip">2026-11-12</span>
+    <span class="chip">Source: <a href="navigation-plan.md">navigation-plan.md</a> + <a href="sampling-plan.md">sampling-plan.md</a></span>
+  </div>
+  <div class="tiles">
+    <div class="tile bad"><div class="num">58 <span class="unit">Hz</span></div><div class="lbl">IMU rate measured on the board. The code asks for 490 Hz.</div></div>
+    <div class="tile warn"><div class="num">17 <span class="unit">ms</span></div><div class="lbl">Median main-loop pass (spikes to 29 ms). The IMU is read once per pass.</div></div>
+    <div class="tile bad"><div class="num">0 <span class="unit">bytes</span></div><div class="lbl">Logged right now: the log's 63-session table is full, so it silently stopped.</div></div>
+    <div class="tile ok"><div class="num">2 <span class="unit">filters</span></div><div class="lbl">Recommended: a robust vertical one for events, a full 3D one for navigation.</div></div>
+  </div>
+</header>
+
+<details class="toc-mobile"><summary>Contents</summary>
+  <a href="#answers">Short answers</a><a href="#today">The board today</a><a href="#step0">Step 0: sampling</a><a href="#worklist">Step 0 work list</a><a href="#physics">Physics</a><a href="#sensors">Sensors</a><a href="#algorithms">Algorithms</a><a href="#design">Recommended design</a><a href="#phases">Sensors by phase</a><a href="#integrity">Bad data and drift</a><a href="#mag">Magnetometer</a><a href="#calibration">Calibration</a><a href="#telemetry">Telemetry and logs</a><a href="#compute">Compute</a><a href="#hardware">Hardware</a><a href="#testing">Testing</a><a href="#roadmap">Roadmap</a><a href="#performance">Performance</a><a href="#safety">Safety</a><a href="#open">Open questions</a><a href="#refs">References</a>
+</details>
+
+<!-- ============================================================ ANSWERS -->
+<section class="block" id="answers">
+  <div class="sec-num">Overview</div>
+  <h2>The short answers</h2>
+  <p class="intro">Each answer links to the section with the reasoning. Numbers in square brackets point to the <a href="#refs">references</a>: plain numbers for the navigation plan, S-numbers for step 0.</p>
+  <h4>Step 0: sampling and timing</h4>
+  <div class="qa">
+    <div class="card"><div class="q">Does fusion need a fixed rate?</div><div class="a">It needs every sample at a <strong>known time</strong> (to ~0.1 ms), <strong>none missing</strong>, and a rate <strong>high enough for the motion and vibration</strong>. A constant rate is the easiest way to get all three. <a href="#timing-matters">Why →</a></div></div>
+    <div class="card"><div class="q">Fastest possible sampling?</div><div class="a">Today's BNO055: limited by its internal processor (reports ~100-160 Hz [S6]). Baro: ~95/s. GPS: up to 20 Hz [S7]. Next board: an IMU with a FIFO at <strong>1-2 kHz</strong> (the chip can do 32 kHz [S3]), high-g at 3.2 kHz [S5]. <a href="#sensor-rates">Table →</a></div></div>
+    <div class="card"><div class="q">Sample into a FIFO fast, read in batches?</div><div class="a"><strong>Yes, the right concept</strong>, and how PX4 works [S1][S2]. Units: IMUs sample in <strong>kHz</strong> (MHz is the bus clock). Proposed: 1-2 kHz into the FIFO, read every 2-5 ms, use every sample. <a href="#fifo">How →</a></div></div>
+    <div class="card"><div class="q">RTOS?</div><div class="a"><strong>Not needed now.</strong> Split the two cores: one real-time core for sensors and navigation, one I/O core for everything else, using timers, DMA and interrupts. <a href="#scheduling">Options →</a></div></div>
+    <div class="card"><div class="q">Log and transmit all of it?</div><div class="a"><strong>Log everything raw</strong> (~20-60 kB/s) from arming to after landing. <strong>Transmit ~1%</strong>: fused state, independent checks, health. <a href="#logging">Budget →</a></div></div>
+    <div class="card"><div class="q">Max logging speed?</div><div class="a">The flash can take megabytes/s, but it's driven at <strong>1 MHz</strong>: 17 ms per page, blocking. At 31 MHz with DMA: 0.5 ms and the CPU is free. 512 MB ≈ 4 h of full-rate data. <a href="#logging">Details →</a></div></div>
+    <div class="card"><div class="q">GPS on a 2-stage spaceshot?</div><div class="a">Lost from early boost until well into the descent (4 g, ~500 m/s limits [S7][S8]); the baro is out of range above ~31 km. <strong>The IMU carries the whole high part of the flight.</strong> <a href="#gps">Why →</a></div></div>
+    <div class="card"><div class="q">Board orientation?</div><div class="a">Sensor → board → rocket axes. Mounting set by a config command, or <strong>detected on the pad from gravity</strong> (nose axis), checked before arming. <a href="#mounting">How →</a></div></div>
+  </div>
+  <h4 style="margin-top:1.6rem">Navigation</h4>
+  <div class="qa">
+    <div class="card"><div class="q">Raw IMU over the radio?</div><div class="a"><strong>No stream.</strong> One second at 500 Hz is ~9 kB; a frame is a few dozen bytes. Send fused data plus independent raw values (GPS always) and health. Log raw at full rate. <a href="#telemetry">→</a></div></div>
+    <div class="card"><div class="q">Which fusion algorithms?</div><div class="a">Two side by side: a small <strong>vertical Kalman filter</strong> (baro + axial accel) for flight events, and a 16-state <strong>error-state Kalman filter</strong> for 3D position, velocity and attitude [1][2][3][7]. Each checks the other. <a href="#design">→</a></div></div>
+    <div class="card"><div class="q">Quaternions?</div><div class="a"><strong>Yes</strong>, in the filter and on the radio. Euler angles break at 90° pitch, which is exactly a rocket on the rail [3]. <a href="#telemetry">→</a></div></div>
+    <div class="card"><div class="q">Unreliable sensors?</div><div class="a">Every measurement is checked against the filter's prediction (innovation test [22]), plus per-sensor checks; sensors are trusted by <strong>flight phase</strong>. <a href="#integrity">→</a></div></div>
+    <div class="card"><div class="q">Baro when transonic?</div><div class="a"><strong>Gated out</strong> above ~Mach 0.6 using the inertial speed; never a baro-only apogee then [11][12]. <a href="#integrity">→</a></div></div>
+    <div class="card"><div class="q">Drift?</div><div class="a">Biases are filter states, measured on the pad while still and kept updated by GPS and baro. Keep aligning <strong>until liftoff</strong>. <a href="#drift">Calculator →</a></div></div>
+    <div class="card"><div class="q">Magnetometer?</div><div class="a"><strong>Pad only</strong>, for the initial heading, calibrated with the board installed; or a typed-in rail azimuth. <a href="#mag">→</a></div></div>
+    <div class="card"><div class="q">Guided-rocket quality?</div><div class="a">Possible for the <strong>estimate</strong> with better hardware (high-g accel, FIFO IMU, u-blox GPS, RP2350) and perfect timing. Mind the <a href="#safety">rules</a>. <a href="#hardware">→</a></div></div>
+  </div>
+</section>
+
+<!-- ============================================================ TODAY -->
+<section class="block" id="today">
+  <div class="sec-num">Measured · 2026-11-12</div>
+  <h2>What the board does today</h2>
+  <p class="intro">Recorded from the flight computer's console in STANDBY on the bench. The firmware prints one line per IMU sample with its timestamp, so the real timing can be measured without changing any code.</p>
+
+  <figure class="chart-card" id="histCard">
+    <div class="chart-title">Time between IMU samples</div>
+    <div class="chart-sub">698 samples over 12 s, 0.5 ms bins. Hover a bar for its count.</div>
+    <div id="hist"></div>
+    <div class="tip" id="histTip"></div>
+    <figcaption>The code asks for a sample every 2.04 ms. It gets one every ~17 ms, because the IMU is read once per main-loop pass and a pass takes that long. The small cluster at 27-29 ms happens about once a second.</figcaption>
+  </figure>
+
+  <div class="table-wrap"><table>
+    <tr><th>What</th><th>Intended</th><th>Measured</th></tr>
+    <tr><td>IMU sample interval</td><td>2.04 ms (490 Hz)</td><td><strong>median 17.1 ms (58 Hz)</strong>; 90% within 16.3-18.0 ms; max 28.9 ms</td></tr>
+    <tr><td>Barometer</td><td>up to ~95/s</td><td>~52/s (one step per loop pass)</td></tr>
+    <tr><td>Longest gap between radio services</td><td>-</td><td>30.7 ms (<code>RADIO STATUS</code>)</td></tr>
+    <tr><td>GPS</td><td>-</td><td>1 fix/s, NMEA at 9600 baud</td></tr>
+    <tr><td>Flight log</td><td>recording in STANDBY</td><td><strong>not recording</strong></td></tr>
+  </table></div>
+
+  <div class="callout bad"><span class="ct">The flight log isn't recording, and nothing says so</span>
+  The log keeps a table of at most 63 sessions; this board's was already full on 2026-10-31. When it's full, <code>log_start_new_session()</code> skips creating a session and prints a warning with <code>printf</code>, which isn't connected to anything. Every sensor then skips logging and no fault is raised. The capture agrees: no <code>Flushing full page</code> messages in 12 s, where logging would produce several per second. <strong>A flight flown today would not be recorded.</strong> Fixing it is work-list item <a href="#worklist">0.3</a>.</div>
+
+  <h3>Why a loop pass takes 17 ms</h3>
+  <ol>
+    <li><strong>The BNO055 read is 11 separate I2C transactions</strong> per sample: three calibration-status reads, four unit-register reads (the Bosch driver re-checks units every time), then accelerometer, magnetometer, gyro and temperature separately. The BNO055 can also hold the bus while its internal processor is busy [S6]. Accel, mag and gyro are 18 consecutive registers: <strong>one burst read takes ~0.5 ms</strong>.</li>
+    <li><strong>Double-precision maths and text formatting without an FPU:</strong> the driver converts to <code>double</code>, every sample is printed to the console, and when logging it's formatted into a 13-field CSV line.</li>
+    <li><strong>Everything else in the loop</strong>: radio, telemetry, GPS parsing, battery, LED, buzzer, USB commands. The once-a-second spikes line up with the 1 Hz GPS fix and STATUS frame.</li>
+  </ol>
+  <p>The exact split isn't measurable without timing probes, which is why the work list starts with them. The 17 ms was measured <em>without</em> flash writes; with logging on, each 2 kB page would add another ~17 ms at today's 1 MHz flash clock.</p>
+</section>
+
+<!-- ============================================================ STEP 0 -->
+<div class="part"><h2>Part 1 · Step 0: fixed-rate sampling</h2></div>
+
+<section class="block" id="step0">
+  <div class="sec-num">Step 0</div>
+  <h2>What has to change before navigation can work</h2>
+  <p class="intro">Navigation integrates thousands of small measurements over time. Before writing a single filter, the sampling has to be regular, fast, timestamped and logged. This part covers how, and ends with an ordered <a href="#worklist">work list</a>. The details are in <a href="sampling-plan.md">sampling-plan.md</a>.</p>
+
+  <h3 id="timing-matters">Why regular timing matters</h3>
+  <div class="facts">
+    <div class="fact"><h4><span class="n">1</span>Missing motion</h4><p>At 58 Hz with gaps to 29 ms, short events (ignition, staging, separation, ejection) show up as one or two samples, or not at all.</p></div>
+    <div class="fact"><h4><span class="n">2</span>Aliasing</h4><p>Vibration above half the sample rate folds into the data as fake slow motion. The sensor's filter only prevents it if the cutoff is below half the rate <em>and</em> the samples are evenly spaced [S14]. Try it below.</p></div>
+    <div class="fact"><h4><span class="n">3</span>Coning and sculling</h4><p>A rocket that rolls and wobbles at once drifts under naive integration. The correction needs many sub-samples per revolution [5].</p></div>
+    <div class="fact"><h4><span class="n">4</span>Time errors become velocity errors</h4><p>A sample used with the wrong interval adds acceleration × time-error: 10 g × 1 ms = 0.1 m/s, every time.</p></div>
+  </div>
+
+  <figure class="chart-card" id="aliasCard">
+    <div class="chart-title">Aliasing: what a vibration looks like after sampling</div>
+    <div class="chart-sub">A sensor without a good anti-alias filter, sampled at the chosen rate.</div>
+    <div class="controls">
+      <div class="ctl"><label>Vibration frequency <b id="afv">200 Hz</b></label><input type="range" id="af" min="5" max="1000" step="5" value="200"></div>
+      <div class="ctl"><label>Sample rate</label>
+        <select id="afs"><option value="58" selected>58 Hz (measured today)</option><option value="100">100 Hz</option><option value="200">200 Hz</option><option value="500">500 Hz</option><option value="1000">1000 Hz</option><option value="2000">2000 Hz</option></select></div>
+    </div>
+    <div class="legend"><span><i class="sw" style="background:var(--muted)"></i>Real vibration</span><span><i class="sw dot" style="background:var(--s1)"></i>Samples</span><span><i class="sw dash" style="border-color:var(--s2)"></i>What the samples look like</span></div>
+    <div id="alias"></div>
+    <div class="tip" id="aliasTip"></div>
+    <div class="phase-note" id="aliasOut"></div>
+    <figcaption>Apparent frequency = the vibration's distance to the nearest multiple of the sample rate. Rocket body motion is slow (tens of Hz at most), which is why ~1 kHz with a proper anti-alias filter is the norm, and 8-32 kHz isn't needed. PX4 uses 8 kHz on drones to notch-filter propeller noise [S1].</figcaption>
+  </figure>
+
+  <h3 id="sensor-rates">How fast each sensor can go</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Sensor</th><th>Bus</th><th>Fastest useful rate</th><th>FIFO</th><th>Notes</th></tr>
+    <tr><td><strong>BNO055</strong> (today)</td><td>I2C 400 kHz</td><td>Unclear: filters set to 500 / 230 Hz, real refresh reported at ~100-160 Hz [S6]</td><td>none usable</td><td>Internal processor between the sensors and the bus. Burst read ~0.5 ms. Measure its refresh by counting repeats.</td></tr>
+    <tr><td><strong>MS5611</strong> (today)</td><td>SPI</td><td>~95/s at OSR 4096 (~10 cm noise); OSR 256 is 0.6 ms but ~6× noisier</td><td>none</td><td>Specified 10-1200 mbar: <strong>out of range above ~31 km</strong></td></tr>
+    <tr><td><strong>SkyTraq S1216F8-BD</strong> (today)</td><td>UART</td><td>up to 20 Hz [S7]</td><td>-</td><td>9600 baud carries only ~1-2 Hz of NMEA. Needs 115200 and its binary messages.</td></tr>
+    <tr><td><strong>ICM-42688-P</strong></td><td>SPI 24 MHz</td><td>ODR up to 32 kHz [S3]</td><td>2 kB</td><td>Anti-alias filter, timestamps, <strong>CLKIN</strong> to share the MCU's clock</td></tr>
+    <tr><td><strong>BMI088</strong></td><td>SPI 10 MHz</td><td>accel 1.6 kHz, gyro 2 kHz [S4]</td><td>accel 1 kB</td><td>Built for vibration</td></tr>
+    <tr><td><strong>ADXL375</strong> (high-g)</td><td>SPI 5 MHz</td><td>3.2 kHz [S5]</td><td>32 samples</td><td>±200 g</td></tr>
+    <tr><td><strong>u-blox M10</strong></td><td>UART / I2C</td><td>up to 25 Hz [S8]</td><td>-</td><td>UBX <code>NAV-PVT</code>: position, velocity, accuracy</td></tr>
+  </table></div>
+  <div class="callout info"><span class="ct">Recommended rates</span>Next board: gyro + accel <strong>1-2 kHz</strong> into the FIFO, read every <strong>2-5 ms</strong>; high-g 1.6-3.2 kHz; baro 50-100 Hz; GPS 10 Hz; magnetometer 50-100 Hz. Today's board: the BNO055 on a fixed timer at the fastest rate where its data is still fresh (to be measured, probably 100-200 Hz).</div>
+
+  <h3 id="fifo">The FIFO idea</h3>
+  <p>Your idea, with the units corrected: the IMU samples on its <strong>own clock</strong> into its FIFO, and the MCU reads batches. Every sample is used.</p>
+  <figure class="chart-card">
+    <div class="scroll-x"><svg class="dg" viewBox="0 0 760 250" role="img" aria-label="FIFO pipeline: IMU clock, anti-alias filter, FIFO, watermark interrupt, DMA burst read, timestamps, strapdown integration, Kalman filter">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-fill-muted"/></marker>
+      <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-fill-acc"/></marker></defs>
+      <text x="16" y="22" class="dg-t m">INSIDE THE IMU (its own clock)</text>
+      <rect x="16" y="32" width="150" height="62" rx="10" class="dg-box"/><text x="91" y="58" text-anchor="middle" class="dg-t b">Sample</text><text x="91" y="78" text-anchor="middle" class="dg-t s">every 0.5 ms (2 kHz)</text>
+      <rect x="206" y="32" width="150" height="62" rx="10" class="dg-box"/><text x="281" y="58" text-anchor="middle" class="dg-t b">Anti-alias filter</text><text x="281" y="78" text-anchor="middle" class="dg-t s">cutoff below 1 kHz</text>
+      <rect x="396" y="32" width="150" height="62" rx="10" class="dg-box acc"/><text x="471" y="58" text-anchor="middle" class="dg-t b">FIFO 2 kB</text><text x="471" y="78" text-anchor="middle" class="dg-t s">holds 64 ms at 2 kHz</text>
+      <line x1="166" y1="63" x2="204" y2="63" class="dg-line" marker-end="url(#ar)"/>
+      <line x1="356" y1="63" x2="394" y2="63" class="dg-line" marker-end="url(#ar)"/>
+      <path d="M546 63 H600 V150" class="dg-line acc" marker-end="url(#ara)"/>
+      <text x="606" y="100" class="dg-t s">interrupt every</text><text x="606" y="116" class="dg-t s">4 samples (2 ms)</text>
+      <text x="16" y="140" class="dg-t m">ON THE MCU (real-time core)</text>
+      <rect x="520" y="152" width="224" height="62" rx="10" class="dg-box rt"/><text x="632" y="178" text-anchor="middle" class="dg-t b">DMA burst read</text><text x="632" y="198" text-anchor="middle" class="dg-t s">note interrupt time; CPU free</text>
+      <rect x="268" y="152" width="220" height="62" rx="10" class="dg-box rt"/><text x="378" y="178" text-anchor="middle" class="dg-t b">Timestamp each sample</text><text x="378" y="198" text-anchor="middle" class="dg-t s">t_i = t_irq − (N−1−i)/ODR</text>
+      <rect x="16" y="152" width="220" height="62" rx="10" class="dg-box rt"/><text x="126" y="178" text-anchor="middle" class="dg-t b">Strapdown, every sample</text><text x="126" y="198" text-anchor="middle" class="dg-t s">→ filter at 50-200 Hz</text>
+      <line x1="520" y1="183" x2="490" y2="183" class="dg-line acc" marker-end="url(#ara)"/>
+      <line x1="268" y1="183" x2="238" y2="183" class="dg-line acc" marker-end="url(#ara)"/>
+      <text x="16" y="240" class="dg-t m">The MCU can be milliseconds late without losing or bending a single sample.</text>
+    </svg></div>
+  </figure>
+  <div class="two">
+    <div class="callout"><span class="ct">The IMU's clock isn't exact</span>Its oscillator is off by a fraction of a percent to a percent or so. Measure the true rate continuously against the MCU's crystal, or drive the IMU from the MCU's clock through <strong>CLKIN</strong> (ICM-42688-P [S3]).</div>
+    <div class="callout"><span class="ct">Size the margin</span>At 2 kHz the 2 kB FIFO holds 64 ms; reading every 2-5 ms leaves a 10× margin. On overflow, count it and resynchronise. Never lose time silently.</div>
+  </div>
+  <p class="small">The BNO055 on today's board has no usable FIFO, so the same idea is done with a hardware timer: a fixed-rate tick reads one sample.</p>
+
+  <h3 id="scheduling">How to run it: cores, interrupts, RTOS</h3>
+  <figure class="chart-card">
+    <div class="chart-title">Today vs proposed, over the same 60 ms</div>
+    <div class="chart-sub">Illustrative. Today's per-task split hasn't been measured yet (work-list item 0.1).</div>
+    <div class="scroll-x"><svg class="dg" viewBox="0 0 760 300" role="img" aria-label="Timeline: today the IMU is read once per 17 ms loop pass; proposed, the real-time core samples every 2 ms while the I/O core does other work">
+      <g class="ax">
+        <line x1="120" y1="270" x2="740" y2="270"/>
+      </g>
+      <g id="tlTicks"></g>
+      <text x="16" y="30" class="dg-t b">Today</text><text x="16" y="46" class="dg-t m">one loop, one core</text>
+      <g id="tlToday"></g>
+      <text x="16" y="150" class="dg-t b">Core 1</text><text x="16" y="166" class="dg-t m">real-time</text>
+      <g id="tlRt"></g>
+      <text x="16" y="222" class="dg-t b">Core 0</text><text x="16" y="238" class="dg-t m">I/O</text>
+      <g id="tlIo"></g>
+      <line x1="16" y1="110" x2="740" y2="110" class="gridline" stroke-dasharray="3 4"/>
+      <text x="16" y="128" class="dg-t m">PROPOSED</text>
+    </svg></div>
+    <div class="legend"><span><i class="sw dot" style="background:var(--s1)"></i>IMU sample taken</span><span><i class="sw dot" style="background:none;border:1.5px solid var(--muted)"></i>Sample asked for but not taken</span><span><i class="sw" style="background:var(--s2)"></i>IMU read + print</span><span><i class="sw" style="background:var(--muted)"></i>Other work</span><span><i class="sw" style="background:var(--s3)"></i>Navigation</span></div>
+  </figure>
+
+  <div class="table-wrap"><table>
+    <tr><th>Option</th><th>How</th><th>Pros</th><th>Cons</th></tr>
+    <tr><td><strong>A.</strong> Superloop polling (today)</td><td>Sensors read when the loop gets to them</td><td>Simple</td><td>Timing depends on everything else: 17 ms passes measured</td></tr>
+    <tr><td><strong>B.</strong> Superloop + interrupts and DMA</td><td>A timer or the IMU's interrupt starts a DMA read; the done-interrupt timestamps into a ring buffer</td><td>Regular samples whatever the loop does; small change</td><td>Navigation still shares a core with radio, logging and USB, so it can run late</td></tr>
+    <tr class="rec"><td><span class="rec-badge">Pick</span><strong>C.</strong> Dual-core split</td><td>One core only samples, navigates and runs flight events (using B's mechanisms); the other does all I/O</td><td><strong>Deterministic</strong>; the I/O side can block on flash, USB or a slow command without touching navigation; uses hardware the RP2040 and RP2350 both have; the filter gets a whole core (needed without an FPU)</td><td>USB moves from core 1 to core 0; lock-free queues between cores; SPI0 is shared by radio and baro on today's board</td></tr>
+    <tr><td><strong>D.</strong> RTOS (FreeRTOS SMP, Zephyr, ChibiOS, NuttX)</td><td>Tasks with priorities, pre-emption, queues</td><td>Scales; good tools (per-task CPU stats, stack checks); PX4 and ArduPilot use one; FreeRTOS supports both RP2040 cores [S11]</td><td>Every module was written for one thread: all need review for races. More RAM. Integration care with the SDK and TinyUSB. <strong>Doesn't fix blocking drivers.</strong> Determinism still comes from the design.</td></tr>
+  </table></div>
+  <div class="callout info"><span class="rec-badge">Recommended</span><strong>C, with B's mechanisms inside the real-time core, and no RTOS for now.</strong> Drone firmware such as Betaflight runs kHz gyro loops on bare metal with exactly these tools. If the I/O side grows complex, FreeRTOS can be added on that core alone later.</div>
+
+  <figure class="chart-card">
+    <div class="chart-title">The two cores</div>
+    <div class="scroll-x"><svg class="dg" viewBox="0 0 760 400" role="img" aria-label="Core 1 real-time: timer interrupt, IMU read, strapdown, filters, flight events. Core 0 I/O: USB, radio, telemetry, logger, GPS, baro, battery. Queues between them.">
+      <rect x="16" y="16" width="320" height="300" rx="14" class="dg-box rt"/>
+      <text x="36" y="44" class="dg-t b">Core 1 · real-time</text><text x="36" y="62" class="dg-t m">nothing else runs here · code in RAM</text>
+      <g class="dg-t">
+        <text x="36" y="96">⏱ hardware timer / IMU FIFO interrupt</text>
+        <text x="36" y="124">→ IMU (+ high-g) burst read via DMA</text>
+        <text x="36" y="152">→ timestamp, range checks, sequence no.</text>
+        <text x="36" y="180">strapdown integration (every sample)</text>
+        <text x="36" y="208">filter A (vertical) · later filter B</text>
+        <text x="36" y="236">flight events (later; pyro lives here)</text>
+        <text x="36" y="264">publishes the nav state</text>
+        <text x="36" y="292" class="dg-t s">measures its own time, worst case, overruns</text>
+      </g>
+      <rect x="424" y="16" width="320" height="300" rx="14" class="dg-box io"/>
+      <text x="444" y="44" class="dg-t b">Core 0 · I/O</text><text x="444" y="62" class="dg-t m">today's main loop, minus the sensors</text>
+      <g class="dg-t">
+        <text x="444" y="96">USB + console (moved from core 1)</text>
+        <text x="444" y="124">radio, telemetry, uplink</text>
+        <text x="444" y="152">logger: binary records → NAND (DMA)</text>
+        <text x="444" y="180">GPS: UART → parse → fix + time</text>
+        <text x="444" y="208">baro (shares SPI0 with the radio)</text>
+        <text x="444" y="236">battery, LED, buzzer</text>
+        <text x="444" y="264">config save (CONFIG/STANDBY only)</text>
+        <text x="444" y="292" class="dg-t s">may block: never affects core 1</text>
+      </g>
+      <line x1="338" y1="110" x2="420" y2="110" class="dg-line acc" marker-end="url(#ara)"/><text x="380" y="102" text-anchor="middle" class="dg-t m">raw samples</text>
+      <line x1="338" y1="170" x2="420" y2="170" class="dg-line acc" marker-end="url(#ara)"/><text x="380" y="162" text-anchor="middle" class="dg-t m">nav state</text>
+      <line x1="420" y1="230" x2="340" y2="230" class="dg-line" marker-end="url(#ar)"/><text x="380" y="222" text-anchor="middle" class="dg-t m">GPS, baro</text>
+      <line x1="420" y1="280" x2="340" y2="280" class="dg-line" marker-end="url(#ar)"/><text x="380" y="272" text-anchor="middle" class="dg-t m">commands</text>
+      <text x="16" y="346" class="dg-t b">Buses on today's board</text>
+      <text x="16" y="370" class="dg-t s">I2C0 → BNO055 (core 1)   ·   SPI0 → radio + baro (core 0)   ·   SPI1 → NAND (core 0)   ·   UART0 → GPS (core 0)</text>
+      <text x="16" y="390" class="dg-t m">Queues: single-producer / single-consumer ring buffers; if one is full, core 1 drops and counts, never waits.</text>
+    </svg></div>
+  </figure>
+  <ul>
+    <li><strong>Who owns the flight state:</strong> the real-time core, so events are deterministic. Arm, disarm and mode commands arrive through a queue.</li>
+    <li><strong>The baro stays on the I/O core on today's board</strong>, because it shares SPI0 with the radio. Its samples are timestamped and passed over; the filters handle a few ms of delay. The next board gives the sensors their own bus.</li>
+    <li><strong>The RP2350</strong> keeps the same split (same SDK, two cores) and adds a floating-point unit, so filter B runs at full rate.</li>
+  </ul>
+
+  <h3 id="timestamps">Timestamps</h3>
+  <p>One clock for everything (<code>time_us_64()</code>, 1 µs, from the board's crystal). The rule is <strong>the time the data describes, not the time it was read</strong>. Every sample also gets a sequence number, so gaps and duplicates show in the log.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Sensor</th><th>Timestamp</th></tr>
+    <tr><td>FIFO IMU</td><td>Watermark interrupt time, minus (N−1−i) sample periods for older samples; period measured, or locked with CLKIN</td></tr>
+    <tr><td>BNO055 (today)</td><td>Start of the burst read. The data is up to one internal refresh old, a limit of this chip.</td></tr>
+    <tr><td>Barometer</td><td>Middle of the pressure conversion (start + 4.5 ms at OSR 4096)</td></tr>
+    <tr><td>GPS</td><td>The epoch the fix refers to. At 9600 baud a 150-byte burst takes 156 ms to arrive. Best: the <strong>PPS</strong> pulse on a GPIO interrupt. Otherwise: the first byte's arrival minus a measured latency.</td></tr>
+  </table></div>
+
+  <h3 id="logging">Logging and the radio</h3>
+  <div class="two">
+    <div>
+      <h4>How fast the flash can go</h4>
+      <p>Winbond W25N04KV: 512 MB SPI NAND, 2 kB pages, 128 kB erase blocks, rated 104 MHz [S10]. The RP2040's SPI can run at 31.25 or 62.5 MHz.</p>
+      <div class="table-wrap"><table>
+        <tr><th>SPI clock</th><th>Page transfer</th><th>Ceiling</th></tr>
+        <tr><td><strong>1 MHz (today)</strong></td><td>16.4 ms, CPU blocked</td><td>~120 kB/s, CPU doing nothing else</td></tr>
+        <tr><td>31.25 MHz</td><td>0.52 ms, DMA</td><td>~2.5 MB/s</td></tr>
+      </table></div>
+      <p class="small">Plus ~0.25 ms to program a page [S10], to be confirmed in the datasheet. Block erases take milliseconds: erase ahead of time, never in the write path in flight.</p>
+    </div>
+    <div>
+      <h4>What to log, and when</h4>
+      <ul>
+        <li><strong>ARMED until 30 s after landing:</strong> everything raw at native rate, plus the nav solution and filter health.</li>
+        <li><strong>CONFIG and STANDBY:</strong> a reduced rate is enough for bench work.</li>
+        <li><strong>At session start:</strong> firmware version, config, calibration, mounting.</li>
+        <li><strong>Format:</strong> binary records (type, length, time, payload) from a schema, generated by <code>protogen</code> like the radio protocol; the log tools convert to CSV.</li>
+      </ul>
+    </div>
+  </div>
+
+  <figure class="chart-card" id="budgetCard">
+    <div class="chart-title">Data budget calculator</div>
+    <div class="chart-sub">Change the rates and the flash clock. Sizes are per sample, including a 6-byte record header.</div>
+    <div class="table-wrap"><table id="budgetTable">
+      <tr><th>Stream</th><th>Rate (Hz)</th><th>Binary bytes</th><th>Text bytes (today's style)</th><th>kB/s</th></tr>
+    </table></div>
+    <div class="controls">
+      <div class="ctl"><label>Format</label><div class="seg" id="fmtSeg"><button type="button" class="on" data-v="bin">Binary</button><button type="button" data-v="txt">Text (CSV)</button></div></div>
+      <div class="ctl"><label>Flash SPI clock</label><select id="spiClk"><option value="1">1 MHz (today)</option><option value="15.625">15.6 MHz</option><option value="31.25" selected>31.25 MHz</option><option value="62.5">62.5 MHz</option></select></div>
+      <div class="ctl"><label>Radio downlink (bytes/s) <b id="radioV">200</b></label><input type="range" id="radioBps" min="50" max="600" step="10" value="200"></div>
+    </div>
+    <div class="out-tiles" id="budgetOut"></div>
+    <figcaption>"Flash busy" is the share of each second the flash bus spends on page transfers and programming. With today's blocking driver the CPU waits through all of it; with DMA and a non-blocking writer it's free. The radio figure assumes 4 FLIGHT frames of ~50 bytes a second.</figcaption>
+  </figure>
+
+  <h3 id="gps">GPS: today's module, and the spaceshot problem</h3>
+  <div class="two">
+    <div class="callout"><span class="ct">Today: SkyTraq S1216F8-BD (GPS + BeiDou)</span>
+      Can do <strong>20 Hz</strong> [S7]; runs NMEA at 1 Hz on 9600 baud. Its binary protocol sets the baud rate, update rate and output messages, and has a navigation message with position and velocity [S7]. Sister modules list 4 g dynamics and 18 km / 515 m/s [S7]. <strong>Proposed:</strong> 115200 baud, binary, 5-10 Hz, first-byte timestamps; check whether PPS is routed.</div>
+    <div class="callout"><span class="ct">Later: u-blox M9 / M10</span>
+      "Airborne &lt;4 g" model: 4 g, 80 km, 500 m/s [S8]. Forum reports: crossing a limit blanks the output until back inside [S9]. <code>NAV-PVT</code>: position, velocity and accuracy in one message, up to 25 Hz.</div>
+  </div>
+  <div class="callout warn"><span class="ct">For a 2-stage spaceshot, plan on no GPS for most of the flight</span>
+  ~100 km needs well over 1 km/s at burnout: past 500 m/s early in the boost, and above 4 g. The barometer also runs out below 10 mbar (~31 km). Above ~30 km the navigation is <strong>pure inertial</strong>, from the pad alignment through apogee and most of the descent. So: <strong>IMU quality and calibration</strong>, <strong>pad alignment until liftoff</strong>, and <strong>perfect timing</strong> decide the result. Receivers without these limits are export-controlled [S9][14]. See <a href="#phases">sensors by phase</a> and the <a href="#drift">drift calculator</a>.</div>
+
+  <h3 id="mounting">Mounting: set by the user or detected</h3>
+  <div class="two">
+    <div>
+      <ol>
+        <li><strong>Sensor axes:</strong> each chip's own x/y/z.</li>
+        <li><strong>Board axes:</strong> printed on the PCB. Sensor → board is fixed per PCB revision, in firmware.</li>
+        <li><strong>Rocket axes:</strong> x out of the nose. Board → rocket is the <strong>mounting</strong>, in the config.</li>
+      </ol>
+      <p><strong>Set:</strong> e.g. <code>CONFIG MOUNT +Y</code> ("board +Y points to the nose") for the 24 axis-aligned mountings, or a full rotation for odd angles.</p>
+    </div>
+    <div>
+      <p><strong>Detect:</strong> on the pad the accelerometer reads +1 g along the nose direction (the pad pushes up). That gives the nose axis and its sign; snap to the nearest board axis if within ~15° (rails are tilted), else use the measured direction and warn. Gravity can't tell the roll angle about the nose axis, and navigation doesn't need it.</p>
+      <p><strong>Safety:</strong> show the detected nose axis in STATUS, refuse to arm if it disagrees with the configured mounting. Always log raw sensor axes, so a wrong mounting can be fixed in replay.</p>
+    </div>
+  </div>
+
+  <h3 id="worklist">The step 0 work list</h3>
+  <p>In order. Each item is useful on its own.</p>
+  <div class="steps">
+    <div class="step"><div class="id">0.1</div><div><div class="what"><strong>Measure first.</strong> A timing probe: min/mean/max of every main-loop task, loop-period and IMU-interval histograms, a <code>TIMING</code> console command, and a spare GPIO toggled per sample for a logic analyser.</div><div class="done">the 17 ms per pass is broken down by task; a baseline is saved in the docs.</div></div></div>
+    <div class="step"><div class="id">0.2</div><div><div class="what"><strong>Quick fixes in today's loop.</strong> No per-sample console print. BNO055: one 18-byte burst read; temperature and calibration status once a second; units set once at start-up; raw integers. Count repeated samples to find the BNO055's real refresh rate.</div><div class="done">IMU read &lt; 0.7 ms; the loop reaches the commanded rate; the BNO055's true refresh rate is known.</div></div></div>
+    <div class="step"><div class="id">0.3</div><div><div class="what"><strong>Make logging work.</strong> Fix the 63-session dead end (recycle the oldest, or refuse to arm with a fault and a visible message). NAND SPI 1 → 31.25 MHz with a write/read-back test; DMA; non-blocking page program; pre-erased blocks; metadata out of the write path; a RAM ring buffer; check bad-block handling.</div><div class="done">logging 60 kB/s for an hour adds &lt; 0.5 ms to any loop pass, nothing lost; a full table no longer silently stops logging.</div></div></div>
+    <div class="step"><div class="id">0.4</div><div><div class="what"><strong>Binary log records</strong> from a schema (generated C and Python); the log tools decode them to today's CSV columns.</div><div class="done">a bench session decodes to CSV with the same content as today's text log.</div></div></div>
+    <div class="step"><div class="id">0.5</div><div><div class="what"><strong>GPS:</strong> 115200 baud, SkyTraq binary navigation message, 5-10 Hz, first-byte timestamps (PPS if routed).</div><div class="done">10 Hz fixes with velocity reach the navigation with a known latency.</div></div></div>
+    <div class="step"><div class="id">0.6</div><div><div class="what"><strong>Split the cores.</strong> Core 1: timer-driven IMU sampling, checks, sequence numbers, later filters and flight logic, code in RAM. Core 0: USB (moved), radio, telemetry, console, logger, GPS, baro, battery, LED, buzzer. Lock-free queues; overrun and drop counters.</div><div class="done">IMU interval jitter &lt; 20 µs and no missed sample over an hour, with radio, logging, USB and GPS all running.</div></div></div>
+    <div class="step"><div class="id">0.7</div><div><div class="what"><strong>Data model:</strong> sample structs (raw values, time, sequence, flags); the timestamp rules; sensor → board → rocket axes, mounting config and pad detection.</div><div class="done">logged samples carry everything needed to replay them; the mounting shows in STATUS.</div></div></div>
+    <div class="step"><div class="id">0.8</div><div><div class="what"><strong>CPU benchmark:</strong> time a quaternion update, a 16-state covariance prediction (dense and sparse) and a scalar update on the RP2040.</div><div class="done">the filter rates for steps 1-3 come from measurements.</div></div></div>
+    <div class="step"><div class="id">0.9</div><div><div class="what"><strong>Host replay:</strong> the real-time core's processing also builds on the computer and runs on decoded logs.</div><div class="done">a recorded bench session replays on the host and matches the board's own output.</div></div></div>
+  </div>
+  <p class="small">After 0.6 the radio's longest service gap should drop from 30.7 ms to a few ms, so the modem's 30 ms talk-window guard could shrink. Flight events aren't in step 0 (you haven't decided them yet); it only reserves their place on the real-time core.</p>
+
+  <h4 id="pcb-timing">What the next PCB needs for this</h4>
+  <ul>
+    <li><strong>Separate buses:</strong> sensors (IMU, high-g, baro, mag) on one SPI owned by the real-time core; the radio on its own; the NAND on its own (or quad-SPI through PIO).</li>
+    <li><strong>Interrupt lines:</strong> IMU FIFO watermark, high-g interrupt, magnetometer data-ready, <strong>GPS PPS</strong>.</li>
+    <li><strong>IMU CLKIN</strong> from a clock-output pin (RP2040 GPOUT: GPIO 21, 23, 24, 25; check the RP2350's table [S13]).</li>
+    <li><strong>GPS UART</strong> at 115200+ with the reset line; a <strong>test point</strong> on a spare GPIO; <strong>axis markings</strong> for every sensor.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ NAVIGATION -->
+<div class="part"><h2>Part 2 · The navigation design</h2></div>
+
+<section class="block" id="physics">
+  <div class="sec-num">Section 3</div>
+  <h2>Physics that shapes the design</h2>
+  <p class="intro">Facts that decide most of the choices. Each is easy to get wrong.</p>
+  <div class="facts">
+    <div class="fact"><h4><span class="n">1</span>Accelerometers can't see gravity in flight</h4><p>They measure specific force: everything except gravity. On the pad +1 g up; coasting, only drag, whatever the attitude. So drone-style "accel points down" tilt correction (Mahony, Madgwick [8]) <strong>works on the pad and fails in flight</strong> [9].</p></div>
+    <div class="fact"><h4><span class="n">2</span>Euler angles break at vertical</h4><p>Yaw-pitch-roll has a singularity at ±90° pitch: a rocket on the rail. Quaternions don't [3].</p></div>
+    <div class="fact"><h4><span class="n">3</span>Errors grow in a known way</h4><p>A gyro bias of b °/s is a tilt error growing b° per second. Tilt θ during boost at A: sideways velocity error A·sin θ per second (10 g, 2°: ~3.4 m/s every second). 50 mg accel bias: ~15 m/s after 30 s. <a href="#drift">Try the calculator.</a></p></div>
+    <div class="fact"><h4><span class="n">4</span>Roll exposes gyro imperfections</h4><p><strong>Roll-gyro scale:</strong> 1% at 2 rev/s makes roll wrong by 7 °/s; once the rocket pitches over, the pitch goes in the wrong direction [27]. <strong>Misalignment:</strong> 0.6° leaks 7 °/s into pitch, but it turns with the roll and mostly cancels (a ~1° wobble), unless real pitch motion is added. <strong>Rate:</strong> 1 kHz gives 500 samples per turn at 2 rev/s; 58 Hz gives 29.</p></div>
+    <div class="fact"><h4><span class="n">5</span>Coning and sculling</h4><p>Multi-axis wobble makes naive integration drift even with perfect samples. Strapdown algorithms correct it with high-rate sub-samples [5].</p></div>
+    <div class="fact"><h4><span class="n">6</span>The barometer lies near Mach 1</h4><p>Shock waves cross the static port and pressure jumps; altimeters have fired early. Fix: a Mach lockout [11][12]. Ejection charges and bad vents add spikes [12][23].</p></div>
+    <div class="fact"><h4><span class="n">7</span>GPS has dynamics and legal limits</h4><p>u-blox airborne: 4 g, 80 km, 500 m/s [13]; SkyTraq's sister modules: 4 g, 18 km / 515 m/s [35]. "And" vs "or" varies by maker [14]. Output arrives tens of ms late.</p></div>
+    <div class="fact"><h4><span class="n">8</span>Vibration aliases</h4><p>Vibration above half the sample rate folds into the band as fake motion; only filtering before sampling prevents it [28]. It can also shift accelerometer bias [28].</p></div>
+    <div class="fact"><h4><span class="n">9</span>A spaceshot is mostly pure inertial</h4><p>No GPS above ~500 m/s, no baro above ~31 km. From the pad alignment through apogee and most of the descent, the IMU alone carries the solution. Mach 4-5 means the Mach lockout lasts most of the flight.</p></div>
+  </div>
+</section>
+
+<section class="block" id="sensors">
+  <div class="sec-num">Section 4</div>
+  <h2>The sensors</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Sensor</th><th>Measures</th><th>Good for</th><th>Weak at</th><th>Rate it needs</th></tr>
+    <tr><td>Gyroscope</td><td>Rotation rate</td><td>Attitude: the only source of it in flight</td><td>Bias drift, scale and alignment, saturation at 2000 °/s</td><td class="nowrap"><strong>500-1000 Hz</strong></td></tr>
+    <tr><td>Accelerometer (low-g)</td><td>Specific force</td><td>Short-term velocity and position; tilt on the pad; launch detection</td><td>Saturates in boost (16 g here); bias; vibration</td><td class="nowrap"><strong>500-1000 Hz</strong></td></tr>
+    <tr><td>High-g accel (not fitted)</td><td>Specific force to 100-400 g</td><td>Boost and staging, where the low-g one clips</td><td>Coarse resolution</td><td class="nowrap">500-1000 Hz</td></tr>
+    <tr><td>Barometer</td><td>Pressure → altitude</td><td>Altitude above pad to ±0.2 m</td><td>Transonic, ejection spikes, vent lag, out of range above ~31 km</td><td class="nowrap"><strong>50-100 Hz</strong></td></tr>
+    <tr><td>GPS</td><td>Position, velocity</td><td>Absolute position; velocity (best attitude aid in flight); recovery</td><td>Rate, latency, loss in boost, export limits, vertical accuracy</td><td class="nowrap"><strong>5-25 Hz</strong></td></tr>
+    <tr><td>Magnetometer</td><td>Magnetic field</td><td>Heading on the pad</td><td>Steel, currents, calibration</td><td class="nowrap">20-100 Hz</td></tr>
+  </table></div>
+  <p>A sensor is usable when it's <strong>sampled at a known time, often enough for the motion it sees, inside its range, and agreeing with the others within its noise</strong>. GPS: a 3D fix with good accuracy estimates (u-blox <code>hAcc</code>, <code>vAcc</code>, <code>sAcc</code>), used directly as the filter's measurement noise; NMEA's GGA doesn't carry most of them [13].</p>
+</section>
+
+<section class="block" id="algorithms">
+  <div class="sec-num">Section 5</div>
+  <h2>Algorithm options</h2>
+  <p class="intro">Three separate problems with different answers.</p>
+  <h3>Vertical channel (altitude, vertical speed)</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Option</th><th>Pros</th><th>Cons</th></tr>
+    <tr><td>A. Baro only, smoothed</td><td>Trivial</td><td>Lagging, noisy speed; useless near Mach 1; late apogee</td></tr>
+    <tr class="rec"><td><span class="rec-badge">Now</span>B. Baro + axial accel, linear Kalman filter</td><td>Proven: AltOS got apogee "within a fraction of a second" [10]; cheap; fixed gains</td><td>Assumes vertical flight</td></tr>
+    <tr><td><span class="rec-badge">Later</span>C. B + accel bias + tilt correction</td><td>Tilted flights, bias</td><td>Needs attitude</td></tr>
+  </table></div>
+  <h3>Attitude</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Option</th><th>Pros</th><th>Cons</th></tr>
+    <tr><td>A. Gyro integration after pad alignment</td><td>Simple; exactly what flight needs</td><td>Drift, no correction</td></tr>
+    <tr><td>B. Complementary filters (Mahony, Madgwick [8])</td><td>Tiny, great on the pad and drones</td><td><strong>Wrong in flight</strong> [9]</td></tr>
+    <tr><td>C. Attitude MEKF [3]</td><td>Estimates gyro bias properly</td><td>Nothing to correct with in flight</td></tr>
+    <tr class="rec"><td><span class="rec-badge">Pick</span>D. Inside the full INS filter</td><td><strong>The only option with in-flight correction</strong> (via GPS velocity) [7]</td><td>More complex</td></tr>
+  </table></div>
+  <h3>Full 3D navigation</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Option</th><th>Pros</th><th>Cons</th><th>Verdict</th></tr>
+    <tr><td>Separate filters</td><td>Simple, robust</td><td>GPS can't fix attitude</td><td>Fallback</td></tr>
+    <tr class="rec"><td><strong>Error-state EKF, loosely coupled</strong></td><td>Industry standard: PX4 [1], aircraft INS/GNSS [6], DLR SHEFEX-2 [7], NASA [29]; small errors keep it linear; 3-number attitude error [2][3]</td><td>Careful derivation (Solà [2] has it all)</td><td><span class="rec-badge">Pick</span></td></tr>
+    <tr><td>Unscented KF</td><td>No Jacobians</td><td>2-3× compute; little gain here [30]</td><td>Analysis only</td></tr>
+    <tr><td>Invariant EKF [4]</td><td>Better with large initial errors</td><td>Fewer worked examples</td><td>Upgrade path</td></tr>
+    <tr><td>Tightly coupled GNSS</td><td>Works with &lt;4 satellites</td><td>Raw-measurement receiver, heavy [6][34]</td><td>Not now</td></tr>
+    <tr><td>Particle filter</td><td>Any distribution</td><td>Far too heavy</td><td>No</td></tr>
+    <tr><td>Offline RTS smoother</td><td>Best trajectory after flight [7][26]</td><td>Not real-time</td><td><span class="rec-badge">Yes</span>in log tools</td></tr>
+  </table></div>
+</section>
+
+<section class="block" id="design">
+  <div class="sec-num">Section 6</div>
+  <h2>The recommended design</h2>
+  <figure class="chart-card">
+    <div class="scroll-x"><svg class="dg" viewBox="0 0 760 360" role="img" aria-label="Sensors feed preprocessing, which feeds filter A (vertical Kalman filter, flight events) and filter B (strapdown plus error-state Kalman filter, nav solution). A cross-check compares them.">
+      <rect x="16" y="20" width="150" height="250" rx="12" class="dg-box"/>
+      <text x="91" y="46" text-anchor="middle" class="dg-t b">Sensors</text>
+      <text x="91" y="72" text-anchor="middle" class="dg-t s">IMU 1-2 kHz</text><text x="91" y="96" text-anchor="middle" class="dg-t s">high-g accel</text><text x="91" y="120" text-anchor="middle" class="dg-t s">baro ~50 Hz</text><text x="91" y="144" text-anchor="middle" class="dg-t s">GPS 5-25 Hz</text><text x="91" y="168" text-anchor="middle" class="dg-t s">mag (pad)</text>
+      <text x="91" y="206" text-anchor="middle" class="dg-t m">timer / interrupt</text><text x="91" y="222" text-anchor="middle" class="dg-t m">driven,</text><text x="91" y="238" text-anchor="middle" class="dg-t m">timestamped</text>
+      <rect x="200" y="70" width="150" height="150" rx="12" class="dg-box"/>
+      <text x="275" y="100" text-anchor="middle" class="dg-t b">Pre-processing</text>
+      <text x="275" y="126" text-anchor="middle" class="dg-t s">calibration</text><text x="275" y="146" text-anchor="middle" class="dg-t s">saturation flags</text><text x="275" y="166" text-anchor="middle" class="dg-t s">low/high-g blend</text><text x="275" y="186" text-anchor="middle" class="dg-t s">range, stuck checks</text>
+      <line x1="166" y1="145" x2="198" y2="145" class="dg-line" marker-end="url(#ar)"/>
+      <rect x="390" y="20" width="200" height="90" rx="12" class="dg-box acc"/>
+      <text x="490" y="46" text-anchor="middle" class="dg-t b">A · Vertical Kalman filter</text><text x="490" y="68" text-anchor="middle" class="dg-t s">baro + axial accel</text><text x="490" y="88" text-anchor="middle" class="dg-t s">small, fixed gains, always on</text>
+      <rect x="390" y="160" width="200" height="130" rx="12" class="dg-box acc"/>
+      <text x="490" y="186" text-anchor="middle" class="dg-t b">B · Strapdown INS</text><text x="490" y="206" text-anchor="middle" class="dg-t s">quaternion, velocity, position</text><text x="490" y="222" text-anchor="middle" class="dg-t s">coning / sculling, every sample</text>
+      <line x1="405" y1="236" x2="575" y2="236" class="gridline"/>
+      <text x="490" y="256" text-anchor="middle" class="dg-t b">Error-state Kalman filter</text><text x="490" y="276" text-anchor="middle" class="dg-t s">50-200 Hz · GPS, baro, pad, rail</text>
+      <path d="M350 120 C370 120 370 65 388 65" class="dg-line" marker-end="url(#ar)"/>
+      <path d="M350 170 C370 170 370 225 388 225" class="dg-line" marker-end="url(#ar)"/>
+      <rect x="626" y="30" width="118" height="70" rx="12" class="dg-box"/>
+      <text x="685" y="58" text-anchor="middle" class="dg-t b">Flight events</text><text x="685" y="78" text-anchor="middle" class="dg-t s">voting + timers</text>
+      <rect x="626" y="185" width="118" height="80" rx="12" class="dg-box"/>
+      <text x="685" y="212" text-anchor="middle" class="dg-t b">Nav solution</text><text x="685" y="232" text-anchor="middle" class="dg-t s">+ uncertainty</text><text x="685" y="250" text-anchor="middle" class="dg-t s">→ telemetry, log</text>
+      <line x1="590" y1="65" x2="624" y2="65" class="dg-line acc" marker-end="url(#ara)"/>
+      <line x1="590" y1="225" x2="624" y2="225" class="dg-line acc" marker-end="url(#ara)"/>
+      <path d="M490 112 V158" class="dg-line" stroke-dasharray="4 4" marker-start="url(#ar)" marker-end="url(#ar)"/>
+      <text x="500" y="140" class="dg-t m">cross-check: they must agree</text>
+      <text x="500" y="154" class="dg-t m">within uncertainty, else use A</text>
+      <text x="16" y="320" class="dg-t s">Events never depend on one complex algorithm: altimeters vote across sensors and keep timers as backups [11].</text>
+      <text x="16" y="342" class="dg-t s">Filter B informs events only after it has proven itself on real flights.</text>
+    </svg></div>
+  </figure>
+
+  <div class="two">
+    <div>
+      <h4>Frames and conventions</h4>
+      <ul>
+        <li><strong>Body:</strong> x out of the nose; IMU axes mapped by the mounting.</li>
+        <li><strong>Navigation:</strong> local north-east-down at the pad (the pad reference). Earth-centred for flights spanning hundreds of km [6].</li>
+        <li><strong>Attitude:</strong> unit quaternion, body → NED, Hamilton convention [2].</li>
+        <li><strong>Gravity:</strong> a model with latitude and altitude (−0.3% per 10 km; −3% at 100 km).</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Two rates [1][7]</h4>
+      <ul>
+        <li><strong>Every IMU sample:</strong> strapdown integration with coning and sculling corrections [5].</li>
+        <li><strong>50-200 Hz:</strong> covariance prediction on accumulated increments, plus measurement updates.</li>
+        <li><strong>Delayed fusion:</strong> GPS refers to ~50-150 ms ago; keep a short state history and fuse at the right time (PX4's fusion horizon [1]).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h4>The 16 error states</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Error state</th><th>Size</th><th>Corrected by</th></tr>
+    <tr><td>δp position</td><td>3</td><td>GPS position, baro altitude</td></tr>
+    <tr><td>δv velocity</td><td>3</td><td>GPS velocity, pad zero-velocity</td></tr>
+    <tr><td>δθ attitude</td><td>3</td><td>Velocity errors (tilt), magnetometer or rail azimuth (heading)</td></tr>
+    <tr><td>Accelerometer bias</td><td>3</td><td>Pad, GPS, baro</td></tr>
+    <tr><td>Gyro bias</td><td>3</td><td>Pad (zero rotation)</td></tr>
+    <tr><td>Baro bias</td><td>1</td><td>GPS, slowly</td></tr>
+  </table></div>
+  <p class="small">Later options: gyro scale factors (important for spinning stages), magnetometer bias, GPS antenna offset. Numerics: sequential scalar updates, Joseph form or forced symmetry, float32 relative to the pad, pad origin in double.</p>
+
+  <h4>Measurement updates</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Measurement</th><th>When</th><th>Notes</th></tr>
+    <tr><td>Zero velocity + zero rotation</td><td>Pad, while still</td><td>Levels, estimates gyro bias; runs <strong>until liftoff</strong></td></tr>
+    <tr><td>Rail constraint</td><td>Liftoff to rail exit</td><td>Velocity only along the rail</td></tr>
+    <tr><td>Baro altitude</td><td>Unless gated</td><td>Noise grows with speed; out of range above ~31 km</td></tr>
+    <tr><td>GPS position</td><td>Valid fix, passes checks</td><td>Receiver accuracy as noise</td></tr>
+    <tr><td>GPS velocity</td><td>Same</td><td>Most valuable aid: corrects tilt whenever the rocket accelerates</td></tr>
+    <tr><td>Magnetometer heading</td><td>Pad only</td><td>Or a typed-in rail azimuth</td></tr>
+  </table></div>
+</section>
+
+<section class="block" id="phases">
+  <div class="sec-num">Section 6.5 · interactive</div>
+  <h2>Which sensors are trusted in each phase</h2>
+  <p class="intro">Pick a flight type and a phase. The plan trusts each sensor only where its physics allows.</p>
+  <div class="seg" id="profSeg"><button type="button" class="on" data-v="hobby">High-power flight</button><button type="button" data-v="space">2-stage spaceshot</button></div>
+  <div class="phase-bar" id="phaseBar"></div>
+  <div class="sensor-grid" id="sensGrid"></div>
+  <div class="phase-note" id="phaseNote"></div>
+</section>
+
+<section class="block" id="integrity">
+  <div class="sec-num">Section 7</div>
+  <h2>Detecting bad data, and drift</h2>
+  <h3>The general mechanism: innovation checks</h3>
+  <p>For every measurement the filter predicts what it should read and how sure it is. The difference, normalised (<strong>NIS</strong>), is compared with a chi-square threshold such as 99.9% [22]. Above it: reject and count. Rejected many times in a row: either the sensor is bad (fault bit) or the filter is wrong (inflate its uncertainty so it can recover). PX4 has per-sensor gates for the same reason [1]. After a long pure-inertial stretch, as on a spaceshot, the filter's uncertainty must have grown honestly, or the gate will reject good GPS forever.</p>
+  <h3>Per-sensor checks</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Sensor</th><th>Check</th><th>Action</th></tr>
+    <tr><td>Accelerometer</td><td>Within ~2% of full scale</td><td>Switch the axis to high-g; or inflate noise and flag</td></tr>
+    <tr><td>Gyroscope</td><td>Near ±2000 °/s</td><td>Flag; inflate attitude uncertainty</td></tr>
+    <tr><td>IMU</td><td>Repeats, timestamp gaps or duplicates, bus errors</td><td>Count; fault the IMU on repeated failure; baro-only events</td></tr>
+    <tr><td>Barometer</td><td>Range, read errors, <strong>speed gate</strong>, ejection gate, NIS</td><td>Skip updates</td></tr>
+    <tr><td>GPS</td><td>Fix, satellites, accuracy, age, NIS</td><td>Skip; after an outage require a few consistent fixes</td></tr>
+    <tr><td>Magnetometer</td><td>Field strength vs the Earth model, NIS</td><td>Reject if off by &gt;10-15%</td></tr>
+  </table></div>
+  <div class="two">
+    <div class="callout"><span class="ct">Baro near Mach 1</span>Mach from the filter's speed and the standard-atmosphere speed of sound. Above ~Mach 0.6 (with hysteresis): no baro updates; filter A goes accelerometer-only (Raven defaults to 400 ft/s [11]). No baro-only apogee while fast; a timer backup. Size the vents properly [23].</div>
+    <div class="callout"><span class="ct">GPS outages</span>Normal in flight: mark lost, keep integrating; uncertainty grows and goes into telemetry. After reacquiring, require good accuracy and 2-3 consistent fixes; if they disagree with a good inertial solution, fuse position with inflated noise and let velocity lead.</div>
+  </div>
+
+  <h3 id="drift">Drift calculator: how fast errors grow without GPS</h3>
+  <figure class="chart-card" id="driftCard">
+    <div class="chart-sub">Horizontal position error from three sources, with no GPS and no baro. A teaching model: errors add in the worst-case direction, drag and the gravity turn are ignored, the rocket is near-vertical.</div>
+    <div class="btns" id="driftPresetsFlight"><span class="small" style="align-self:center">Flight:</span>
+      <button type="button" class="btn on" data-p="hobby">Hobby, ~3 km</button>
+      <button type="button" class="btn" data-p="hp">Mach 2, ~10 km</button>
+      <button type="button" class="btn" data-p="space">2-stage spaceshot, ~100 km</button></div>
+    <div class="btns" id="driftPresetsImu"><span class="small" style="align-self:center">IMU:</span>
+      <button type="button" class="btn on" data-q="bno">BNO055 class, pad-calibrated</button>
+      <button type="button" class="btn" data-q="nav">Navigation-grade MEMS, calibrated</button></div>
+    <div class="controls">
+      <div class="ctl"><label>Pad alignment tilt error <b id="v_al"></b></label><input type="range" id="d_al" min="0" max="3" step="0.05"></div>
+      <div class="ctl"><label>Gyro bias left after pad calibration <b id="v_gb"></b></label><input type="range" id="d_gb" min="0" max="0.3" step="0.001"></div>
+      <div class="ctl"><label>Accelerometer bias <b id="v_ab"></b></label><input type="range" id="d_ab" min="0" max="50" step="0.5"></div>
+      <div class="ctl"><label>Boost acceleration <b id="v_A"></b></label><input type="range" id="d_A" min="2" max="30" step="0.5"></div>
+      <div class="ctl"><label>Burn time <b id="v_tb"></b></label><input type="range" id="d_tb" min="1" max="60" step="1"></div>
+      <div class="ctl"><label>Coast to apogee <b id="v_tc"></b></label><input type="range" id="d_tc" min="0" max="240" step="5"></div>
+    </div>
+    <div class="legend"><span><i class="sw" style="background:var(--s1)"></i>Alignment tilt</span><span><i class="sw" style="background:var(--s2)"></i>Gyro bias</span><span><i class="sw" style="background:var(--s3)"></i>Accelerometer bias</span><span><i class="sw" style="background:var(--text);height:3px"></i>Total</span></div>
+    <div id="driftChart"></div>
+    <div class="tip" id="driftTip"></div>
+    <div class="out-tiles" id="driftOut"></div>
+    <figcaption>Tilt errors only hurt while the motor pushes: the thrust is tilted into the wrong direction. In coast the accelerometer reads almost nothing, so the velocity error just carries on, and position error grows in a straight line. That's why pad alignment and gyro bias during the boost matter most.</figcaption>
+  </figure>
+  <h3>Drift, in practice</h3>
+  <ul>
+    <li><strong>Gyro bias:</strong> estimated on the pad by zero-rotation updates, continuously until liftoff [15]. What's left in flight is the change since liftoff, mostly with temperature.</li>
+    <li><strong>Accelerometer bias:</strong> partly observable on the pad (vertical axis well), the rest from GPS and baro in flight.</li>
+    <li><strong>Temperature:</strong> log IMU temperature with every sample; fit bias vs temperature once per board.</li>
+    <li><strong>Don't freeze references early:</strong> keep aligning while ARMED, freeze at liftoff from values just before it.</li>
+  </ul>
+</section>
+
+<section class="block" id="mag">
+  <div class="sec-num">Section 8</div>
+  <h2>The magnetometer</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Option</th><th>Pros</th><th>Cons</th></tr>
+    <tr><td>Don't use it</td><td>Nothing to go wrong</td><td>Heading unknown until the rocket accelerates with GPS</td></tr>
+    <tr class="rec"><td><span class="rec-badge">Pick</span>Pad only (initial heading)</td><td>Static on the pad, so calibration holds</td><td>Needs an installed calibration; steel and the rail disturb it</td></tr>
+    <tr><td>Throughout flight</td><td>Continuous heading</td><td>Motor and current disturbances; slow; calibration can't model them [21]</td></tr>
+    <tr class="rec"><td><span class="rec-badge">Also</span>Typed-in rail azimuth</td><td>Accurate, no sensor</td><td>Someone measures and enters it</td></tr>
+  </table></div>
+  <p>Calibrate hard and soft iron with an ellipsoid fit, with the board <strong>installed in the rocket</strong> (including a steel motor case) [21]; then declination from a world magnetic model. A typed-in azimuth wins when given.</p>
+</section>
+
+<section class="block" id="calibration">
+  <div class="sec-num">Section 9</div>
+  <h2>Calibration</h2>
+  <div class="table-wrap"><table>
+    <tr><th>What</th><th>When</th><th>How</th></tr>
+    <tr><td>Accelerometer bias and scale</td><td>Once per board</td><td>6-position test, still, averaged</td></tr>
+    <tr><td>Accelerometer cross-axis</td><td>Once per board</td><td>12-24 positions</td></tr>
+    <tr><td>Gyro bias</td><td><strong>Every flight, automatic</strong></td><td>Zero-rotation updates on the pad</td></tr>
+    <tr><td>Gyro scale and axis alignment</td><td>Once per board</td><td>Turntable, or exact 360° turns on a jig; a spin rig for high rates</td></tr>
+    <tr><td>IMU temperature behaviour</td><td>Once per board</td><td>Log while warming up still; fit</td></tr>
+    <tr><td>Mounting (board → rocket)</td><td>Once per installation</td><td>Config command or pad detection (<a href="#mounting">above</a>)</td></tr>
+    <tr><td>Magnetometer hard/soft iron</td><td>Per installation</td><td>Rotate the whole rocket; ellipsoid fit [21]</td></tr>
+    <tr><td>Baro</td><td>Factory (PROM); pad reference automatic</td><td>Done</td></tr>
+    <tr><td>GPS antenna offset</td><td>Per installation</td><td>Ruler, config</td></tr>
+    <tr><td>Filter tuning</td><td>Once, refined after flights</td><td>Allan variance of hours of still data [20]; simulation (NEES/NIS); flight logs</td></tr>
+  </table></div>
+  <p class="small">Constants live in the FC's config with versions and dates, and go into the log header.</p>
+</section>
+
+<section class="block" id="telemetry">
+  <div class="sec-num">Sections 10-11</div>
+  <h2>Telemetry and logs</h2>
+  <div class="two">
+    <div>
+      <h4>Raw or fused on the radio?</h4>
+      <div class="table-wrap"><table>
+        <tr><th>Option</th><th>Verdict</th></tr>
+        <tr><td>Stream raw IMU</td><td>Impossible on LoRa (kB/s vs tens of bytes)</td></tr>
+        <tr><td>Fused only</td><td>If the filter is wrong, the ground only sees the wrong answer</td></tr>
+        <tr class="rec"><td><span class="rec-badge">Pick</span>Fused + independent raw + health</td><td>Useful, and disagreement is visible</td></tr>
+      </table></div>
+      <p>"Independent raw": <strong>GPS as reported, always</strong> (recovery never depends on the filter), baro altitude, axial acceleration.</p>
+    </div>
+    <div>
+      <h4>Attitude on the wire</h4>
+      <div class="table-wrap"><table>
+        <tr><th>Option</th><th>Bytes</th><th>Notes</th></tr>
+        <tr><td>Euler angles</td><td>6</td><td>Singular at vertical</td></tr>
+        <tr class="rec"><td><span class="rec-badge">Keep</span>Quaternion 4 × i16</td><td>8</td><td>Already in the schema</td></tr>
+        <tr><td>Smallest three [24]</td><td>4</td><td>If airtime gets tight</td></tr>
+      </table></div>
+    </div>
+  </div>
+  <h4>Proposed FLIGHT additions (<code>since = 3</code>, radio 1.3)</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td><code>vel_z</code>, <code>quat_*</code> (exist)</td><td>i16</td><td>Filled from the filter</td></tr>
+    <tr><td><code>vel_n</code>, <code>vel_e</code></td><td>i16 dm/s</td><td>Horizontal velocity</td></tr>
+    <tr><td><code>nav_alt</code></td><td>i32 cm</td><td>Fused altitude (<code>baro_alt</code> stays baro-only)</td></tr>
+    <tr><td><code>nav_flags</code></td><td>u8</td><td>GPS used, baro gated, accel / gyro saturated, filters disagree</td></tr>
+    <tr><td><code>sigma_pos</code>, <code>sigma_vel</code></td><td>u8, log scale</td><td>How sure the filter is</td></tr>
+  </table></div>
+  <p><strong>Log:</strong> every raw sample with time and sequence number, the nav solution at ~50-100 Hz with innovations and rejections, the configuration. The log tools get a <strong>replay</strong> (the same C filter on the host) and an <strong>RTS smoother</strong> for the best post-flight trajectory [26].</p>
+</section>
+
+<section class="block" id="compute">
+  <div class="sec-num">Section 12</div>
+  <h2>Compute</h2>
+  <p>The RP2040 has <strong>no floating-point unit</strong>: ROM float routines take tens of cycles per operation [19].</p>
+  <ul>
+    <li><strong>Strapdown</strong> (~200-300 float operations per step) at 500 Hz: fine.</li>
+    <li><strong>Covariance prediction</strong> P = F P Fᵀ + Q: thousands of operations; naive at 200 Hz would eat most of a core. Exploit F's sparsity, run it at 50-100 Hz.</li>
+    <li><strong>Sequential scalar updates:</strong> cheap.</li>
+  </ul>
+  <p>Benchmark on hardware first (work-list item 0.8). The <strong>RP2350</strong> (Cortex-M33 with a single-precision FPU, same SDK) removes the problem; it's already planned for the next PCB.</p>
+</section>
+
+<section class="block" id="hardware">
+  <div class="sec-num">Section 13</div>
+  <h2>Hardware</h2>
+  <p class="intro">The code works on today's board and gets better as parts change. In order of value:</p>
+  <div class="table-wrap"><table>
+    <tr><th>#</th><th>Change</th><th>Why</th><th>Notes</th></tr>
+    <tr><td>1</td><td><strong>GPS: u-blox M10 class</strong>, <code>NAV-PVT</code> at 10-25 Hz, airborne model, PPS</td><td>1 Hz NMEA is the biggest weakness; velocity and accuracy fields</td><td>Meanwhile the S1216F8-BD can do 20 Hz binary [35]: firmware-only</td></tr>
+    <tr><td>2</td><td><strong>High-g accelerometer</strong> (ADXL375, ±200 g [18])</td><td>Boost and staging exceed 16 g</td><td>As on TeleMetrum [10]</td></tr>
+    <tr><td>3</td><td><strong>Navigation IMU with FIFO, interrupt, SPI</strong></td><td>Regular samples, lower noise</td><td>BMI088 (vibration-robust [16]) or ICM-42688-P (very low noise [17]); keep the BNO055 as a backup</td></tr>
+    <tr><td>4</td><td><strong>RP2350</strong></td><td>Hardware float, more RAM</td><td>Planned</td></tr>
+    <tr><td>5</td><td>Separate magnetometer</td><td>Cleaner heading</td><td>Away from steel and currents</td></tr>
+    <tr><td>6</td><td>Second barometer</td><td>Voting, backup</td><td>Cheap</td></tr>
+  </table></div>
+  <div class="callout info"><span class="ct">For the PCB revision later this year, and for spaceshots</span>
+    <strong>Gyro range:</strong> ±2000 °/s is 5.6 rev/s; spin-stabilised stages can exceed it (±4000 °/s parts exist). <strong>High-g:</strong> ±200 g through staging. <strong>A second IMU</strong> of a different type, for voting in the pure-inertial part. <strong>Timing hardware:</strong> buses, interrupt pins, PPS, CLKIN (<a href="#pcb-timing">above</a>).</div>
+</section>
+
+<section class="block" id="testing">
+  <div class="sec-num">Section 14</div>
+  <h2>Testing and validation</h2>
+  <p class="intro">A filter only tested in flight is untested.</p>
+  <div class="steps">
+    <div class="step"><div class="id">1</div><div class="what"><strong>Unit tests on the host:</strong> quaternion maths, strapdown against analytic motions (rotation, coning), every Jacobian against numerical differences.</div></div>
+    <div class="step"><div class="id">2</div><div class="what"><strong>Simulated flights:</strong> RocketPy 6-DOF trajectories [25] → synthetic sensors (noise, bias, saturation, transonic baro, GPS loss) → the same C filter → Monte Carlo statistics; NEES/NIS consistency.</div></div>
+    <div class="step"><div class="id">3</div><div class="what"><strong>Replay real logs</strong> after every filter change, as regression tests.</div></div>
+    <div class="step"><div class="id">4</div><div class="what"><strong>Bench:</strong> hours still (Allan variance [20], temperature), jig rotations, a turntable or drill for high rates.</div></div>
+    <div class="step"><div class="id">5</div><div class="what"><strong>Moving:</strong> walk and drive with forced GPS outages; an elevator or drone for the vertical channel.</div></div>
+    <div class="step"><div class="id">6</div><div class="what"><strong>Hardware in the loop:</strong> simulated sensor data into the real FC over USB; check outputs and timing.</div></div>
+    <div class="step"><div class="id">7</div><div class="what"><strong>Flights:</strong> logging only first; compare with the smoothed trajectory; events rely on filter B only after several good flights.</div></div>
+  </div>
+</section>
+
+<section class="block" id="roadmap">
+  <div class="sec-num">Section 15</div>
+  <h2>Roadmap</h2>
+  <p class="intro">Each step ships on its own and is useful before the next starts.</p>
+  <div class="road">
+    <div class="r"><div><div class="dot">0</div><div class="line"></div></div><div class="body"><b>Foundations: fixed-rate sampling</b><span>Dedicated real-time core, timestamps, working binary logging, faster GPS, mounting, benchmark, host replay. <a href="#worklist">Work list</a>. Done when: even samples, no gaps over an hour; logs replay on the host.</span></div></div>
+    <div class="r"><div><div class="dot">1</div><div class="line"></div></div><div class="body"><b>Vertical channel</b><span>Filter A; launch, burnout, apogee, landing detection with Mach lockout, voting, timers; <code>vel_z</code> in telemetry.</span></div></div>
+    <div class="r"><div><div class="dot">2</div><div class="line"></div></div><div class="body"><b>Attitude</b><span>Pad alignment, gyro bias estimation, strapdown quaternion; quaternion in FLIGHT; tilt in the apps; "nav ready".</span></div></div>
+    <div class="r"><div><div class="dot">3</div><div class="line"></div></div><div class="body"><b>Full navigation</b><span>16-state error-state filter with GPS, baro, rail constraint, delayed fusion; new telemetry fields.</span></div></div>
+    <div class="r"><div><div class="dot">4</div><div class="line"></div></div><div class="body"><b>Integrity</b><span>Innovation gating everywhere, per-sensor checks, A ↔ B cross-check, faults; injected faults caught in simulation.</span></div></div>
+    <div class="r"><div><div class="dot">5</div><div class="line"></div></div><div class="body"><b>Post-flight tools</b><span>Host replay and RTS smoother in the log analyzer.</span></div></div>
+    <div class="r"><div><div class="dot">6</div><div class="line"></div></div><div class="body"><b>Hardware upgrade</b><span>New PCB: IMUs, high-g, RP2350, then GPS. Same filter, better numbers.</span></div></div>
+    <div class="r"><div><div class="dot">+</div></div><div class="body"><b>Later</b><span>Invariant EKF [4]; gyro scale states; apogee prediction for air brakes.</span></div></div>
+  </div>
+</section>
+
+<section class="block" id="performance">
+  <div class="sec-num">Section 16</div>
+  <h2>Expected performance (rough)</h2>
+  <p class="intro">Estimates from the error-growth rules, not measurements.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Quantity</th><th>Today's hardware</th><th>With the upgrades</th></tr>
+    <tr><td>Altitude above pad, subsonic</td><td>±0.3-1 m</td><td>Same</td></tr>
+    <tr><td>Apogee time</td><td>~0.1-0.5 s</td><td>Same, better on fast flights</td></tr>
+    <tr><td>Vertical speed, boost</td><td>Wrong above 16 g</td><td>±1-2% (high-g accel)</td></tr>
+    <tr><td>Tilt at apogee, 20-30 s, little spin</td><td>A few degrees</td><td>~1-2°</td></tr>
+    <tr><td>Tilt with fast roll (&gt;2 rev/s)</td><td>Tilt direction off by tens of degrees after a pitch-over, unless roll-gyro scale is calibrated</td><td>Degrees, with calibration</td></tr>
+    <tr><td>Horizontal position with GPS</td><td>~5-10 m at 1 Hz</td><td>~2-5 m at 10-25 Hz</td></tr>
+    <tr><td>Horizontal position, GPS lost 10 s in boost</td><td>Tens of metres</td><td>Several metres</td></tr>
+    <tr><td>2-stage spaceshot, no aids above ~30 km</td><td>Not meaningful (16 g clipping, 58 Hz)</td><td>Hundreds of metres to kilometres at apogee (<a href="#drift">calculator</a>)</td></tr>
+  </table></div>
+</section>
+
+<section class="block" id="safety">
+  <div class="sec-num">Section 17</div>
+  <h2>Safety, rules and legal notes</h2>
+  <ul>
+    <li><strong>Events must be robust:</strong> filter A with voting and timers; filter B only after it has proven itself.</li>
+    <li><strong>Range rules:</strong> associations regulate active stabilisation and control; check the Tripoli Unified Safety Code [31], NAR codes and your aviation authority before flying anything that steers.</li>
+    <li><strong>Export controls:</strong> rocket guidance and navigation systems, and GNSS receivers that work above the CoCom / MTCR limits, are export-controlled in many countries [14]. Navigation for tracking, recovery and stabilisation is standard published material; target guidance is a different legal category. Check the rules in your country first.</li>
+  </ul>
+</section>
+
+<section class="block" id="open">
+  <div class="sec-num">Section 18</div>
+  <h2>Your answers, and what is still open</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Question</th><th>Your answer</th><th>What it changes</th></tr>
+    <tr><td>GPS module</td><td>SkyTraq S1216F8-BD; maybe u-blox M9Q / M10Q later</td><td>20 Hz binary is firmware-only (0.5); accuracy fields with u-blox</td></tr>
+    <tr><td>Flights</td><td>Really aggressive, up to 2-stage spaceshots</td><td>Pure inertial above ~30 km: IMU quality, alignment, timing first; high-g, gyro range, second IMU</td></tr>
+    <tr><td>PCB revision</td><td>Later this year: new accels and IMUs, RP2350</td><td>Step 0 carries over; only drivers change</td></tr>
+    <tr><td>Mounting</td><td>User-set or detected</td><td>Axes chain, <code>CONFIG</code> setting, pad detection</td></tr>
+    <tr><td>Flight events</td><td>Not decided yet</td><td>Step 0 doesn't depend on it; their place is reserved</td></tr>
+  </table></div>
+  <h4>Still open</h4>
+  <ol>
+    <li><strong>Spaceshot numbers:</strong> peak acceleration per stage, burnout speed, apogee, roll rate. They size the gyro and accelerometer ranges.</li>
+    <li><strong>Does each stage carry its own flight computer?</strong> Decides whether navigation must survive staging on one board.</li>
+    <li><strong>Is the S1216F8-BD's PPS pin routed</strong> to the RP2040 on today's board?</li>
+  </ol>
+</section>
+
+<section class="block" id="refs">
+  <div class="sec-num">Sources</div>
+  <h2>References</h2>
+  <p class="small">Forum and vendor sources are field experience, not tests; papers, books and datasheets are the authority. A few figures (W25N04KV program time, the S1216F8-BD's own limits, the BNO055's real refresh rate) still need checking against the exact datasheet or a measurement.</p>
+  <h4>Navigation plan</h4>
+  <ol class="refs">
+    <li>PX4, <em>Using PX4's Navigation Filter (EKF2)</em>. <a href="https://docs.px4.io/main/en/advanced_config/tuning_the_ecl_ekf.html">docs.px4.io</a></li>
+    <li>J. Solà, <em>Quaternion kinematics for the error-state Kalman filter</em>, 2017. <a href="https://arxiv.org/abs/1711.02508">arXiv:1711.02508</a></li>
+    <li>F. L. Markley, <em>Attitude Error Representations for Kalman Filtering</em>, JGCD 2003. <a href="https://ntrs.nasa.gov/citations/20020060647">NTRS</a></li>
+    <li>A. Barrau, S. Bonnabel, <em>The Invariant Extended Kalman Filter as a Stable Observer</em>, IEEE TAC 2017. <a href="https://arxiv.org/abs/1410.1465">arXiv:1410.1465</a></li>
+    <li>P. G. Savage, <em>Strapdown Inertial Navigation Integration Algorithm Design</em>, Parts 1-2, JGCD 21(1-2), 1998.</li>
+    <li>P. D. Groves, <em>Principles of GNSS, Inertial, and Multisensor Integrated Navigation Systems</em>, 2nd ed., 2013. <a href="https://insidegnss.com/principles-of-gnss-inertial-and-multisensor-integrated-navigation-systems/">Inside GNSS</a></li>
+    <li>S. Steffes, <em>SHEFEX-2 Hybrid Navigation System Experiment</em>, DLR dissertation, 2013. <a href="https://media.suub.uni-bremen.de/handle/elib/488">SuUB</a>, <a href="https://elib.dlr.de/82946/">DLR elib</a></li>
+    <li>Mahony et al., <em>Nonlinear Complementary Filters on SO(3)</em>, 2008 <a href="https://researchportalplus.anu.edu.au/en/publications/nonlinear-complementary-filters-on-the-special-orthogonal-group/">ANU</a>; S. Madgwick, 2010 <a href="https://courses.cs.washington.edu/courses/cse466/14au/labs/l4/madgwick_internal_report.pdf">report</a></li>
+    <li>Attitude estimation of a projectile in free flight (Mines Paris). <a href="https://cas.minesparis.psl.eu/~petit/papers/cep22/main.pdf">PDF</a></li>
+    <li>Altus Metrum: AltOS 1.0 Kalman notes <a href="https://keithp.com/blogs/Altos1.0">keithp.com</a>; TeleMetrum <a href="https://altusmetrum.org/TeleMetrum/">altusmetrum.org</a></li>
+    <li>Featherweight Raven manual <a href="https://pages.hmc.edu/spjut/AdvRoc/PDF/raven_users_manual_2014may20.pdf">PDF</a>; Blue Raven thread <a href="https://www.rocketryforum.com/goto/post?id=2440706">Rocketry Forum</a></li>
+    <li>Rocketry Forum, <em>Understanding Mach Delay</em>. <a href="https://www.rocketryforum.com/threads/understanding-mach-delay.153542/">thread</a></li>
+    <li>u-blox ZED-F9P datasheet <a href="https://cdn.sparkfun.com/assets/a/8/5/f/5/ZED-F9P-04B_DataSheet_UBX-21044850.pdf">PDF</a>; MAX-M10S <a href="https://cdn.sparkfun.com/assets/7/5/9/a/a/MAX-M10S_DataSheet_UBX-20035208.pdf">PDF</a>; MAX-M10 summary <a href="https://content.u-blox.com/sites/default/files/MAX-M10_ProductSummary_UBX-20017987.pdf">PDF</a>; rate notice <a href="https://shop.richardsonrfpd.com/docs/rfpd/u-blox_PCN_UBX-23006557.pdf">PDF</a></li>
+    <li>CoCom limits <a href="https://en.wikipedia.org/wiki/CoCom">Wikipedia</a>; Trimble R7 manual on CoCom <a href="https://www.manualsdir.com/manuals/208376/trimble-outdoors-r7-r8.html?page=22">manualsdir</a></li>
+    <li>Bosch BNO055 datasheet (copy) <a href="https://git.wmi.amu.edu.pl/s442333/EmpatycznyRobot_v2/raw/branch/master/datasheets/BNO055.pdf">PDF</a>; bias instability thread <a href="https://community.bosch-sensortec.com/t5/MEMS-sensors-forum/THE-bias-instability-of-BNO055/td-p/94733">Bosch community</a></li>
+    <li>Bosch BMI088. <a href="https://www.bosch-sensortec.com/products/motion-sensors/imus/bmi088/">bosch-sensortec.com</a></li>
+    <li>TDK InvenSense ICM-42688-P. <a href="https://invensense.tdk.com/products/icm-42688-p/">invensense.tdk.com</a></li>
+    <li>Analog Devices ADXL375 (Adafruit guide). <a href="https://learn.adafruit.com/adafruit-adxl375/overview">learn.adafruit.com</a></li>
+    <li>RP2040 floating point (Cornell ECE4760) <a href="https://people.ece.cornell.edu/land/courses/ece4760/RP2040/C_SDK_floating_point/index_floating_point.html">page</a>; RP2350 vs RP2040 <a href="https://news.sparkfun.com/11692">SparkFun</a></li>
+    <li>Allan variance: MathWorks <a href="https://au.mathworks.com/help/nav/ug/inertial-sensor-noise-analysis-using-allan-variance.html">page</a>; MEMS gyro analysis <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7506677/">PMC</a></li>
+    <li>Magnetometer calibration: Vasconcelos et al. <a href="https://typeset.io/pdf/geometric-approach-to-strapdown-magnetometer-calibration-in-46g30tow1n.pdf">PDF</a>; walkthrough <a href="https://teslabs.com/articles/magnetometer-calibration">teslabs</a>; installation <a href="https://docs.advancednavigation.com/certus/Installing/Magnetics.htm">Advanced Navigation</a></li>
+    <li>NIS gating <a href="https://kalman-filter.com/normalized-innovation-squared/">kalman-filter.com</a>; statistics after gating <a href="https://arxiv.org/abs/2512.18508">arXiv:2512.18508</a></li>
+    <li>Vent hole sizing: FreeCAD calculator <a href="https://wiki.freecad.org/Rocket_Vent_Hole_Size_Calculator/en">wiki</a>; PerfectFlite formula <a href="https://www.rocketryforum.com/threads/could-someone-help-me-with-vent-holes.185032/">thread</a></li>
+    <li>Quaternion "smallest three". <a href="https://www.gafferongames.com/post/snapshot_compression/">Gaffer On Games</a></li>
+    <li>RocketPy. <a href="https://pypi.org/project/rocketpy">pypi.org</a></li>
+    <li>RTS smoothing: SBG <a href="https://www.sbg-systems.com/glossary/rts-rauch-tung-striebel/">glossary</a>; ESA ICATT launch-vehicle analysis <a href="https://indico.esa.int/event/111/contributions/380/attachments/354/395/MVFLAU_ICATT_Paper_V10.pdf">PDF</a></li>
+    <li>Roll scale-factor error in spinning vehicles, US patent 10539421. <a href="https://uspto.report/patent/grant/10539421">uspto.report</a></li>
+    <li>Aliasing and vibration in MEMS: DigiKey <a href="https://www.digikey.com/en/articles/how-to-prevent-aliasing-in-digital-mems-sensors">article</a>; SBG <a href="https://www.sbg-systems.com/glossary/how-to-handle-vibrations/">glossary</a></li>
+    <li>NASA, AIAA SciTech 2022, error-state EKF post-flight navigation analysis. <a href="https://ntrs.nasa.gov/api/citations/20210023718/downloads/AIAA_SciTech2022_TP2_NAVDQG.pdf">PDF</a></li>
+    <li>Cornell MAE 6760 UKF for rockets <a href="https://govindchari.github.io/assets/pdf/MAE_6760_Final_Report.pdf">PDF</a>; Auburn thesis on where the UKF isn't appropriate <a href="https://etd.auburn.edu/handle/10415/1908">etd.auburn.edu</a></li>
+    <li>Tripoli Rocketry Association, Unified Safety Code. <a href="https://tripoli.org/safety">tripoli.org</a></li>
+    <li>ICAS 2022: pitot vs baro vs Kalman velocity on a rocket. <a href="https://www.icas.org/ICAS_ARCHIVE/ICAS2022/data/papers/ICAS2022_0414_paper.pdf">PDF</a></li>
+    <li class="small">(number not used)</li>
+    <li>Loosely vs tightly coupled INS/GNSS (SBG). <a href="https://support.sbg-systems.com/sc/kb/integrated-motion-navigation-sensors/inertial-navigation-system-ins">SBG</a></li>
+    <li>SkyTraq: GPS World on the S1216F8-BD <a href="https://www.gpsworld.com/skytraq-introduces-consumer-gpsgnss-receiver/">article</a>; S1722F8 sister-module datasheet <a href="https://download.kamami.pl/p211157-s1722v8_v0.8.pdf">PDF</a>; binary messages AN0037 <a href="https://www.skytraq.com.tw/homesite/AN0037.pdf">PDF</a></li>
+    <li>BNO055 output rate in practice: Bosch thread <a href="https://community.bosch-sensortec.com/t5/MEMS-sensors-forum/BNO055-ODR-2/m-p/8139">community</a>; Wolles Elektronikkiste <a href="https://wolles-elektronikkiste.de/en/bno055-9-dof-sensor">guide</a></li>
+  </ol>
+  <h4>Step 0 (S-numbers)</h4>
+  <ol class="refs s">
+    <li>S1 · PX4 forum, IMU sampling at the full raw rate regardless of <code>IMU_GYRO_RATEMAX</code>. <a href="https://discuss.px4.io/t/what-is-imu-sampling-frequency-time-in-pixhawk-4/37362">discuss.px4.io</a></li>
+    <li>S2 · PX4 forum, <code>IMU_INTEG_RATE</code> 200 Hz. <a href="https://discuss.px4.io/t/v1-16-sensorcombined-uorb-message-rate-limited-to-200hz/47592">discuss.px4.io</a></li>
+    <li>S3 · ICM-42688-P datasheet DS-000347 <a href="https://www.farnell.com/datasheets/3045877.pdf">PDF</a>; product page <a href="https://invensense.tdk.com/products/icm-42688-p/">TDK</a></li>
+    <li>S4 · BMI088 datasheet <a href="https://cdn.sparkfun.com/assets/c/c/e/4/7/BMI088_Datasheet.pdf">PDF</a>; FIFO app note <a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/application_notes_1/bst-mis-an005.pdf">PDF</a></li>
+    <li>S5 · ADXL375 datasheet <a href="https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL375.PDF">PDF</a>; AN-1025 FIFO <a href="https://www.analog.com/en/resources/app-notes/an-1025.html">analog.com</a></li>
+    <li>S6 · BNO055 rate in practice: Bosch thread <a href="https://community.bosch-sensortec.com/t5/MEMS-sensors-forum/BNO055-ODR-2/m-p/8139">community</a>; guide <a href="https://wolles-elektronikkiste.de/en/bno055-9-dof-sensor">Wolles Elektronikkiste</a></li>
+    <li>S7 · SkyTraq: GPS World <a href="https://www.gpsworld.com/skytraq-introduces-consumer-gpsgnss-receiver/">article</a>; S1722F8 <a href="https://download.kamami.pl/p211157-s1722v8_v0.8.pdf">PDF</a>; AN0037 <a href="https://www.skytraq.com.tw/homesite/AN0037.pdf">PDF</a>; Venus6 AN0003 <a href="https://www.mikrocontroller.net/attachment/85417/AN0003_Binary_Messages_SkyTraq_Venus6.pdf">PDF</a></li>
+    <li>S8 · u-blox MAX-M10S datasheet <a href="https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf">PDF</a>; MAX-M10 summary <a href="https://content.u-blox.com/sites/default/files/MAX-M10_ProductSummary_UBX-20017987.pdf">PDF</a></li>
+    <li>S9 · CoCom in amateur rocketry: <a href="https://www.rocketryforum.com/threads/highest-altitude-gps.162767/">Rocketry Forum</a>; <a href="https://forums.raspberrypi.com/viewtopic.php?t=67006">Raspberry Pi Forums</a>; <a href="https://en.wikipedia.org/wiki/CoCom">Wikipedia</a></li>
+    <li>S10 · W25N04KV DigiKey listing <a href="https://www.digikey.com/en/products/detail/winbond-electronics/W25N04KVZEIR/15182086">digikey.com</a>; Winbond QspiNAND brief <a href="https://www.winbond.com/productResource-files/Winbond%20QspiNAND%20Flash%20Product%20Brief_EN_20250203.pdf">PDF</a></li>
+    <li>S11 · FreeRTOS SMP on the RP2040: <a href="https://www.hackster.io/news/symmetric-multiprocessing-branch-of-freertos-gets-ported-to-the-raspberry-pi-pico-rp2040-7709ab0333d2">Hackster</a>; <a href="https://mcuoneclipse.com/2023/12/29/multi-core-symmetric-multi-processing-smp-with-freertos/">MCU on Eclipse</a></li>
+    <li>S12 · TE Connectivity MS5611-01BA03 datasheet (as used by <code>ms5611.c</code>).</li>
+    <li>S13 · RP2040 datasheet <a href="https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf">PDF</a>; RP2350 datasheet <a href="https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf">PDF</a></li>
+    <li>S14 · DigiKey, <em>How to prevent aliasing in digital MEMS sensors</em>. <a href="https://www.digikey.com/en/articles/how-to-prevent-aliasing-in-digital-mems-sensors">article</a></li>
+  </ol>
+</section>
+
+<footer>SpaceNav · navigation proposal · the Markdown files in <code>docs/</code> are the source of truth; this page is an illustrated reading copy.</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  function $(s) { return document.querySelector(s); }
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function svgRoot(host, w, h, label) {
+    host.innerHTML = "";
+    return el("svg", { viewBox: "0 0 " + w + " " + h, role: "img", "aria-label": label }, host);
+  }
+  function niceStep(max, n) {
+    var raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  }
+  function showTip(tip, card, x, y, html) {
+    tip.innerHTML = html; tip.style.opacity = 1;
+    var cw = card.clientWidth, tw = tip.offsetWidth;
+    var left = Math.min(Math.max(8, x + 14), cw - tw - 8);
+    tip.style.left = left + "px"; tip.style.top = Math.max(8, y - 10) + "px";
+  }
+  function hideTip(tip) { tip.style.opacity = 0; }
+  function localPoint(svg, card, evt) {
+    var r = svg.getBoundingClientRect(), cr = card.getBoundingClientRect();
+    var vb = svg.viewBox.baseVal;
+    return { vx: (evt.clientX - r.left) * vb.width / r.width, vy: (evt.clientY - r.top) * vb.height / r.height,
+             cx: evt.clientX - cr.left, cy: evt.clientY - cr.top };
+  }
+
+  /* ---------- theme toggle ---------- */
+  var themeBtn = $("#themeBtn"), modes = ["auto", "light", "dark"];
+  function applyTheme(m) {
+    if (m === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", m);
+    themeBtn.textContent = "Theme: " + m;
+  }
+  var saved = "auto";
+  try { saved = localStorage.getItem("spacenav-theme") || "auto"; } catch (e) {}
+  applyTheme(saved);
+  themeBtn.addEventListener("click", function () {
+    var cur = document.documentElement.getAttribute("data-theme") || "auto";
+    var next = modes[(modes.indexOf(cur) + 1) % modes.length];
+    applyTheme(next);
+    try { localStorage.setItem("spacenav-theme", next); } catch (e) {}
+  });
+
+  /* ---------- TOC highlight ---------- */
+  var links = Array.prototype.slice.call(document.querySelectorAll("nav.toc a"));
+  if ("IntersectionObserver" in window) {
+    var targets = links.map(function (a) { return document.querySelector(a.getAttribute("href")); }).filter(Boolean);
+    var obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) {
+          links.forEach(function (a) { a.classList.toggle("active", a.getAttribute("href") === "#" + en.target.id); });
+        }
+      });
+    }, { rootMargin: "-10% 0px -80% 0px" });
+    targets.forEach(function (t) { obs.observe(t); });
+  }
+
+  /* ---------- measured histogram ---------- */
+  var HIST = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,8,68,157,281,102,56,10,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,3,3,1,0,0];
+  (function () {
+    var card = $("#histCard"), tip = $("#histTip");
+    var W = 720, H = 250, m = { l: 46, r: 14, t: 20, b: 40 };
+    var svg = svgRoot($("#hist"), W, H, "Histogram of time between IMU samples: most between 16 and 18 ms, target 2.04 ms");
+    var pw = W - m.l - m.r, ph = H - m.t - m.b, ymax = 300;
+    var x = function (ms) { return m.l + ms / 30 * pw; }, y = function (v) { return m.t + ph - v / ymax * ph; };
+    var ax = el("g", { "class": "ax" }, svg);
+    for (var v = 0; v <= ymax; v += 100) {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), "class": "gridline" }, ax);
+      el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end" }, ax, v);
+    }
+    for (var t = 0; t <= 30; t += 5) el("text", { x: x(t), y: H - m.b + 18, "text-anchor": "middle" }, ax, t + " ms");
+    el("text", { x: m.l - 34, y: m.t - 6 }, ax, "samples");
+    var bw = pw / 60;
+    HIST.forEach(function (c, i) {
+      if (!c) return;
+      var h = Math.max(1, ph - (y(c) - m.t));
+      el("rect", { x: x(i * 0.5) + 1, y: y(c), width: bw - 2, height: h, rx: 2, fill: "var(--s1)" }, svg);
+    });
+    // target marker
+    el("line", { x1: x(2.04), x2: x(2.04), y1: m.t, y2: m.t + ph, stroke: "var(--s2)", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+    el("text", { x: x(2.04) + 6, y: m.t + 12, "class": "dg-t s" }, svg, "target 2.04 ms (490 Hz)");
+    el("text", { x: x(17.1) + 34, y: y(281) + 14, "class": "dg-t s" }, svg, "median 17.1 ms (58 Hz)");
+    el("text", { x: x(27.3), y: y(5) - 10, "text-anchor": "middle", "class": "dg-t s" }, svg, "~1/s spikes");
+    // hover targets
+    HIST.forEach(function (c, i) {
+      if (!c) return;
+      var r = el("rect", { x: x(i * 0.5) - 2, y: m.t, width: bw + 4, height: ph, fill: "transparent" }, svg);
+      r.addEventListener("mousemove", function (e) {
+        var p = localPoint(svg, card, e);
+        showTip(tip, card, p.cx, p.cy, (i * 0.5).toFixed(1) + "-" + (i * 0.5 + 0.5).toFixed(1) + " ms<br><b>" + c + "</b> sample" + (c > 1 ? "s" : ""));
+      });
+      r.addEventListener("mouseleave", function () { hideTip(tip); });
+    });
+  })();
+
+  /* ---------- timeline (today vs proposed) ---------- */
+  (function () {
+    var X0 = 120, SC = 10.3; // px per ms, 0..60 ms
+    var x = function (ms) { return X0 + ms * SC; };
+    var ticks = $("#tlTicks");
+    for (var t = 0; t <= 60; t += 10) {
+      el("line", { x1: x(t), x2: x(t), y1: 18, y2: 270, "class": "gridline", "stroke-dasharray": "2 4" }, ticks);
+      el("text", { x: x(t), y: 288, "text-anchor": "middle", "class": "dg-t m" }, ticks, t + " ms");
+    }
+    var today = $("#tlToday");
+    // intended samples every 2.04 ms
+    for (var s = 0; s <= 60; s += 2.04) el("circle", { cx: x(s), cy: 34, r: 3.2, fill: "none", stroke: "var(--muted)", "stroke-width": 1.3 }, today);
+    var passes = [[0, 17], [17, 34.4], [34.4, 62.5]];
+    passes.forEach(function (p) {
+      var a = p[0], b = Math.min(p[1], 60);
+      el("rect", { x: x(a) + 1, y: 52, width: Math.max(2, (3.2) * SC - 2), height: 24, rx: 4, fill: "var(--s2)" }, today);
+      el("rect", { x: x(a + 3.2) + 1, y: 52, width: Math.max(2, (b - a - 3.2) * SC - 2), height: 24, rx: 4, fill: "var(--muted)", opacity: 0.55 }, today);
+      el("circle", { cx: x(a), cy: 34, r: 4.5, fill: "var(--s1)" }, today);
+    });
+    el("text", { x: x(36), y: 92, "class": "dg-t s" }, today, "a 28 ms pass (about once a second)");
+    el("text", { x: x(0.3), y: 92, "class": "dg-t s" }, today, "one IMU read per ~17 ms pass");
+    var rt = $("#tlRt");
+    for (var k = 0; k < 30; k++) {
+      var t0 = k * 2;
+      el("rect", { x: x(t0) + 0.5, y: 140, width: 0.5 * SC, height: 22, rx: 3, fill: "var(--s2)" }, rt);
+      el("rect", { x: x(t0 + 0.5) + 0.5, y: 140, width: 0.35 * SC, height: 22, rx: 3, fill: "var(--s3)" }, rt);
+      if (k % 5 === 4) el("rect", { x: x(t0 + 0.85) + 1, y: 140, width: 0.9 * SC, height: 22, rx: 3, fill: "var(--s3)", opacity: 0.75 }, rt);
+      el("circle", { cx: x(t0), cy: 130, r: 4, fill: "var(--s1)" }, rt);
+    }
+    el("text", { x: x(0.2), y: 182, "class": "dg-t s" }, rt, "a sample every 2 ms, whatever core 0 does; filter update every 10 ms");
+    var io = $("#tlIo");
+    var jobs = [[0, 1.2, "USB"], [1.4, 3.2, "radio"], [3.4, 4.3, "log"], [4.6, 6, "GPS"], [6.3, 19.5, "slow console command"], [19.8, 21, "log"], [21.3, 24, "radio TX"], [24.3, 25.2, "USB"], [25.5, 33.5, "flash + erase"], [33.8, 35, "GPS"], [35.3, 37, "radio"], [37.3, 52, "sensor reset (blocks)"], [52.3, 53.4, "log"], [53.7, 56, "telemetry"], [56.3, 59.8, "battery, LED"]];
+    jobs.forEach(function (j) {
+      el("rect", { x: x(j[0]) + 0.5, y: 212, width: Math.max(2, (j[1] - j[0]) * SC - 1), height: 24, rx: 4, fill: "var(--muted)", opacity: 0.5 }, io);
+      if ((j[1] - j[0]) * SC > 60) el("text", { x: x(j[0]) + 6, y: 228, "class": "dg-t s" }, io, j[2]);
+    });
+    el("text", { x: x(0.2), y: 256, "class": "dg-t s" }, io, "long or blocking jobs are fine here: they never delay a sample");
+  })();
+
+  /* ---------- aliasing demo ---------- */
+  (function () {
+    var card = $("#aliasCard"), tip = $("#aliasTip");
+    var fIn = $("#af"), fsIn = $("#afs"), fv = $("#afv"), out = $("#aliasOut");
+    function draw() {
+      var f = +fIn.value, fs = +fsIn.value;
+      fv.textContent = f + " Hz";
+      var fa = f - Math.round(f / fs) * fs; // signed alias
+      var afa = Math.abs(fa);
+      var win = Math.min(0.25, Math.max(0.05, 2.5 / Math.max(afa, 10)));
+      var W = 720, H = 220, m = { l: 40, r: 12, t: 14, b: 32 };
+      var svg = svgRoot($("#alias"), W, H, "Sampled vibration and its alias");
+      var pw = W - m.l - m.r, ph = H - m.t - m.b;
+      var x = function (t) { return m.l + t / win * pw; }, y = function (v) { return m.t + ph / 2 - v * ph * 0.44; };
+      var ax = el("g", { "class": "ax" }, svg);
+      el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), "class": "gridline" }, ax);
+      var step = niceStep(win * 1000, 5);
+      for (var t = 0; t <= win * 1000 + 1e-9; t += step) el("text", { x: x(t / 1000), y: H - 10, "text-anchor": "middle" }, ax, Math.round(t) + " ms");
+      // true signal
+      var n = Math.min(6000, Math.max(800, Math.ceil(f * win * 24))), d = "";
+      for (var i = 0; i <= n; i++) { var tt = win * i / n; d += (i ? "L" : "M") + x(tt).toFixed(1) + "," + y(Math.sin(2 * Math.PI * f * tt)).toFixed(1); }
+      el("path", { d: d, fill: "none", stroke: "var(--muted)", "stroke-width": 1, opacity: 0.55 }, svg);
+      // alias curve
+      var d2 = "";
+      for (var j = 0; j <= 600; j++) { var t2 = win * j / 600; d2 += (j ? "L" : "M") + x(t2).toFixed(1) + "," + y(Math.sin(2 * Math.PI * fa * t2)).toFixed(1); }
+      el("path", { d: d2, fill: "none", stroke: "var(--s2)", "stroke-width": 2, "stroke-dasharray": "6 4" }, svg);
+      // samples
+      var ns = Math.floor(win * fs);
+      for (var k = 0; k <= ns; k++) {
+        var ts = k / fs;
+        var c = el("circle", { cx: x(ts), cy: y(Math.sin(2 * Math.PI * f * ts)), r: fs > 600 ? 2.5 : 4.5, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 1.5 }, svg);
+        (function (ts, val) {
+          c.addEventListener("mousemove", function (e) { var p = localPoint(svg, card, e); showTip(tip, card, p.cx, p.cy, "t = <b>" + (ts * 1000).toFixed(1) + " ms</b><br>value " + val.toFixed(2)); });
+          c.addEventListener("mouseleave", function () { hideTip(tip); });
+        })(ts, Math.sin(2 * Math.PI * f * ts));
+      }
+      var ok = f < fs / 2;
+      out.innerHTML = ok
+        ? "<strong>Captured correctly:</strong> " + f + " Hz is below half the sample rate (" + (fs / 2) + " Hz). The samples follow the real vibration."
+        : "<strong>Aliased:</strong> sampled at " + fs + " Hz, a " + f + " Hz vibration looks like a <strong>" + afa.toFixed(0) + " Hz</strong> motion" + (afa < 1 ? " (a constant offset: it looks like a bias)" : "") + ". Only an anti-alias filter <em>before</em> sampling can remove it.";
+    }
+    fIn.addEventListener("input", draw); fsIn.addEventListener("change", draw); draw();
+  })();
+
+  /* ---------- data budget calculator ---------- */
+  (function () {
+    var rows = [
+      { id: "imu", name: "IMU accel + gyro", hz: 1000, bin: 18, txt: 110 },
+      { id: "hg", name: "High-g accel", hz: 1000, bin: 12, txt: 40 },
+      { id: "mag", name: "Magnetometer", hz: 100, bin: 12, txt: 40 },
+      { id: "baro", name: "Barometer", hz: 50, bin: 12, txt: 40 },
+      { id: "gps", name: "GPS nav message", hz: 10, bin: 66, txt: 75 },
+      { id: "nav", name: "Nav solution + health", hz: 100, bin: 46, txt: 120 }
+    ];
+    var tbl = $("#budgetTable"), fmt = "bin";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + r.name + "</td><td><input type='number' min='0' max='8000' step='10' value='" + r.hz + "' id='b_" + r.id + "' aria-label='" + r.name + " rate'></td><td>" + r.bin + "</td><td>" + r.txt + "</td><td class='mono' id='k_" + r.id + "'></td>";
+      tbl.appendChild(tr);
+    });
+    var trT = document.createElement("tr");
+    trT.innerHTML = "<td><strong>Total</strong></td><td></td><td></td><td></td><td class='mono'><strong id='k_tot'></strong></td>";
+    tbl.appendChild(trT);
+    function fmtB(b) { return b >= 1000 ? (b / 1000).toFixed(1) + " kB/s" : Math.round(b) + " B/s"; }
+    function calc() {
+      var tot = 0;
+      rows.forEach(function (r) {
+        var hz = Math.max(0, +($("#b_" + r.id).value) || 0);
+        var bps = hz * (fmt === "bin" ? r.bin : r.txt);
+        $("#k_" + r.id).textContent = fmtB(bps); tot += bps;
+      });
+      $("#k_tot").textContent = fmtB(tot);
+      var clk = +$("#spiClk").value, radio = +$("#radioBps").value;
+      $("#radioV").textContent = radio;
+      var pages = tot / 2048, tPage = (2052 * 8) / (clk * 1e6) + 0.25e-3;
+      var busy = pages * tPage * 100;
+      var hours = 512e6 / Math.max(tot, 1) / 3600;
+      var radioPct = radio / Math.max(tot, 1) * 100;
+      var busyCls = busy > 50 ? "bad" : busy > 10 ? "warn" : "ok";
+      $("#budgetOut").innerHTML =
+        "<div class='tile'><div class='num'>" + (tot / 1000).toFixed(1) + " <span class='unit'>kB/s</span></div><div class='lbl'>to log</div></div>" +
+        "<div class='tile'><div class='num'>" + pages.toFixed(1) + "</div><div class='lbl'>2 kB pages per second</div></div>" +
+        "<div class='tile " + busyCls + "'><div class='num'>" + (busy > 100 ? "&gt;100" : busy.toFixed(busy < 10 ? 1 : 0)) + " <span class='unit'>%</span></div><div class='lbl'>flash busy at " + clk + " MHz" + (busy > 100 ? ": can't keep up" : "") + "</div></div>" +
+        "<div class='tile'><div class='num'>" + (hours >= 10 ? hours.toFixed(0) : hours.toFixed(1)) + " <span class='unit'>h</span></div><div class='lbl'>of recording in 512 MB</div></div>" +
+        "<div class='tile'><div class='num'>" + (radioPct < 1 ? radioPct.toFixed(2) : radioPct.toFixed(1)) + " <span class='unit'>%</span></div><div class='lbl'>of it fits on the radio</div></div>";
+    }
+    rows.forEach(function (r) { $("#b_" + r.id).addEventListener("input", calc); });
+    $("#spiClk").addEventListener("change", calc);
+    $("#radioBps").addEventListener("input", calc);
+    Array.prototype.forEach.call(document.querySelectorAll("#fmtSeg button"), function (b) {
+      b.addEventListener("click", function () {
+        fmt = b.getAttribute("data-v");
+        Array.prototype.forEach.call(document.querySelectorAll("#fmtSeg button"), function (o) { o.classList.toggle("on", o === b); });
+        calc();
+      });
+    });
+    calc();
+  })();
+
+  /* ---------- phase explorer ---------- */
+  (function () {
+    var U = "use", L = "lim", X = "lost", O = "off";
+    var LBL = { use: "✓ used", lim: "◐ limited", lost: "✕ unavailable", off: "○ off" };
+    var SENS = ["IMU (gyro + accel)", "High-g accel", "Barometer", "GPS", "Magnetometer"];
+    var P = {
+      hobby: [
+        { n: "Pad", s: [[U, "Zero-velocity and zero-rotation updates: levels the attitude, measures gyro bias"], [O, "Checked, idle"], [U, "Pad reference (exists today)"], [U, "Pad reference, position"], [U, "Heading, if calibrated in the rocket"]], note: "Both filters run. Filter B aligns continuously until liftoff. \"Nav ready\" before arming." },
+        { n: "Rail", s: [[U, "Integrated; launch detected (e.g. >3 g, integrating to ~1.3 m/s [11])"], [O, "Ready"], [U, "Used"], [U, "Usually still locked"], [O, "Off from here on"]], note: "Rail constraint: velocity only along the rail. Pad references frozen from values just before liftoff." },
+        { n: "Boost", s: [[L, "Integrated; the low-g accel clips above 16 g"], [U, "Takes over where the low-g one clips"], [L, "Gated above ~Mach 0.6"], [L, "Often lost: above the 4 g rating"], [O, "Off"]], note: "Watch saturation. Filter A runs accelerometer-only while the baro is gated." },
+        { n: "Coast", s: [[U, "Integrated"], [O, "If needed"], [L, "Re-enabled once below the speed gate"], [L, "Reacquiring; first fixes checked hard"], [O, "Off"]], note: "Apogee: vertical speed crosses zero (filter A), confirmed by B, and by the baro if subsonic. A timer backs it up." },
+        { n: "Descent", s: [[U, "Integrated (noisy under the parachute)"], [O, "Idle"], [L, "Used; gated ~1 s after each ejection charge"], [U, "Used"], [O, "Off"]], note: "Main-deployment altitude from filter A." },
+        { n: "Landed", s: [[U, "Zero-velocity updates resume"], [O, "Idle"], [U, "Used"], [U, "Final position for recovery"], [L, "Optional"]], note: "Landing: speed ≈ 0, baro steady, accel ≈ 1 g. Recovery beacon." }
+      ],
+      space: [
+        { n: "Pad", s: [[U, "Zero-velocity and zero-rotation updates, right until liftoff"], [O, "Checked"], [U, "Pad reference"], [U, "Pad reference, position"], [U, "Heading, or a typed-in rail azimuth"]], note: "<strong>The most valuable minute of the flight.</strong> Everything above ~30 km depends on this alignment: tilt, heading and gyro bias." },
+        { n: "Rail", s: [[U, "Integrated; launch detection"], [O, "Ready"], [U, "Used"], [U, "Still locked"], [O, "Off"]], note: "Rail constraint. Pad references frozen from just before liftoff." },
+        { n: "Stage 1", s: [[L, "Integrated; low-g clips"], [U, "Primary for acceleration"], [L, "Gated: supersonic within seconds"], [X, "Lost: above 4 g, soon above 500 m/s"], [O, "Off"]], note: "Watch accel and gyro saturation (spin-stabilised stages can exceed ±2000 °/s)." },
+        { n: "Staging", s: [[L, "Integrated through the shock"], [U, "Separation and ignition shocks"], [L, "Gated"], [X, "Lost"], [O, "Off"]], note: "Navigation must continue through separation and sustainer ignition without a gap. Who navigates if each stage has its own board?" },
+        { n: "Stage 2", s: [[L, "Integrated"], [U, "Primary"], [X, "Gated, then out of range above ~31 km"], [X, "Lost: CoCom speed limit"], [O, "Off"]], note: "Mach 3-5: the Mach lockout covers most of the flight." },
+        { n: "Coast >30 km", s: [[U, "Pure inertial: the only source"], [O, "If needed"], [X, "Out of range (<10 mbar)"], [X, "Lost: faster than 500 m/s"], [O, "Off"]], note: "<strong>No aiding at all.</strong> Errors grow without correction: see the drift calculator. The filter's uncertainty must grow honestly." },
+        { n: "Apogee", s: [[U, "Pure inertial"], [O, "Idle"], [X, "Out of range"], [X, "Slow, but above u-blox's 80 km"], [O, "Off"]], note: "Apogee from inertial velocity plus a timer. No baro confirmation is possible up here." },
+        { n: "Descent >30 km", s: [[U, "Pure inertial"], [O, "Idle"], [X, "Out of range"], [X, "Lost while falling faster than 500 m/s"], [O, "Off"]], note: "Falling from 100 km reaches well over 1 km/s before the air slows it." },
+        { n: "Descent <30 km", s: [[U, "Integrated"], [O, "Idle"], [L, "Back in range: checked against inertial first"], [L, "Returns below the limits: checked hard"], [O, "Off"]], note: "Re-convergence: large corrections are expected and must be gated, not rejected forever." },
+        { n: "Landed", s: [[U, "Zero-velocity updates"], [O, "Idle"], [U, "Used"], [U, "Final position for recovery"], [L, "Optional"]], note: "Recovery beacon." }
+      ]
+    };
+    var prof = "hobby", idx = 0;
+    var bar = $("#phaseBar"), grid = $("#sensGrid"), note = $("#phaseNote");
+    function render() {
+      var list = P[prof];
+      if (idx >= list.length) idx = 0;
+      bar.innerHTML = "";
+      list.forEach(function (ph, i) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "btn" + (i === idx ? " on" : ""); b.textContent = (i + 1) + ". " + ph.n;
+        b.addEventListener("click", function () { idx = i; render(); });
+        bar.appendChild(b);
+      });
+      var ph = list[idx];
+      grid.innerHTML = "";
+      ph.s.forEach(function (s, i) {
+        var d = document.createElement("div"); d.className = "sens";
+        d.innerHTML = "<div class='nm'><span>" + SENS[i] + "</span><span class='st " + s[0] + "'>" + LBL[s[0]] + "</span></div><div class='nt'>" + s[1] + "</div>";
+        grid.appendChild(d);
+      });
+      note.innerHTML = ph.note;
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("#profSeg button"), function (b) {
+      b.addEventListener("click", function () {
+        prof = b.getAttribute("data-v"); idx = 0;
+        Array.prototype.forEach.call(document.querySelectorAll("#profSeg button"), function (o) { o.classList.toggle("on", o === b); });
+        render();
+      });
+    });
+    render();
+  })();
+
+  /* ---------- drift calculator ---------- */
+  (function () {
+    var card = $("#driftCard"), tip = $("#driftTip");
+    var FL = { hobby: { A: 10, tb: 3, tc: 15 }, hp: { A: 15, tb: 6, tc: 45 }, space: { A: 12, tb: 25, tc: 140 } };
+    var IM = { bno: { al: 0.5, gb: 0.05, ab: 10 }, nav: { al: 0.1, gb: 0.005, ab: 2 } };
+    var ids = ["al", "gb", "ab", "A", "tb", "tc"];
+    function set(o) { for (var k in o) $("#d_" + k).value = o[k]; }
+    set(FL.hobby); set(IM.bno);
+    function presetGroup(sel, attr, table) {
+      Array.prototype.forEach.call(document.querySelectorAll(sel + " .btn"), function (b) {
+        b.addEventListener("click", function () {
+          set(table[b.getAttribute(attr)]);
+          Array.prototype.forEach.call(document.querySelectorAll(sel + " .btn"), function (o) { o.classList.toggle("on", o === b); });
+          draw();
+        });
+      });
+    }
+    presetGroup("#driftPresetsFlight", "data-p", FL);
+    presetGroup("#driftPresetsImu", "data-q", IM);
+    function fm(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : m >= 10 ? m.toFixed(0) + " m" : m.toFixed(1) + " m"; }
+    function draw() {
+      var v = {}; ids.forEach(function (k) { v[k] = +$("#d_" + k).value; });
+      $("#v_al").textContent = v.al.toFixed(2) + "°";
+      $("#v_gb").textContent = v.gb.toFixed(3) + " °/s";
+      $("#v_ab").textContent = v.ab.toFixed(1) + " mg";
+      $("#v_A").textContent = v.A.toFixed(1) + " g";
+      $("#v_tb").textContent = v.tb + " s";
+      $("#v_tc").textContent = v.tc + " s";
+      var g = 9.80665, A = v.A * g, th = v.al * Math.PI / 180, w = v.gb * Math.PI / 180, b = v.ab / 1000 * g, Tb = v.tb, T = v.tb + v.tc;
+      function comp(t) {
+        var tb = Math.min(t, Tb), after = Math.max(0, t - Tb);
+        var pa = 0.5 * A * th * tb * tb + A * th * Tb * after * (t > Tb ? 1 : 0);
+        var pg = A * w * tb * tb * tb / 6 + 0.5 * A * w * Tb * Tb * after * (t > Tb ? 1 : 0);
+        var pb = 0.5 * b * t * t;
+        return [pa, pg, pb, pa + pg + pb];
+      }
+      var N = 160, pts = [];
+      for (var i = 0; i <= N; i++) { var t = T * i / N; pts.push([t].concat(comp(t))); }
+      var end = comp(T), ymaxRaw = Math.max(end[3], 1);
+      var st = niceStep(ymaxRaw, 5), ymax = Math.ceil(ymaxRaw / st) * st;
+      var W = 720, H = 280, m = { l: 62, r: 16, t: 16, b: 36 };
+      var svg = svgRoot($("#driftChart"), W, H, "Position error growth over the flight");
+      var pw = W - m.l - m.r, ph = H - m.t - m.b;
+      var x = function (t) { return m.l + t / T * pw; }, y = function (e) { return m.t + ph - e / ymax * ph; };
+      var ax = el("g", { "class": "ax" }, svg);
+      for (var gv = 0; gv <= ymax + 1e-9; gv += st) {
+        el("line", { x1: m.l, x2: W - m.r, y1: y(gv), y2: y(gv), "class": "gridline" }, ax);
+        el("text", { x: m.l - 8, y: y(gv) + 4, "text-anchor": "end" }, ax, fm(gv));
+      }
+      var ts = niceStep(T, 6);
+      for (var tt = 0; tt <= T + 1e-9; tt += ts) el("text", { x: x(tt), y: H - 12, "text-anchor": "middle" }, ax, Math.round(tt) + " s");
+      el("line", { x1: x(Tb), x2: x(Tb), y1: m.t, y2: m.t + ph, stroke: "var(--muted)", "stroke-dasharray": "4 4" }, svg);
+      el("text", { x: x(Tb) + 5, y: m.t + 12, "class": "dg-t m" }, svg, "burnout");
+      var cols = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--text)"];
+      [0, 1, 2, 3].forEach(function (c) {
+        var d = pts.map(function (p, i) { return (i ? "L" : "M") + x(p[0]).toFixed(1) + "," + y(p[c + 1]).toFixed(1); }).join("");
+        el("path", { d: d, fill: "none", stroke: cols[c], "stroke-width": c === 3 ? 2.6 : 2, "stroke-linejoin": "round" }, svg);
+      });
+      // direct label for total
+      el("text", { x: x(T) - 4, y: Math.max(m.t + 12, y(end[3]) - 8), "text-anchor": "end", "class": "dg-t b" }, svg, "total " + fm(end[3]));
+      // crosshair
+      var cross = el("line", { y1: m.t, y2: m.t + ph, stroke: "var(--muted)", "stroke-width": 1, opacity: 0 }, svg);
+      var hit = el("rect", { x: m.l, y: m.t, width: pw, height: ph, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", function (e) {
+        var p = localPoint(svg, card, e);
+        var t = Math.max(0, Math.min(T, (p.vx - m.l) / pw * T)), c = comp(t);
+        cross.setAttribute("x1", x(t)); cross.setAttribute("x2", x(t)); cross.setAttribute("opacity", 0.6);
+        showTip(tip, card, p.cx, p.cy, "t = <b>" + t.toFixed(1) + " s</b>" + (t <= Tb ? " (boost)" : " (coast)") +
+          "<br>alignment <b>" + fm(c[0]) + "</b><br>gyro bias <b>" + fm(c[1]) + "</b><br>accel bias <b>" + fm(c[2]) + "</b><br>total <b>" + fm(c[3]) + "</b>");
+      });
+      hit.addEventListener("mouseleave", function () { cross.setAttribute("opacity", 0); hideTip(tip); });
+      var vb = [A * th * Tb, 0.5 * A * w * Tb * Tb, b * Tb];
+      var names = ["pad alignment", "gyro bias", "accelerometer bias"], big = end.slice(0, 3).indexOf(Math.max(end[0], end[1], end[2]));
+      $("#driftOut").innerHTML =
+        "<div class='tile'><div class='num'>" + fm(end[3]) + "</div><div class='lbl'>position error at apogee (" + Math.round(T) + " s)</div></div>" +
+        "<div class='tile'><div class='num'>" + (vb[0] + vb[1] + vb[2]).toFixed(1) + " <span class='unit'>m/s</span></div><div class='lbl'>velocity error at burnout</div></div>" +
+        "<div class='tile'><div class='num' style='font-size:1.1rem;padding-top:6px'>" + names[big] + "</div><div class='lbl'>biggest contributor (" + Math.round(end[big] / Math.max(end[3], 1e-9) * 100) + "%)</div></div>";
+    }
+    ids.forEach(function (k) { $("#d_" + k).addEventListener("input", draw); });
+    draw();
+  })();
+})();
+</script>
+</body>
+</html>

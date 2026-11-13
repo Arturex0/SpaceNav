@@ -1,8 +1,8 @@
 # Navigation - design proposal
 
-Status: **proposal, nothing built yet** (2026-11-12). This is the plan for the flight computer's navigation: working out where the rocket is, how fast it's going and which way it points, from its sensors, in real time. It covers the options, the reasoning, and a recommendation for each decision. Numbers in square brackets like [3] point to the [references](#references) at the end.
+Status: **proposal, nothing built yet** (2026-11-12, updated the same day with your answers in [§18](#18-your-answers-and-what-is-still-open)). This is the plan for the flight computer's navigation: working out where the rocket is, how fast it's going and which way it points, from its sensors, in real time. It covers the options, the reasoning, and a recommendation for each decision. Numbers in square brackets like [3] point to the [references](#references) at the end.
 
-If you only read one section, read [the short answers](#the-short-answers) and [the recommended design](#6-the-recommended-design).
+If you only read one section, read [the short answers](#the-short-answers) and [the recommended design](#6-the-recommended-design). Step 0, fixing the sampling and timing so that any of this can work, has its own proposal: [sampling-plan.md](sampling-plan.md). An illustrated version of both documents, with charts and calculators, is [navigation-plan.html](navigation-plan.html) (open it in a browser).
 
 ---
 
@@ -20,7 +20,7 @@ If you only read one section, read [the short answers](#the-short-answers) and [
 | **Drift?** | Sensor biases are filter states. They are measured on the pad while the rocket is still (gyro bias exactly, accelerometer bias partly), and kept updated in flight by GPS and baro. Re-align continuously until liftoff, not just at arming. |
 | **Magnetometer?** | **On the pad only**, for the initial heading, after a calibration done with the board installed in the rocket. Not during flight: it's slow, easily disturbed (steel, currents, motor), and in flight GPS velocity gives heading better. A known rail azimuth typed in is a good alternative. See [section 8](#8-the-magnetometer). |
 | **Calibration?** | Once per board: accelerometer 6-position, gyro scale/axis alignment (needs a spin test), temperature behaviour. Once per installation: magnetometer ellipsoid fit, board-to-rocket alignment. Every flight, automatically on the pad: gyro bias, tilt, baro and GPS pad reference. Filter tuning comes from measured sensor noise (Allan variance [20]), simulation and real flight logs. See [section 9](#9-calibration). |
-| **How fast must each sensor be?** | IMU **500-1000 Hz** with regular timing (rockets spin and vibrate). Baro **50-100 Hz** (ours does ~50). GPS **5-25 Hz** with velocity (ours: 1 Hz NMEA today, too slow). Magnetometer 20-100 Hz. Filter corrections at 50-200 Hz. See [section 4](#4-the-sensors). |
+| **How fast must each sensor be?** | IMU **500-1000 Hz** with regular timing (rockets spin and vibrate); measured today: **58 Hz**, irregular ([sampling-plan.md](sampling-plan.md)). Baro **50-100 Hz** (ours does ~52). GPS **5-25 Hz** with velocity (ours: 1 Hz NMEA today, too slow; the module can do 20 Hz). Magnetometer 20-100 Hz. Filter corrections at 50-200 Hz. See [section 4](#4-the-sensors). |
 | **Guided-rocket quality?** | Achievable for **navigation** (the estimate) only with **better hardware**: the BNO055's accelerometer stops at ±16 g, it's on a slow bus, and the RP2040 has no floating-point unit. The plan works on today's board and is designed so better sensors drop in. See [section 13](#13-hardware-recommendations) and [section 17](#17-safety-rules-and-legal-notes) for the rules about guided rockets. |
 
 ---
@@ -34,9 +34,9 @@ What the flight computer has today (from the code):
 | MCU | RP2040: two Cortex-M0+ cores at 125 MHz. Core 1 runs USB. | **No floating-point unit.** Float maths runs in software (fast ROM routines [19], but tens of cycles per operation). |
 | IMU | BNO055 on I2C (400 kHz), raw AMG mode (fusion off, on purpose): accel ±16 g / 500 Hz bandwidth, gyro ±2000 °/s / 230 Hz bandwidth, mag 30 Hz | **Accelerometer saturates at 16 g** (many motors exceed this in boost). Gyro saturates at 2000 °/s (5.6 rev/s). No data-ready interrupt or FIFO, so samples must be polled. Consumer-grade bias and noise [15]. |
 | Barometer | MS5611 on SPI, ~50 samples/s, ~15 cm noise | Excellent at low speed. Wrong near Mach 1. Slightly temperature-scale dependent (see console.md). |
-| GPS | Unknown module, NMEA (GGA + RMC) at 9600 baud, about 1 Hz | 1 Hz is too slow. NMEA gives no vertical velocity and no accuracy figures. Likely loses lock in boost. |
+| GPS | SkyTraq S1216F8-BD (GPS + BeiDou), NMEA (GGA + RMC) at 9600 baud, about 1 Hz | 1 Hz is too slow, but the module can do up to 20 Hz and has a binary protocol [35]. NMEA gives no vertical velocity and no accuracy figures. 4 g and CoCom limits (§3.7). |
 | Radio | LoRa, FLIGHT frames at 1-6 Hz (default 4), about 50 bytes on air each | Tens of bytes per frame; airtime is already a large share at 4 Hz. |
-| Main loop | IMU polled "every 2 ms" in the main loop, with a console print per sample; measured gaps up to 20-30 ms | **Irregular timing.** Inertial navigation integrates samples over time, so a 20 ms gap is a hole in the data. The first thing to fix. |
+| Main loop | IMU polled "every 2 ms" in the main loop, with a console print per sample | **Measured 2026-11-12: the IMU is actually read at 58 Hz** (one read per ~17 ms loop pass, spikes to 29 ms), and **the flight log isn't recording** (its 63-session table is full). Inertial navigation integrates samples over time, so this is the first thing to fix: [sampling-plan.md](sampling-plan.md). |
 | Flight logic | `update_flight_mode()` is empty: no automatic launch / apogee / landing detection yet | Navigation feeds these. |
 
 The radio protocol already has room for what navigation produces: FLIGHT has `vel_z` and a quaternion (`quat_w/x/y/z`, sent as "unknown" today), SUMMARY has apogee.
@@ -69,15 +69,22 @@ Facts that decide most of the choices. Each is easy to get wrong.
 
 3. **Errors grow in a known way.** A gyro bias of b °/s becomes a tilt error growing by b degrees every second. A tilt error θ during boost at acceleration A puts a sideways velocity error of A·sin θ per second into the solution: at 10 g and 2°, that's ~3.4 m/s every second. A 50 mg accelerometer bias becomes ~15 m/s of velocity error after 30 s. This is why aiding (GPS, baro) and on-pad calibration matter, and why small numbers matter.
 
-4. **Rockets roll, and roll exposes gyro imperfections.** With a gyro axis misaligned by 1% (0.6°), a roll rate of 2 rev/s (720 °/s) leaks 7 °/s into pitch or yaw: tens of degrees of tilt error within seconds. Gyro scale-factor error at high roll rates is a known dominant error for spinning vehicles [27]. Roll rate also saturates a 2000 °/s gyro at 5.6 rev/s. Calibrate scale and axis alignment, and detect saturation.
+4. **Rockets roll, and roll exposes gyro imperfections.** Three separate effects (an earlier version of this plan merged the first two and overstated the misalignment one):
+   - **Roll-gyro scale factor:** a 1% error at 2 rev/s (720 °/s) makes the roll angle wrong by 7 °/s, 70° after 10 s. Roll error alone doesn't tilt the solution. But once the rocket also pitches (gravity turn, weathercocking), the pitch motion is put in the wrong direction, so the tilt goes wrong. Scale-factor error at high roll rates is a known dominant error for spinning vehicles [27].
+   - **Axis misalignment:** a gyro axis tilted 0.6° (1%) sees 1% of the roll rate as fake pitch or yaw rate, 7 °/s at 2 rev/s. Because the fake rate turns around with the roll, it mostly cancels: pure roll gives a wobble of about twice the misalignment (~1°), not a growing error. Combined with real pitch and yaw motion, and with coning, it does accumulate.
+   - **Sample rate:** the coning correction needs many samples per revolution. At 2 rev/s, a 1 kHz IMU gives 500 per turn; today's 58 Hz gives 29.
+
+   Roll rate also saturates a 2000 °/s gyro at 5.6 rev/s. Calibrate the gyros' scale and axis alignment, and detect saturation.
 
 5. **Coning and sculling.** When a body vibrates or wobbles on more than one axis at once, naively integrating sampled rates gives a slow drift even though every sample is right. Strapdown algorithms correct this using high-rate sub-samples [5].
 
 6. **The barometer lies near Mach 1.** Shock waves sweep along the body and across the static port, making pressure jump. Altimeters have fired at the wrong time because of it; the industry fix is a "Mach lockout" [11][12]. Ejection charges and badly sized vent holes cause spikes and resonance too [12][23].
 
-7. **GPS receivers have dynamics and legal limits.** A u-blox receiver in its "airborne <4 g" model is rated for 4 g [13]. Above that it may lose lock or report rubbish until the acceleration drops. Export rules ("CoCom") make receivers stop reporting above about 515 m/s (1000 knots) and/or 18 km altitude; some do it when either is exceeded, some only when both are [14]. GPS output also arrives tens of milliseconds late.
+7. **GPS receivers have dynamics and legal limits.** A u-blox receiver in its "airborne <4 g" model is rated for 4 g, 80 km and 500 m/s [13]; SkyTraq's sister modules of today's S1216F8-BD list 4 g and 18 km / 515 m/s [35]. Above that a receiver may lose lock or report rubbish until the acceleration drops. Export rules ("CoCom") make receivers stop reporting above about 515 m/s (1000 knots) and/or 18 km altitude; some do it when either is exceeded, some only when both are [14]. GPS output also arrives tens of milliseconds late. **For a 2-stage spaceshot this means no GPS from early in the boost until well into the descent** (§3.9).
 
 8. **Vibration aliases.** Motor and airflow vibration above half the sample rate folds into the measurement band as fake low-frequency motion. Only filtering before sampling prevents it [28]. Vibration can also shift MEMS accelerometer bias ("vibration rectification") [28].
+
+9. **A 2-stage spaceshot is mostly pure inertial navigation.** Reaching ~100 km needs well over 1 km/s at burnout. That's past every consumer GPS limit early in the boost, and the boost is above 4 g. The MS5611 barometer is specified down to 10 mbar, which is reached at about 31 km. So above ~30 km neither aid works, and the IMU alone carries the solution from the pad alignment through apogee and most of the descent. Errors then grow without correction (the drift calculator in [navigation-plan.html](navigation-plan.html) shows how fast). For these flights the ranking of what matters becomes: **IMU quality and calibration, pad alignment right until liftoff, perfect sample timing**, and a high-g accelerometer through staging. Expect speeds of Mach 4-5, where the "Mach lockout" lasts most of the flight, and possibly spin stabilisation (check the gyro range).
 
 ---
 
@@ -102,7 +109,7 @@ A sensor is usable when it's **sampled at a known time, often enough for the mot
 - **Baro:** below ~Mach 0.6, more than ~1 s after any ejection charge, and with properly sized vents [23].
 - **GPS:** a 3D fix with enough satellites, and its own accuracy estimates (u-blox `hAcc`, `vAcc`, `sAcc`) below thresholds. The filter uses these as the measurement noise directly. NMEA's GGA doesn't carry most of them, which is why UBX `NAV-PVT` is recommended [13].
 
-**Measure before trusting.** The BNO055 sample rate in AMG mode is configurable, but how often its output registers really refresh isn't clear from the documentation [15]. Step 0 of the roadmap logs the raw stream and counts duplicate samples.
+**Measure before trusting.** The BNO055 sample rate in AMG mode is configurable, but how often its output registers really refresh isn't clear from the documentation [15]; reports range from ~100 to ~160 Hz [36]. Step 0 of the roadmap logs the raw stream and counts duplicate samples. The first measurement (2026-11-12) found a different problem first: the main loop only reads the IMU 58 times a second ([sampling-plan.md](sampling-plan.md#what-the-board-does-today-measured)).
 
 ---
 
@@ -271,7 +278,7 @@ This catches what per-sensor checks miss, such as a GPS jump or a baro spike, wi
 
 - **In flight it's normal.** Mark GPS "lost", keep integrating; the baro holds altitude and the filter's horizontal uncertainty grows (it's in the covariance, and goes into telemetry as a sigma).
 - **After reacquisition** receivers often send a few poor or smoothed fixes. Require the accuracy fields to be good and two to three fixes in a row to pass the innovation test before fusing. If they disagree with a still-good inertial solution, fuse position with inflated noise and let velocity lead.
-- **Configure the receiver** (u-blox): airborne <4 g dynamic model [13], 10+ Hz, UBX `NAV-PVT`. Above its rated dynamics, expect loss of lock.
+- **Configure the receiver.** Today's SkyTraq S1216F8-BD: 115200 baud, its binary navigation message, 5-10 Hz (it can do 20) [35]. A u-blox: airborne <4 g dynamic model [13], 10+ Hz, UBX `NAV-PVT`. Above the rated dynamics, expect loss of lock.
 - **Export limits** (515 m/s / 18 km [14]): if a flight could exceed them, expect no GPS in that part. That's legal and intended; plan the navigation around it rather than trying to avoid it.
 
 ### 7.5 Drift
@@ -385,7 +392,7 @@ The log analyzer then gets a **replay** (the same C filter compiled for the host
 | Dedicated core | Core 1 does sensors and navigation; USB moves to core 0's loop | Clean separation, deterministic | Moving the USB stack is real work |
 | IMU with FIFO and data-ready pin (new hardware) | The sensor keeps time; read in batches | Best; needs a new IMU (§13) |
 
-**Recommendation: a timer-driven sampler now, and a dedicated navigation core at the next big refactor.** Whatever is chosen, the console print per IMU sample goes.
+**Recommendation (updated after measuring, see [sampling-plan.md](sampling-plan.md#how-to-run-the-sampling-options)): the dedicated core, as part of step 0.** One core samples and navigates, driven by a hardware timer (or the IMU's FIFO interrupt on the next board); the other does all I/O. No RTOS for now. Whatever is chosen, the console print per IMU sample goes.
 
 **Floating point:** the RP2040 has no FPU. The ROM float routines are decent, but each operation still takes tens of cycles and the time varies [19]. Rough budget for the 16-state filter:
 
@@ -403,7 +410,7 @@ The navigation code should work on today's board, and get better when parts chan
 
 | # | Change | Why | Pros | Cons |
 |---|---|---|---|---|
-| 1 | **GPS: u-blox M10-class (e.g. MAX-M10S), UBX `NAV-PVT` at 10-25 Hz, airborne model, PPS to a GPIO** | 1 Hz NMEA is the biggest single weakness; velocity and accuracy fields are essential | Up to 25 Hz [13], cheap, low power, documented | May be a board change (unknown current module) |
+| 1 | **GPS: u-blox M10-class (e.g. MAX-M10S), UBX `NAV-PVT` at 10-25 Hz, airborne model, PPS to a GPIO** | 1 Hz NMEA is the biggest single weakness; velocity and accuracy fields are essential | Up to 25 Hz [13], cheap, low power, documented | Board change. Meanwhile today's S1216F8-BD can do 20 Hz with binary output [35], a firmware-only improvement. |
 | 2 | **High-g accelerometer** (ADXL375, ±200 g [18], as on TeleMetrum [10]) | Boost exceeds the BNO055's 16 g | Proper boost velocity; SPI | One more chip |
 | 3 | **Navigation IMU with FIFO, data-ready and SPI** | Regular samples, lower noise, vibration-robust | **BMI088:** ±24 g, built for vibration, common in drone autopilots [16]. **ICM-42688-P:** very low noise (2.8 m°/s/√Hz, ~70 µg/√Hz [17]), ±16 g (a ±32 g / ±4000 °/s sibling exists; check its datasheet). | Board change; the BNO055 could stay as a backup IMU |
 | 4 | **RP2350 MCU** | Hardware float; more speed and RAM | Same SDK and toolchain [19] | Different package, so a PCB change |
@@ -411,6 +418,13 @@ The navigation code should work on today's board, and get better when parts chan
 | 6 | Second barometer | Voting, a backup | Cheap | Small |
 
 **Without hardware changes**, the plan still gives: a good vertical channel (filter A), attitude by gyro integration with pad alignment, and 3D position from slow GPS plus inertial. That's fine for flights that stay under 16 g with modest spin, and about as good as the BNO055 allows.
+
+**For the PCB revision planned later this year** (new accelerometers and IMUs, RP2350; your answer in §18), and because spaceshots are in scope:
+
+- **Gyro range:** ±2000 °/s is 5.6 rev/s. Spin-stabilised stages can exceed it; parts with ±4000 °/s exist (check before choosing).
+- **High-g accelerometer:** ±200 g (ADXL375 [18]) covers boost and staging shocks.
+- **A second IMU** of a different type, for voting and fault detection in the pure-inertial part of a spaceshot.
+- **Buses, interrupt pins, PPS and IMU clock input:** the timing requirements are in [sampling-plan.md](sampling-plan.md#what-the-next-pcb-needs-for-this).
 
 ---
 
@@ -432,7 +446,7 @@ A navigation filter that's only tested in flight is untested. Proposed test ladd
 
 | Step | Deliverable | Done when |
 |---|---|---|
-| **0. Foundations** | Timer-driven IMU sampling with timestamps; per-sample console print removed; binary raw log; float benchmark; check of the BNO055's real update rate | Even samples at the target rate, no gaps; logs replay on the host |
+| **0. Foundations** | Fixed-rate sampling on a dedicated core, timestamps, working binary logging, faster GPS, mounting config, float benchmark, host replay. Full work list: [sampling-plan.md](sampling-plan.md#the-step-0-work-list) | Even samples at the target rate, no gaps over an hour; logs replay on the host |
 | **1. Vertical channel** | Filter A (baro + axial accel); launch / burnout / apogee / landing detection with Mach lockout, voting and timers; `vel_z` in telemetry | Correct events in simulation and on replayed logs; then logging-only flights |
 | **2. Attitude** | Pad alignment (zero-velocity/rate updates), gyro bias estimation, strapdown quaternion; quaternion in FLIGHT; tilt in the apps; "nav ready" | Attitude matches jig rotations; drift on the bench within budget |
 | **3. Full navigation** | 16-state error-state filter with GPS (UBX if the module allows), baro, rail constraint, delayed fusion; new telemetry fields | Simulation Monte Carlo consistent; replay of flights agrees with the smoother |
@@ -455,7 +469,8 @@ These are estimates from the error-growth rules in §3, not measurements.
 | Apogee time | Within ~0.1-0.5 s | Same, better on fast flights |
 | Vertical speed, boost | Wrong when the accel saturates (>16 g) | ±1-2% of speed (high-g accel) |
 | Tilt at apogee, 20-30 s flight, little spin | A few degrees (gyro bias residual) | ~1-2° |
-| Tilt with fast roll (>2 rev/s) | Can be tens of degrees unless gyros are calibrated for alignment and scale | Degrees, with calibration |
+| Tilt with fast roll (>2 rev/s) | After a pitch-over, the tilt direction can be off by tens of degrees unless the roll gyro's scale is calibrated | Degrees, with calibration |
+| Horizontal position, 2-stage spaceshot, no GPS or baro above ~30 km | Not meaningful (16 g clipping, 58 Hz sampling) | Hundreds of metres to kilometres at apogee, dominated by pad alignment and gyro bias (see the drift calculator in the HTML version) |
 | Horizontal position with GPS | ~5-10 m, updated at 1 Hz | ~2-5 m, 10-25 Hz |
 | Horizontal position, GPS lost for 10 s in boost | Tens of metres | Several metres |
 
@@ -469,13 +484,23 @@ These are estimates from the error-growth rules in §3, not measurements.
 
 ---
 
-## 18. Open questions for you
+## 18. Your answers, and what is still open
 
-1. **Which GPS module is on the board?** It decides whether UBX, 10 Hz and the airborne model are available without new hardware.
-2. **What flights are planned?** Peak acceleration (is 16 g exceeded?), top speed (transonic? supersonic?), altitude, roll rate (canted fins?).
-3. **Is a PCB revision on the table**, and which upgrades from §13?
-4. **How is the board mounted?** Which IMU axis points to the nose?
-5. **How should events work** while filter B is new: filter A only (recommended at first), or both voting?
+Answered 2026-11-12:
+
+| Question | Your answer | What it changes |
+|---|---|---|
+| GPS module | SkyTraq **S1216F8-BD** today; maybe a u-blox M9Q or M10Q with a higher rate later | Today's module can already do 20 Hz binary [35], so a GPS improvement is firmware-only (step 0.5). UBX `NAV-PVT` accuracy fields come with the u-blox. |
+| Flights | **Really aggressive, up to 2-stage spaceshots** | No GPS or baro for the high part of the flight (§3.9): IMU quality, alignment and timing become the priorities; high-g accelerometer, gyro range and a second IMU on the new PCB (§13) |
+| PCB revision | **Later this year:** new accelerometers and IMUs, RP2350 | Step 0 is designed to carry over unchanged; only sensor drivers change. The timing hardware it needs is in [sampling-plan.md](sampling-plan.md#what-the-next-pcb-needs-for-this). |
+| Mounting | **Set by the user or detected automatically** | Sensor → board → body axes, a `CONFIG` mounting setting, and nose-axis detection from gravity on the pad ([sampling-plan.md](sampling-plan.md#mounting-set-by-the-user-or-detected)) |
+| Flight events | **Not decided yet** | Fine: step 0 doesn't depend on it. It reserves the place (the real-time core) and filter A feeds it first. |
+
+Still open:
+
+1. **Flight numbers for the spaceshot:** peak acceleration per stage, burnout speed, apogee, expected roll rate. They size the gyro and accelerometer ranges on the new PCB.
+2. **Does each stage carry its own flight computer?** This decides whether navigation must survive staging on one board, and whether two boards share data.
+3. **Is the S1216F8-BD's PPS pin routed** to the RP2040 on today's board?
 
 ---
 
@@ -522,5 +547,7 @@ Sensors and hardware
 24. Quaternion "smallest three" compression (Gaffer On Games). https://www.gafferongames.com/post/snapshot_compression/
 27. Roll scale-factor error in spinning vehicles (US patent 10539421). https://uspto.report/patent/grant/10539421
 28. Aliasing and vibration in MEMS sensors: DigiKey https://www.digikey.com/en/articles/how-to-prevent-aliasing-in-digital-mems-sensors ; SBG Systems https://www.sbg-systems.com/glossary/how-to-handle-vibrations/
+35. SkyTraq: GPS World on the S1216F8-BD (20 Hz) https://www.gpsworld.com/skytraq-introduces-consumer-gpsgnss-receiver/ ; S1722F8 sister-module datasheet (4 g, 20 Hz) https://download.kamami.pl/p211157-s1722v8_v0.8.pdf ; binary message manual AN0037 https://www.skytraq.com.tw/homesite/AN0037.pdf
+36. BNO055 output rate in practice: Bosch community thread https://community.bosch-sensortec.com/t5/MEMS-sensors-forum/BNO055-ODR-2/m-p/8139 ; Wolles Elektronikkiste guide https://wolles-elektronikkiste.de/en/bno055-9-dof-sensor
 
 A note on sources: the forum and vendor sources (Rocketry Forum, Featherweight threads, vent-hole rules) are field experience, not controlled tests. The papers, books and datasheets are the authority for the maths and the sensor limits.
