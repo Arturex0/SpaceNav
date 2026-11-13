@@ -52,7 +52,7 @@ On the flight computer, all RADIO commands except `STATUS` and `PRINT` work only
 ### Power-up and the button
 
 - **Power up normally:** the board starts in **STANDBY**. It starts a new flash log session, sends STATUS once a second and listens for radio commands.
-- **Hold the button while powering up:** the board starts in **CONFIG** mode. Its flight logs are available as a USB drive, and nothing is logged.
+- **Hold the button while powering up:** the board starts in **CONFIG** mode. Its flight logs are available as a USB drive (one `FLTnnnnn.BIN` or `LOGnnnnn.BIN` file per session, read with `spacenav log`, see [log-tools.md](log-tools.md)), and nothing is logged.
 - **Press the button in STANDBY:** power-down. The log is flushed, a power-down chime plays, the radio sleeps, and the board halts until power is cycled.
 
 ### CONFIG: settings that survive power-off
@@ -128,6 +128,37 @@ The barometer also gives the board temperature in STATUS frames (the IMU's is us
 
 If the barometer doesn't answer at power-up, or gives 5 bad readings in a row, `FAULT_BARO_0` is set (6 red pulses, blocks arming). It then retries the chip once a second without stopping anything else, and the fault clears by itself at the next good reading. `RESET BARO` retries straight away.
 
+### LOG: the flight log
+
+The flight computer records every sensor reading and event to its 512 MB flash, one **session** per power-up in STANDBY. Sessions form a circular log: when space or session slots run low, the oldest **bench** sessions are recycled automatically. A session that was **armed** is a **flight** and is **kept**: never recycled until you delete it or `LOG UNKEEP` it.
+
+| Command | Does |
+|---|---|
+| `LOG` or `LOG STATUS` | Whether it's recording, the current session, free space, and this boot's counters (records, dropped records, pages written, program/erase failures, buffer peak, flash clock) |
+| `LOG LIST` | Every session: id, flight or bench, size, length, start time (UTC, once GPS time was known), kept / recording / recovered |
+| `LOG DELETE <id>` | Deletes one session (not the one being recorded) |
+| `LOG DELETE BENCH` | Deletes every session that isn't kept |
+| `LOG KEEP <id>` / `LOG UNKEEP <id>` | Protects a session from recycling, or lets it be recycled |
+| `LOG FORMAT`, then `LOG FORMAT CONFIRM` within 15 s | Erases the whole chip: every session, kept flights included. Takes 10-40 s. Factory-bad blocks are skipped and remembered. Needed once when coming from the old log format. |
+| `LOG BUSTEST` | Writes and reads back 128 kB on a block reserved for it, at the current flash clock, and reports errors and speed |
+
+Everything except `LOG`, `LOG STATUS` and `LOG LIST` works only in CONFIG or STANDBY. After a delete or format, the USB drive (CONFIG mode) reloads its file list.
+
+```
+Log: ready
+  recording session 12: 1820 kB in 910 pages
+  11 sessions; 401 MB free, 68 MB more in recyclable bench sessions, 511 MB total; 3 bad blocks
+  a flight needs 64 MB free (arming is refused below that)
+  this boot: 41210 records (0 dropped), 910 pages written, 0 program / 0 erase failures, 4 metadata writes, buffer peak 3120 of 32768 bytes
+  flash SPI clock 31250 kHz
+```
+
+**When it isn't recording, it says so.** From STANDBY on, `FAULT_LOG_NOT_RECORDING` (7 red pulses, blocks arming, red in the apps) is raised whenever no session is being written: the flash isn't formatted for this firmware, no session slot is free, records are being dropped, or nothing has reached the flash for 10 s. The console prints the reason (`Log: NOT RECORDING - ...`) and repeats it every 30 s. In CONFIG mode logging is off on purpose, so there's no fault.
+
+`FAULT_LOG_SPACE_FULL` (critical) and `FAULT_LOG_SPACE_LOW` (advisory) mean less than one or two flight reserves (64 MB each) are free, counting bench sessions that would be recycled.
+
+How it's stored, and why a power cut can't lose more than the last few seconds: [log-tools.md](log-tools.md#the-file-format).
+
 ### MODE: force a flight state (bench testing only)
 
 `MODE CONFIG` / `STANDBY` / `ARMED` / `ASCENT` / `DESCENT` / `RECOVERY`
@@ -159,5 +190,6 @@ On SpaceNav boards (flight and handheld):
 | 4 | Log space (`FAULT_LOG_SPACE_LOW` 0x10 advisory / `FAULT_LOG_SPACE_FULL` 0x20 critical) | see severity | Offload logs soon / no room for a flight |
 | 5 | Radio (`FAULT_RADIO_0`, 0x40) | critical | The radio couldn't be brought up. It keeps retrying every 2 s and clears itself if it recovers. |
 | 6 | Barometer (`FAULT_BARO_0`, 0x80) | critical | The MS5611 isn't answering (calibration CRC bad) or keeps giving bad readings. It retries every 1 s and clears itself if it recovers. See [BARO](#baro-barometer). |
+| 7 | Log not recording (`FAULT_LOG_NOT_RECORDING`, 0x100) | critical | The flight log isn't being written: flash not formatted for this firmware (`LOG FORMAT`), no free session slot, or writes failing. The console says which. See [LOG](#log-the-flight-log). |
 
 The hex values are the bits of the `faults` number shown by `spacenav info`, in STATUS frames, and on the console at boot (`Health status: 0x...`).

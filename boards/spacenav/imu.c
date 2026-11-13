@@ -2,6 +2,7 @@
 #include "imu.h"
 #include "cdc_device.h"
 #include "log.h"
+#include <math.h>
 #include "health.h"
 
 #include <stdio.h>
@@ -209,20 +210,24 @@ void imu_sample(){
     cdc_printf("imudata: %llu, %.4f, %.4f, %.4f\n", (unsigned long long)imu_data_core.timestamp_us, imu_data_core.accel.x, imu_data_core.accel.y, imu_data_core.accel.z);
 
     if (log_is_active()) {
-        char line[160];
-        int len = snprintf(line, sizeof(line),
-            "IMU,%llu,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.2f,%u,%u,%u\n",
-            (unsigned long long)imu_data_core.timestamp_us,
-            imu_data_core.accel.x, imu_data_core.accel.y, imu_data_core.accel.z,
-            imu_data_core.mag.x, imu_data_core.mag.y, imu_data_core.mag.z,
-            imu_data_core.gyro.x, imu_data_core.gyro.y, imu_data_core.gyro.z,
-            imu_data_core.temperature,
-            imu_data_core.accel_calibration_status,
-            imu_data_core.mag_calibration_status,
-            imu_data_core.gyro_calibration_status);
-        if (len > 0) {
-            log_append((const uint8_t *)line, (size_t)len);
-        }
+        // The driver's doubles are its raw register values / 100 (m/s2),
+        // / 16 (uT) and / 900 (rad/s), so these round back to them exactly.
+        lg_imu_t r = {
+            .accel_x = (int16_t)lround(imu_data_core.accel.x * 100.0),
+            .accel_y = (int16_t)lround(imu_data_core.accel.y * 100.0),
+            .accel_z = (int16_t)lround(imu_data_core.accel.z * 100.0),
+            .mag_x = (int16_t)lround(imu_data_core.mag.x * 16.0),
+            .mag_y = (int16_t)lround(imu_data_core.mag.y * 16.0),
+            .mag_z = (int16_t)lround(imu_data_core.mag.z * 16.0),
+            .gyro_x = (int16_t)lround(imu_data_core.gyro.x * 900.0),
+            .gyro_y = (int16_t)lround(imu_data_core.gyro.y * 900.0),
+            .gyro_z = (int16_t)lround(imu_data_core.gyro.z * 900.0),
+            .temperature = (int8_t)lround(imu_data_core.temperature),
+            .calib = (uint8_t)(((imu_data_core.accel_calibration_status & 3u) << 4)
+                             | ((imu_data_core.mag_calibration_status & 3u) << 2)
+                             | (imu_data_core.gyro_calibration_status & 3u)),
+        };
+        LOG_RECORD(IMU, imu, &r, imu_data_core.timestamp_us);
     }
 }
 

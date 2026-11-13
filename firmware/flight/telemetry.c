@@ -198,13 +198,6 @@ static gps_fields_t gps_fields(void) {
     return f;
 }
 
-static uint8_t log_free_pct(void) {
-    if (!log_is_ready()) return 255;
-    const log_metadata_t *meta = log_get_metadata();
-    if (meta->next_free_page > W25N_PAGE_COUNT) return 0;
-    return (uint8_t)(((uint64_t)(W25N_PAGE_COUNT - meta->next_free_page) * 100) / W25N_PAGE_COUNT);
-}
-
 // ---------------------------------------------------------------------------
 // Payload builders - each encodes into `out` and returns the length.
 

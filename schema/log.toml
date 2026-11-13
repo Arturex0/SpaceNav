@@ -1,0 +1,116 @@
+# SpaceNav flight log records - what the flight computer writes to its NAND
+# flash, one record per sensor reading or event. Single source of truth:
+# tools/protogen generates the C encoders (common/proto/generated/lg_msgs.*)
+# the firmware uses and the Python decoders (spacenav_ground/proto/log_msgs.py)
+# the log tools use. See docs/log-tools.md for the file format around them.
+#
+# Every record on flash is: type (u8) | length (u8) | dt_us (u32, time since
+# the page's base time) | payload as defined here. Records never span pages.
+#
+# Field types: u8 i8 u16 i16 u32 i32 u64 i64 (little-endian),
+#   chars (len = N, NUL-padded ASCII), bytes (len = N), blob (max = N,
+#   u8 length prefix + up to N bytes).
+# Compatibility: fields may only be appended (with `since = <minor>`), and
+#   unknown record types are skipped by the reader, so new firmware's logs
+#   still open in old tools (minus the new fields) and the other way round.
+
+[protocol]
+name = "log"
+c_prefix = "lg"
+py_module = "log_msgs"
+major = 1
+minor = 0
+kind = "radio"      # one payload per message type, like the radio protocol
+swift = false       # the iPhone app doesn't read flight logs
+
+# ---------------------------------------------------------------- session
+
+[[messages]]
+name = "session"
+id = 0x01
+dir = "first record of every session"
+fields = [
+  { name = "session_id",      type = "u32" },
+  { name = "fw_version",      type = "u16", doc = "major << 8 | minor" },
+  { name = "boot_count",      type = "u32" },
+  { name = "vehicle_id",      type = "u8" },
+  { name = "device_type",     type = "u8", doc = "1 flight computer, 2 handheld" },
+  { name = "flash_clock_khz", type = "u32", doc = "NAND SPI clock in use" },
+  { name = "callsign",        type = "chars", len = 10 },
+]
+
+[[messages]]
+name = "time"
+id = 0x02
+dir = "once, when GPS time is first known"
+fields = [
+  { name = "unix_time", type = "u32", unit = "s", doc = "UTC seconds at this record's timestamp" },
+]
+
+[[messages]]
+name = "text"
+id = 0x03
+dir = "events: faults, radio, flight events, resets"
+fields = [
+  { name = "text", type = "blob", max = 200, doc = "one line, no newline, e.g. FAULT,<time_us>,<bit>,<1|0>" },
+]
+
+# ---------------------------------------------------------------- sensors
+
+[[messages]]
+name = "imu"
+id = 0x10
+dir = "BNO055, every sample"
+fields = [
+  { name = "accel_x", type = "i16", unit = "0.01 m/s2" },
+  { name = "accel_y", type = "i16", unit = "0.01 m/s2" },
+  { name = "accel_z", type = "i16", unit = "0.01 m/s2" },
+  { name = "mag_x",   type = "i16", unit = "1/16 uT" },
+  { name = "mag_y",   type = "i16", unit = "1/16 uT" },
+  { name = "mag_z",   type = "i16", unit = "1/16 uT" },
+  { name = "gyro_x",  type = "i16", unit = "1/900 rad/s" },
+  { name = "gyro_y",  type = "i16", unit = "1/900 rad/s" },
+  { name = "gyro_z",  type = "i16", unit = "1/900 rad/s" },
+  { name = "temperature", type = "i8", unit = "degC" },
+  { name = "calib",   type = "u8", doc = "accel << 4 | mag << 2 | gyro, 0-3 each" },
+]
+
+[[messages]]
+name = "baro"
+id = 0x11
+dir = "MS5611, every pressure sample"
+fields = [
+  { name = "pressure",    type = "i32", unit = "Pa" },
+  { name = "temperature", type = "i16", unit = "0.01 degC" },
+  { name = "altitude",    type = "i32", unit = "cm", doc = "above the pad reference" },
+]
+
+[[messages]]
+name = "gps"
+id = 0x12
+dir = "every committed fix"
+fields = [
+  { name = "lat",       type = "i32", unit = "1e-7 deg" },
+  { name = "lon",       type = "i32", unit = "1e-7 deg" },
+  { name = "alt",       type = "i32", unit = "cm", doc = "above mean sea level" },
+  { name = "unix_time", type = "u32", unit = "s", doc = "0 until the first valid RMC" },
+  { name = "fix",       type = "u8", doc = "GGA fix quality" },
+  { name = "sats",      type = "u8" },
+]
+
+[[messages]]
+name = "battery"
+id = 0x13
+dir = "10 times a second"
+fields = [
+  { name = "voltage", type = "u16", unit = "mV", doc = "0 = no battery connected" },
+]
+
+[[messages]]
+name = "pad"
+id = 0x14
+dir = "when the pad reference freezes (arming)"
+fields = [
+  { name = "pressure", type = "u32", unit = "Pa" },
+  { name = "gps_alt",  type = "i32", unit = "cm", unknown = "INT32_MIN", doc = "averaged GPS altitude, MSL" },
+]

@@ -75,15 +75,9 @@ void spacenav_board_init(void) {
             break;
     }
 
-    uint8_t protection_reg = flash_read_register(W25N_STATUS_REG);
-    cdc_printf("Protection Register: 0x%02X\n", protection_reg);
-
-    // Read Protection Register
-    uint8_t config_reg = flash_read_register(W25N_CONFIG_REG);
-    cdc_printf("Configuration Register: 0x%02X\n", config_reg);
-    // Read Configuration Register
-    uint8_t status_reg = flash_read_register(W25N_STATUS_REG);
-    cdc_printf("Status Register: 0x%02X\n", status_reg);
+    cdc_printf("Flash registers: protection 0x%02X, configuration 0x%02X, status 0x%02X\n",
+               flash_read_register(W25N_PROTECTION_REG), flash_read_register(W25N_CONFIG_REG),
+               flash_read_register(W25N_STATUS_REG));
 
 
     // BATTERY - the divider on GPIO 28. No fault bit: a board on USB power
@@ -125,7 +119,6 @@ void spacenav_board_init(void) {
     // a chance of acting on garbage read back from a non-responding bus.
     if (!health_is_set(FAULT_FLASH_NOT_RESPONDING) && !health_is_set(FAULT_FLASH_ID_MISMATCH)) {
         log_init();
-        log_update_space_faults();
     } else {
         cdc_printf("Skipping log init - flash is not usable\n");
     }

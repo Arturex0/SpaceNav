@@ -115,7 +115,7 @@ Common encodings:
 | `baro_alt` | i32 | cm above the pad (the reference follows the pad on the ground and is frozen from ARMED; it is `pad_pressure` in STATUS) | `INT32_MIN` |
 | `gps_fix_sats` | u8 | bits 7-5: fix type (0 none, 1 2D, 2 3D, 3 DGPS), bits 4-0: satellites (0-31) | `0` |
 | `battery_mv` | u16 | mV | `0` |
-| `faults` | u32 / u16 | health.c fault bitmask (u16 = its low 16 bits): 0x01 IMU, 0x02 GPS, 0x04 flash not responding, 0x08 flash ID mismatch, 0x10 log space low, 0x20 log space full, 0x40 radio, 0x80 barometer | - |
+| `faults` | u32 / u16 | health.c fault bitmask (u16 = its low 16 bits): 0x01 IMU, 0x02 GPS, 0x04 flash not responding, 0x08 flash ID mismatch, 0x10 log space low, 0x20 log space full, 0x40 radio, 0x80 barometer, 0x100 log not recording | - |
 
 **STATUS (0x01)** - 49 bytes (41 from a 1.1 sender). On the ground, before flight.
 

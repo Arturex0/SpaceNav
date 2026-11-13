@@ -13,7 +13,7 @@ DASH = "—"
 # Faults that block arming - mirrors CRITICAL_FAULT_MASK in common/core/health.c.
 CRITICAL_FAULTS = (rl.FaultBits.IMU | rl.FaultBits.GPS | rl.FaultBits.FLASH_NOT_RESPONDING |
                    rl.FaultBits.FLASH_ID_MISMATCH | rl.FaultBits.LOG_SPACE_FULL | rl.FaultBits.RADIO |
-                   rl.FaultBits.BARO)
+                   rl.FaultBits.BARO | rl.FaultBits.LOG)
 
 FIX_NAMES = {rl.FixType.NONE: "no fix", rl.FixType.FIX_2D: "2D", rl.FixType.FIX_3D: "3D", rl.FixType.DGPS: "DGPS"}
 

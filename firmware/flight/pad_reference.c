@@ -40,14 +40,8 @@ void pad_reference_hold(bool hold) {
     held = hold;
 
     if (hold && log_is_active()) {
-        char line[64];
-        int32_t cm = pad_reference_gps_alt_cm();
-        int len = snprintf(line, sizeof(line), "PAD,%llu,%lu,%.2f\n",
-            (unsigned long long)time_us_64(), (unsigned long)pad_reference_pressure_pa(),
-            cm == INT32_MIN ? NAN : cm / 100.0);   // "nan" = no GPS fix yet
-        if (len > 0 && (size_t)len < sizeof(line)) {
-            log_append((const uint8_t *)line, (size_t)len);
-        }
+        lg_pad_t r = { .pressure = pad_reference_pressure_pa(), .gps_alt = pad_reference_gps_alt_cm() };
+        LOG_RECORD(PAD, pad, &r, time_us_64());   // gps_alt INT32_MIN = no GPS fix yet
     }
 }
 

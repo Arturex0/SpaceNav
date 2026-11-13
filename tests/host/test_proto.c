@@ -19,8 +19,10 @@
 
 int  golden_rl_run(void);
 int  golden_dl_run(void);
+int  golden_lg_run(void);
 void golden_rl_fuzz(const uint8_t *buf, size_t len);
 void golden_dl_fuzz(const uint8_t *buf, size_t len);
+void golden_lg_fuzz(const uint8_t *buf, size_t len);
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
@@ -353,6 +355,7 @@ static void test_fuzz(void) {
         for (size_t i = 0; i < len; i++) buf[i] = (uint8_t)rng();
         golden_rl_fuzz(buf, len);
         golden_dl_fuzz(buf, len);
+        golden_lg_fuzz(buf, len);
 
         radio_frame_view_t v;
         if (radio_frame_parse(buf, len, &v) == RADIO_FRAME_OK) {
@@ -371,6 +374,7 @@ static void test_fuzz(void) {
 int main(void) {
     failures += golden_rl_run();
     failures += golden_dl_run();
+    failures += golden_lg_run();
     test_crc32();
     test_sha256_hmac();
     test_cobs();

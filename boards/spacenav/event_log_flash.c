@@ -8,8 +8,5 @@
 // cdc/LED/buzzer through its own module - it just won't have a permanent
 // flash record of exactly when it happened.
 void event_log_write(const char *line, size_t len) {
-    if (!log_is_active()) {
-        return;
-    }
-    log_append((const uint8_t *)line, len);
+    log_text(line, len);   // a TEXT record; dropped when no session is open
 }

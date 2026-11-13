@@ -3,6 +3,7 @@
 #include "msc_device.h"
 #include "telemetry.h"
 #include "pad_reference.h"
+#include "log.h"
 
 enum FlightMode currentFlightMode = STANDBY_MODE;
 
@@ -51,6 +52,17 @@ void set_flight_mode(enum FlightMode mode){
     // The flight log is only exposed as a USB drive in CONFIG_MODE - the
     // one mode where nothing is writing to it.
     msc_device_set_enabled(currentFlightMode == CONFIG_MODE);
+
+    // What the log expects: nothing in CONFIG, a session from STANDBY on;
+    // arming makes it a kept flight; no metadata writes in the air.
+    switch (currentFlightMode) {
+        case CONFIG_MODE:   log_set_phase(LOG_PHASE_IDLE);   break;
+        case ARMED_MODE:    log_set_phase(LOG_PHASE_ARMED);  break;
+        case ASCENT_MODE:
+        case DESCENT_MODE:  log_set_phase(LOG_PHASE_FLIGHT); break;
+        case RECOVERY_MODE: log_set_phase(LOG_PHASE_LANDED); break;
+        default:            log_set_phase(LOG_PHASE_GROUND); break;
+    }
 
     if (currentFlightMode != previous) {
         telemetry_on_mode_change(previous, currentFlightMode);

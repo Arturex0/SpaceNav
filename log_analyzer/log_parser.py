@@ -1,7 +1,9 @@
 """Shared helpers for reading SpaceNav flight logs.
 
-Log lines are CSV records tagged by their first field, as written by the
-firmware (see src/gnss.c and src/imu.c):
+Logs are either the binary files the flight computer writes now
+(FLTnnnnn.BIN / LOGnnnnn.BIN, decoded by spacenav_ground.flightlog) or old
+text logs (LOGnnnnn.TXT). Both are read as lines of CSV records tagged by
+their first field (docs/log-tools.md):
 
     GPS,timestamp_us,lat,lon,alt_m,fix_quality,num_sats,unix_time
     IMU,timestamp_us,...
@@ -29,8 +31,26 @@ class GpsSample:
     unix_time: int
 
 
+LOG_SUFFIXES = (".TXT", ".BIN")
+
+
 def list_logs(data_dir=DATA_DIR):
-    return sorted(p for p in data_dir.iterdir() if p.suffix.upper() == ".TXT")
+    return sorted(p for p in data_dir.iterdir() if p.suffix.upper() in LOG_SUFFIXES)
+
+
+def read_lines(path):
+    """The log's lines, whichever format it is in (binary logs need the
+    spacenav_ground package: install the repository's ground package)."""
+    try:
+        from spacenav_ground.flightlog import text_lines
+    except ImportError:
+        if Path(path).suffix.upper() == ".BIN":
+            sys.exit("Reading .BIN logs needs the spacenav_ground package (see docs/setup.md)")
+        with open(path, "r", errors="replace") as f:
+            for line in f:
+                yield line.rstrip("\r\n")
+        return
+    yield from text_lines(path)
 
 
 def choose_log(arg=None, data_dir=DATA_DIR):
@@ -45,9 +65,11 @@ def choose_log(arg=None, data_dir=DATA_DIR):
         if (data_dir / arg).is_file():
             return data_dir / arg
         if arg.isdigit():
-            p = data_dir / f"LOG{int(arg):05d}.TXT"
-            if p.is_file():
-                return p
+            for prefix in ("FLT", "LOG"):
+                for suffix in (".BIN", ".TXT"):
+                    p = data_dir / f"{prefix}{int(arg):05d}{suffix}"
+                    if p.is_file():
+                        return p
         sys.exit(f"Log file not found: {arg}")
 
     logs = list_logs(data_dir)
@@ -66,24 +88,23 @@ def choose_log(arg=None, data_dir=DATA_DIR):
 def read_gps(path, include_dead_reckoning=True):
     """Return valid GPS samples from a log, sorted by timestamp."""
     samples = []
-    with open(path, "r", errors="replace") as f:
-        for line in f:
-            if not line.startswith("GPS,"):
-                continue
-            parts = line.strip().split(",")
-            if len(parts) != 8:
-                continue  # truncated line (e.g. power cut mid-write)
-            try:
-                s = GpsSample(int(parts[1]), float(parts[2]), float(parts[3]),
-                              float(parts[4]), int(parts[5]), int(parts[6]),
-                              int(parts[7]))
-            except ValueError:
-                continue
-            if s.fix <= 0 or (s.lat == 0.0 and s.lon == 0.0):
-                continue
-            if s.fix == 6 and not include_dead_reckoning:
-                continue
-            samples.append(s)
+    for line in read_lines(path):
+        if not line.startswith("GPS,"):
+            continue
+        parts = line.strip().split(",")
+        if len(parts) != 8:
+            continue  # truncated line (e.g. power cut mid-write)
+        try:
+            s = GpsSample(int(parts[1]), float(parts[2]), float(parts[3]),
+                          float(parts[4]), int(parts[5]), int(parts[6]),
+                          int(parts[7]))
+        except ValueError:
+            continue
+        if s.fix <= 0 or (s.lat == 0.0 and s.lon == 0.0):
+            continue
+        if s.fix == 6 and not include_dead_reckoning:
+            continue
+        samples.append(s)
     samples.sort(key=lambda s: s.t_us)
     return samples
 

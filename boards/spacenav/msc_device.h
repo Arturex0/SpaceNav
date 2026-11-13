@@ -9,4 +9,8 @@
 // time (the MSC callbacks run on core1 and just read the flag).
 void msc_device_set_enabled(bool enabled);
 
+// The log's sessions changed (deleted, formatted): the host is told the
+// medium changed so it re-reads the directory. Safe from core0.
+void msc_device_media_changed(void);
+
 #endif

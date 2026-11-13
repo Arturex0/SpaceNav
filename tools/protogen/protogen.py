@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """protogen - generates the SpaceNav protocol codecs from schema/*.toml.
 
-Outputs (all committed - firmware builds never need Python):
+Outputs (all committed - firmware builds never need Python), per schema:
   common/proto/generated/<c_prefix>_msgs.{h,c}      C encode/decode
   ground/spacenav_ground/proto/<py_module>.py       Python dataclasses
   tests/vectors/<name>.json                         golden vectors (Python tests)
@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMAS = ["schema/radio.toml", "schema/device_link.toml"]
+SCHEMAS = ["schema/radio.toml", "schema/device_link.toml", "schema/log.toml"]
 
 INT_TYPES = {
     #       c type     size  struct  min                  max
@@ -152,6 +152,7 @@ class Protocol:
     shapes: dict[str, Shape]
     messages: list[Message]
     kind: str                 # "radio" (fields per message) or "link" (request/response/event)
+    swift: bool = True        # generate the Swift codecs (iPhone app)
 
 
 def camel(name: str) -> str:
@@ -208,7 +209,10 @@ def load(schema_rel: str) -> Protocol:
         add_shape(Shape(s["name"], camel(s["name"]), parse_fields(s["fields"], s["name"]), "struct"))
 
     messages: list[Message] = []
-    kind = "radio" if p["name"] == "radio" else "link"
+    # "radio": one payload per message type; "link": request/response/event.
+    kind = p.get("kind", "radio" if p["name"] == "radio" else "link")
+    if kind not in ("radio", "link"):
+        sys.exit(f"{schema_rel}: kind must be radio or link")
     ids = set()
     for m in doc.get("messages", []):
         msg = Message(m["name"], m["id"], m.get("dir", ""))
@@ -238,7 +242,7 @@ def load(schema_rel: str) -> Protocol:
         messages.append(msg)
 
     return Protocol(schema_rel, p["name"], p["c_prefix"], p["py_module"], p["major"], p["minor"],
-                    enums, shapes, messages, kind)
+                    enums, shapes, messages, kind, p.get("swift", True))
 
 
 # --------------------------------------------------------------------------- golden values
@@ -886,7 +890,8 @@ def outputs() -> dict[Path, str]:
         files[ROOT / f"ground/spacenav_ground/proto/{proto.py_module}.py"] = gen_python(proto)
         files[ROOT / f"tests/vectors/{proto.name}.json"] = gen_vectors(proto)
         files[ROOT / f"tests/host/generated/golden_{p}.c"] = gen_c_golden(proto)
-        files[ROOT / f"ios/SpaceNavKit/Sources/SpaceNavKit/Generated/{swift_namespace(proto)}Msgs.swift"] = gen_swift(proto)
+        if proto.swift:
+            files[ROOT / f"ios/SpaceNavKit/Sources/SpaceNavKit/Generated/{swift_namespace(proto)}Msgs.swift"] = gen_swift(proto)
     return files
 
 

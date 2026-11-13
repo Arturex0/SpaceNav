@@ -40,17 +40,16 @@ MIN_FIT_R2 = 0.15   # below this the IMU forward axis isn't trusted
 def read_imu(path):
     """Return dict of arrays: t (s), acc (N,3), mag (N,3), gyro (N,3), temp."""
     rows = []
-    with open(path, "r", errors="replace") as f:
-        for line in f:
-            if not line.startswith("IMU,"):
-                continue
-            p = line.strip().split(",")
-            if len(p) != 15:
-                continue
-            try:
-                rows.append([float(v) for v in p[1:12]])
-            except ValueError:
-                continue
+    for line in log_parser.read_lines(path):
+        if not line.startswith("IMU,"):
+            continue
+        p = line.strip().split(",")
+        if len(p) != 15:
+            continue
+        try:
+            rows.append([float(v) for v in p[1:12]])
+        except ValueError:
+            continue
     a = np.array(rows) if rows else np.zeros((0, 11))
     order = np.argsort(a[:, 0])
     a = a[order]

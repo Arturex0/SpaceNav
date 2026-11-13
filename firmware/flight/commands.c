@@ -8,6 +8,7 @@
 #include "battery.h"
 #include "baro.h"
 #include "pad_reference.h"
+#include "log.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -173,6 +174,30 @@ void usb_command_handle_line(const char *line) {
         }
         baro_print_status();
         pad_reference_print();
+        return;
+    }
+
+    // LOG: the flight log (docs/console.md#log-the-flight-log). Anything
+    // that changes it is ground-only (CONFIG or STANDBY).
+    if ((rest = usb_command_match(line, "LOG")) != NULL) {
+        char sub[CMD_TOKEN_MAX], arg[CMD_TOKEN_MAX];
+        rest = next_word(rest, sub, sizeof(sub));
+        next_word(rest, arg, sizeof(arg));
+        bool ground = get_flight_mode() == CONFIG_MODE || get_flight_mode() == STANDBY_MODE;
+        char *end = NULL;
+        unsigned long id = strtoul(arg, &end, 10);
+        bool have_id = arg[0] && end && *end == '\0' && id > 0;
+
+        if (sub[0] == '\0' || strcmp(sub, "STATUS") == 0) { log_print_status(); return; }
+        if (strcmp(sub, "LIST") == 0) { log_print_list(); return; }
+        if (!ground) { cdc_printf("LOG %s refused - only in CONFIG or STANDBY\n", sub); return; }
+        if (strcmp(sub, "DELETE") == 0 && strcmp(arg, "BENCH") == 0) { log_cmd_delete_unkept(); return; }
+        if (strcmp(sub, "DELETE") == 0 && have_id) { log_cmd_delete((uint32_t)id); return; }
+        if (strcmp(sub, "KEEP") == 0 && have_id) { log_cmd_keep((uint32_t)id, true); return; }
+        if (strcmp(sub, "UNKEEP") == 0 && have_id) { log_cmd_keep((uint32_t)id, false); return; }
+        if (strcmp(sub, "FORMAT") == 0) { log_cmd_format(strcmp(arg, "CONFIRM") == 0); return; }
+        if (strcmp(sub, "BUSTEST") == 0) { log_cmd_bustest(); return; }
+        cdc_printf("LOG [STATUS] | LIST | DELETE <id> | DELETE BENCH | KEEP <id> | UNKEEP <id> | FORMAT | BUSTEST\n");
         return;
     }
 

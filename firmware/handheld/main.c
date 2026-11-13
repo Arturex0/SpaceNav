@@ -6,6 +6,7 @@
 #include "status_indicator.h"
 #include "buzzer_chimes.h"
 #include "msc_device.h"
+#include "log.h"
 #include "usb_command.h"
 #include "usb_device.h"
 #include "device_link.h"
@@ -56,6 +57,7 @@ int main(void) {
     while (true) {
         gnss_task();
         baro_task();
+        log_task();   // no sessions on the handheld; finishes any metadata repair after boot
         radio_task();
         while (radio_receive(&pkt)) {
             radio_service_on_packet(&pkt);

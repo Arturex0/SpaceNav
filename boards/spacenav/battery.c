@@ -65,12 +65,8 @@ void battery_task(void) {
 
     if (log_is_active() && now - last_log_us >= LOG_PERIOD_US) {
         last_log_us = now;
-        char line[40];
-        int len = snprintf(line, sizeof(line), "BATT,%llu,%u\n",
-            (unsigned long long)now, (unsigned)battery_get_mv());
-        if (len > 0 && (size_t)len < sizeof(line)) {
-            log_append((const uint8_t *)line, (size_t)len);
-        }
+        lg_battery_t r = { .voltage = battery_get_mv() };
+        LOG_RECORD(BATTERY, battery, &r, now);
     }
 }
 

@@ -14,8 +14,8 @@ target_sources(spacenav_board INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/gnss.c
     ${CMAKE_CURRENT_LIST_DIR}/imu.c
     ${CMAKE_CURRENT_LIST_DIR}/led.c
-    ${CMAKE_CURRENT_LIST_DIR}/lfs_config.c
     ${CMAKE_CURRENT_LIST_DIR}/log.c
+    ${CMAKE_CURRENT_LIST_DIR}/log_store.c
     ${CMAKE_CURRENT_LIST_DIR}/ms5611.c
     ${CMAKE_CURRENT_LIST_DIR}/msc_device.c
     ${CMAKE_CURRENT_LIST_DIR}/spacenav_board.c
@@ -30,13 +30,14 @@ target_link_libraries(spacenav_board INTERFACE
     spacenav_core
     spacenav_usb
     spacenav_radio     # sx127x_pins_t for SPACENAV_RADIO_PINS
-    littlefs
+    spacenav_proto     # lg_msgs: flight log records
     minmea
     pico_stdlib
     pico_sync
     hardware_adc
     hardware_gpio
     hardware_spi
+    hardware_dma
     hardware_i2c
     hardware_pwm
     hardware_clocks

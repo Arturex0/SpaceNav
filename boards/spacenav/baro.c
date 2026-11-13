@@ -134,13 +134,12 @@ static void accept_sample(const ms5611_reading_t *r, uint64_t now) {
     mutex_exit(&baro_mutex);
 
     if (log_is_active()) {
-        char line[64];
-        int len = snprintf(line, sizeof(line), "BARO,%llu,%ld,%.2f,%.2f\n",
-            (unsigned long long)now, (long)copy.pressure_pa,
-            (double)copy.temperature_c, (double)copy.altitude_m);
-        if (len > 0 && (size_t)len < sizeof(line)) {
-            log_append((const uint8_t *)line, (size_t)len);
-        }
+        lg_baro_t r = {
+            .pressure = copy.pressure_pa,
+            .temperature = (int16_t)lroundf(copy.temperature_c * 100.0f),
+            .altitude = (int32_t)lroundf(copy.altitude_m * 100.0f),
+        };
+        LOG_RECORD(BARO, baro, &r, now);
     }
 }
 

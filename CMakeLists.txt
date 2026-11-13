@@ -19,12 +19,8 @@ pico_sdk_init()
 # lib/             third-party submodules
 
 # Third-party libraries - plain static libraries with no board dependencies.
-add_library(littlefs STATIC
-    lib/littlefs/lfs.c
-    lib/littlefs/lfs_util.c
-)
-target_include_directories(littlefs PUBLIC lib/littlefs)
-
+# (lib/littlefs is no longer used: the flight log has its own format,
+# boards/spacenav/log_store.c.)
 add_library(minmea STATIC
     lib/minmea/minmea.c
 )

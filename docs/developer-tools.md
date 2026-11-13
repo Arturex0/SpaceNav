@@ -31,11 +31,11 @@ Each firmware's `CMakeLists.txt` lists its source files explicitly, so a new `.c
 
 ## Protocol generator
 
-Every radio and USB message is defined once, in `schema/radio.toml` and `schema/device_link.toml`. `tools/protogen/protogen.py` turns them into:
+Every radio and USB message is defined once, in `schema/radio.toml` and `schema/device_link.toml`, and every flight-log record in `schema/log.toml`. `tools/protogen/protogen.py` turns them into:
 
 - C encoders/decoders: `common/proto/generated/`
-- Python classes: `ground/spacenav_ground/proto/radio_msgs.py`, `device_link_msgs.py`
-- Swift types for the iPhone app: `ios/SpaceNavKit/Sources/SpaceNavKit/Generated/` ([ios-app.md](ios-app.md))
+- Python classes: `ground/spacenav_ground/proto/radio_msgs.py`, `device_link_msgs.py`, `log_msgs.py`
+- Swift types for the iPhone app: `ios/SpaceNavKit/Sources/SpaceNavKit/Generated/` ([ios-app.md](ios-app.md)); not for the log (`swift = false` in its schema)
 - Golden test vectors: `tests/vectors/*.json` and `tests/host/generated/golden_*.c`
 
 After editing a schema:
@@ -70,9 +70,9 @@ None of these need hardware.
 make -C tests/host
 ```
 
-You should see `test_proto: all passed`, `test_radio: all passed`, `test_baro: all passed` and `test_motion: all passed`. `test_baro` checks the MS5611 barometer driver (`boards/spacenav/ms5611.c`): the datasheet's worked example (1000.09 mbar, 20.07 °C), cold-temperature compensation, the calibration CRC against Application Note AN520's example, and the SPI command sequence against a simulated chip. `test_motion` simulates the tracker's step planner (`firmware/tracker/motion_plan.c`) step by step. It checks the speed and acceleration limits, settling without hunting or overshoot, mid-move retargets in both directions, and tracking moving targets.
+You should see `test_proto: all passed`, `test_radio: all passed`, `test_baro: all passed`, `test_log_store: all passed` and `test_motion: all passed`. `test_log_store` runs the flight log store (`boards/spacenav/log_store.c`) on a simulated 64-block NAND (`tests/host/stub/nand_sim.c`) that enforces the chip's rules (each page written once between erases, pages of a block in order, no reads while busy): formatting with factory bad blocks, sessions written and read back record by record, power cuts mid-page, mid-metadata and with no close, program and erase failures, the ring wrapping with bench sessions recycled and kept flights skipped, the metadata journal switching blocks, no metadata writes in flight, the RAM buffer overflowing. It also checks that the firmware still writes exactly `tests/vectors/log_session.bin`, the golden file the Python reader is tested against; after an intentional format change, regenerate it with `UPDATE_VECTORS=1 make -C tests/host`. `test_baro` checks the MS5611 barometer driver (`boards/spacenav/ms5611.c`): the datasheet's worked example (1000.09 mbar, 20.07 °C), cold-temperature compensation, the calibration CRC against Application Note AN520's example, and the SPI command sequence against a simulated chip. `test_motion` simulates the tracker's step planner (`firmware/tracker/motion_plan.c`) step by step. It checks the speed and acceleration limits, settling without hunting or overshoot, mid-move retargets in both directions, and tracking moving targets.
 
-**Python tests.** These cover the generated codecs against the same golden vectors, framing, signing, the USB link client against a fake board, the station core against a fake rocket, the ground station service end to end (a real WebSocket server and client in front of a fake modem and vehicle, and a fake tracker for the tracker support; skipped if `websockets` isn't installed), and the desktop app (including the battery estimate and the time axis) (its data model, replay, and the real window drawn off-screen; the window test is skipped if PySide6 isn't installed):
+**Python tests.** These cover the generated codecs against the same golden vectors, the flight-log reader (`flightlog.py`) against the golden log file and damaged files, framing, signing, the USB link client against a fake board, the station core against a fake rocket, the ground station service end to end (a real WebSocket server and client in front of a fake modem and vehicle, and a fake tracker for the tracker support; skipped if `websockets` isn't installed), and the desktop app (including the battery estimate and the time axis) (its data model, replay, and the real window drawn off-screen; the window test is skipped if PySide6 isn't installed):
 
 ```bash
 PYTHONPATH=ground:ground/tests python3 -m unittest discover -s ground/tests

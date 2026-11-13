@@ -72,6 +72,7 @@ class FaultBits(IntFlag):
     LOG_SPACE_FULL = 0x20
     RADIO = 0x40
     BARO = 0x80
+    LOG = 0x100
 
 
 class SysFlags(IntFlag):

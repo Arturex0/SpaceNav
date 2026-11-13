@@ -65,6 +65,7 @@
 #define RL_FAULT_BITS_LOG_SPACE_FULL 0x20
 #define RL_FAULT_BITS_RADIO 0x40
 #define RL_FAULT_BITS_BARO 0x80
+#define RL_FAULT_BITS_LOG 0x100
 
 /* sys_flags (bit flags) */
 #define RL_SYS_FLAGS_LOGGING 0x1

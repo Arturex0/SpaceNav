@@ -12,8 +12,9 @@ INCLUDES := -I$(ROOT)/common/core -I$(ROOT)/common/proto -I$(ROOT)/common/proto/
 BUILD    := build
 
 PROTO_SRCS := test_proto.c \
-              generated/golden_rl.c generated/golden_dl.c \
+              generated/golden_rl.c generated/golden_dl.c generated/golden_lg.c \
               $(ROOT)/common/proto/generated/rl_msgs.c $(ROOT)/common/proto/generated/dl_msgs.c \
+              $(ROOT)/common/proto/generated/lg_msgs.c \
               $(ROOT)/common/proto/radio_frame.c $(ROOT)/common/proto/cobs.c \
               $(ROOT)/common/proto/dl_framing.c $(ROOT)/common/proto/command_auth.c \
               $(ROOT)/common/core/sha256.c $(ROOT)/common/core/crc32.c
@@ -24,6 +25,11 @@ RADIO_INCLUDES := -Istub -I$(ROOT)/common/core -I$(ROOT)/common/usb -I$(ROOT)/co
 
 # test_baro compiles the MS5611 driver against a simulated chip (stub/).
 BARO_SRCS := test_baro.c
+
+# test_log_store runs the flight log store against a simulated 64-block NAND.
+LOG_SRCS := test_log_store.c stub/nand_sim.c $(ROOT)/boards/spacenav/log_store.c \
+            $(ROOT)/common/core/crc32.c $(ROOT)/common/proto/generated/lg_msgs.c
+LOG_INCLUDES := -DNAND_BLOCK_COUNT=64u -Istub -I$(ROOT)/boards/spacenav -I$(ROOT)/common/core -I$(ROOT)/common/proto -I$(ROOT)/common/proto/generated
 
 # test_motion simulates the tracker's step planner.
 MOTION_SRCS := test_motion.c $(ROOT)/firmware/tracker/motion_plan.c
@@ -43,14 +49,19 @@ $(BUILD)/test_baro: $(BARO_SRCS) $(wildcard stub/*/*.h) $(ROOT)/boards/spacenav/
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Istub -I$(ROOT)/boards/spacenav -o $@ $(BARO_SRCS)
 
+$(BUILD)/test_log_store: $(LOG_SRCS) stub/nand_sim.h $(ROOT)/boards/spacenav/log_store.h $(ROOT)/boards/spacenav/log_nand.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(LOG_INCLUDES) -o $@ $(LOG_SRCS)
+
 $(BUILD)/test_motion: $(MOTION_SRCS) $(ROOT)/firmware/tracker/motion_plan.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -I$(ROOT)/firmware/tracker -o $@ $(MOTION_SRCS) -lm
 
-run: $(BUILD)/test_proto $(BUILD)/test_radio $(BUILD)/test_baro $(BUILD)/test_motion
+run: $(BUILD)/test_proto $(BUILD)/test_radio $(BUILD)/test_baro $(BUILD)/test_log_store $(BUILD)/test_motion
 	./$(BUILD)/test_proto
 	./$(BUILD)/test_radio
 	./$(BUILD)/test_baro
+	./$(BUILD)/test_log_store
 	./$(BUILD)/test_motion
 
 clean:

@@ -483,6 +483,52 @@ def cmd_replay(args) -> int:
     return 0
 
 
+def cmd_log(args) -> int:
+    from . import flightlog
+
+    if args.log_action == "info":
+        for f in args.files:
+            print(f"{f}:")
+            if not flightlog.is_binary_log(f):
+                n = sum(1 for _ in flightlog.text_lines(f))
+                print(f"  an old text log ({n} lines) - it opens as it is")
+                continue
+            records, info = flightlog.read_records(f)
+            if not info.valid_pages:
+                print("  no log data in it (not a SpaceNav flight log?)")
+                continue
+            for line in flightlog.summarize(records, info):
+                print("  " + line)
+        return 0
+
+    src = Path(args.file)
+    if args.split:
+        out_dir = Path(args.split)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        files, counts = {}, {}
+        info = flightlog.LogInfo()
+        for r in flightlog.iter_records(src.read_bytes(), info):
+            fh = files.get(r.name)
+            if fh is None:
+                fh = files[r.name] = open(out_dir / f"{r.name}.csv", "w")
+                fh.write(flightlog.SPLIT_COLUMNS.get(r.name, "data") + "\n")
+            fh.write(flightlog.split_row(r) + "\n")
+            counts[r.name] = counts.get(r.name, 0) + 1
+        for fh in files.values():
+            fh.close()
+        print(f"wrote {', '.join(f'{k}.csv ({v})' for k, v in sorted(counts.items()))} to {out_dir}")
+        return 0
+
+    out = Path(args.output) if args.output else Path.cwd() / (src.stem + ".TXT")
+    n = 0
+    with open(out, "w") as fh:
+        for line in flightlog.text_lines(src):
+            fh.write(line + "\n")
+            n += 1
+    print(f"wrote {out} ({n} lines)")
+    return 0
+
+
 def cmd_keygen(args) -> int:
     path = Path(args.file)
     if path.exists():
@@ -555,12 +601,23 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("keygen", help="create a new authentication key file")
     p.add_argument("file")
 
+    p = sub.add_parser("log", help="read the flight computer's binary flight logs (FLTnnnnn.BIN / LOGnnnnn.BIN)")
+    logsub = p.add_subparsers(dest="log_action", required=True)
+    q = logsub.add_parser("info", help="summarise logs: session, time span, records, damaged pages")
+    q.add_argument("files", nargs="+")
+    q = logsub.add_parser("export", help="convert a log to the text format (or one CSV per record type)")
+    q.add_argument("file")
+    q.add_argument("-o", "--output", help="text file to write (default: <name>.TXT in the current folder)")
+    q.add_argument("--split", metavar="DIR", help="instead, write imu.csv, baro.csv, gps.csv ... with headers into DIR")
+
     args = ap.parse_args(argv)
     try:
         if args.action == "replay":
             return cmd_replay(args)
         if args.action == "keygen":
             return cmd_keygen(args)
+        if args.action == "log":
+            return cmd_log(args)
         if args.action == "ports":
             return cmd_ports(args)
         station = getattr(args, "station", None)

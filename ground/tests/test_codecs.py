@@ -10,7 +10,7 @@ import zlib
 from pathlib import Path
 
 from spacenav_ground import auth, cobs, radio_frame
-from spacenav_ground.proto import DecodeError, EncodeError, device_link_msgs, radio_msgs as rl
+from spacenav_ground.proto import DecodeError, EncodeError, device_link_msgs, log_msgs, radio_msgs as rl
 
 VECTORS = Path(__file__).resolve().parents[2] / "tests" / "vectors"
 
@@ -37,6 +37,9 @@ class GoldenVectors(unittest.TestCase):
 
     def test_device_link(self):
         self._run("device_link", device_link_msgs)
+
+    def test_log(self):
+        self._run("log", log_msgs)
 
     def test_older_minor_payload(self):
         # A 1.1 sender's STATUS stops before the 1.2 pad fields: they decode as unknown.

@@ -69,7 +69,7 @@ static void log_reset_event(const char *name) {
     int len = snprintf(line, sizeof(line), "RESET,%llu,%s\n",
         (unsigned long long)time_us_64(), name);
     if (len > 0) {
-        log_append((const uint8_t *)line, (size_t)len);
+        log_text(line, (size_t)len);
     }
 }
 

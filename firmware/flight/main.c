@@ -36,6 +36,7 @@
 #include "hardware/pwm.h"
 #include "hardware/clocks.h"
 #include <stdarg.h>
+#include <string.h>
 
 
 // Handle mode switching
@@ -217,6 +218,7 @@ int main() {
             baro_task();
             pad_reference_task();
             battery_task();
+            log_task();
             radio_service();
             status_indicator_tick();
             buzzer_chime_tick();
@@ -229,20 +231,19 @@ int main() {
         set_flight_mode(STANDBY_MODE);
         cdc_printf("Entered standby mode\n");
 
-        // log_init() may have been skipped entirely (bad flash) or have
-        // otherwise failed to produce a trustworthy state - log_is_ready()
-        // is the one signal that covers both. Without this check,
-        // log_start_new_session() would still try to write metadata to
-        // flash already known to be unusable. log_append()/log_flush()
-        // already refuse once current_session stays NULL, so skipping
-        // this one call is enough to protect everything downstream too.
-        if (log_is_ready()) {
-            log_start_new_session();
-            cdc_printf("started new logging session\n");
-        } else {
-            cdc_printf("Cannot start logging session - log subsystem not ready\n");
-            // TODO: this should return a fault.
-        }
+        // Starts writing the flight log. If the log can't be used (not
+        // formatted, no space, flash missing) FAULT_LOG_NOT_RECORDING
+        // comes up within a second and arming is refused; the identity is
+        // kept so a session starts by itself after LOG FORMAT.
+        const fc_config_t *cfg = fc_config_active();
+        log_identity_t ident = {
+            .fw_version  = SPACENAV_FW_VERSION,
+            .boot_count  = cfg->boot_count,
+            .vehicle_id  = cfg->vehicle_id,
+            .device_type = 1,
+        };
+        memcpy(ident.callsign, cfg->callsign, sizeof ident.callsign);
+        log_start_new_session(&ident);
     }
 
 
@@ -265,6 +266,9 @@ int main() {
         pad_reference_task();
 
         battery_task();
+
+        // Buffered log records to the flash (never waits on the chip for long).
+        log_task();
 
         status_indicator_tick();
         buzzer_chime_tick();

@@ -11,7 +11,8 @@ static uint32_t faults = FAULT_NONE;
 // LOG_SPACE_LOW) are deliberately left out of this mask - worth warning
 // about, never worth grounding the vehicle over on their own. The radio
 // is critical: without it the vehicle can't be tracked or found. So is the
-// barometer: it's the altitude source for apogee and deployment.
+// barometer: it's the altitude source for apogee and deployment. And a log
+// that isn't recording: a flight without its data can't be analysed.
 #define CRITICAL_FAULT_MASK ( \
     FAULT_IMU_0 | \
     FAULT_GPS_0 | \
@@ -19,7 +20,8 @@ static uint32_t faults = FAULT_NONE;
     FAULT_FLASH_ID_MISMATCH | \
     FAULT_LOG_SPACE_FULL | \
     FAULT_RADIO_0 | \
-    FAULT_BARO_0 \
+    FAULT_BARO_0 | \
+    FAULT_LOG_NOT_RECORDING \
 )
 
 void health_init(void) {
@@ -89,6 +91,7 @@ static const struct { fault_flag_t fault; const char *name; } FAULT_NAMES[] = {
     { FAULT_LOG_SPACE_FULL,       "FAULT_LOG_SPACE_FULL" },
     { FAULT_RADIO_0,              "FAULT_RADIO_0" },
     { FAULT_BARO_0,               "FAULT_BARO_0" },
+    { FAULT_LOG_NOT_RECORDING,    "FAULT_LOG_NOT_RECORDING" },
 };
 #define NUM_FAULT_NAMES ((int)(sizeof(FAULT_NAMES) / sizeof(FAULT_NAMES[0])))
 

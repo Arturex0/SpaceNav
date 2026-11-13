@@ -32,6 +32,7 @@ typedef enum {
 
     FAULT_RADIO_0              = 1u << 6,  // primary radio: can't be brought up, or a background recovery failed
     FAULT_BARO_0               = 1u << 7,  // primary barometer: PROM CRC bad, or repeated bad/implausible readings
+    FAULT_LOG_NOT_RECORDING    = 1u << 8,  // the flight log isn't being written (not formatted, no space, writes failing)
 } fault_flag_t;
 
 void health_init(void);

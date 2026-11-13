@@ -1,90 +1,72 @@
 #ifndef FLASH_DRIVER_H
 #define FLASH_DRIVER_H
 
-#include "pico/stdlib.h"
-#include "hardware/spi.h"
-#include "lfs.h"  // Include LittleFS if it's needed in the driver
+// W25N04KV SPI NAND flash (512 MB) on SPI1: CS 25, SCK 26, MISO 24, MOSI 27.
+//
+// Implements log_nand.h for the flight log, plus bring-up, ID check, bus
+// speed selection and a bus test. Page transfers use DMA; programs and
+// erases are started and then polled, so the caller never waits through the
+// chip's busy time (0.25-0.7 ms per page, 2-10 ms per block erase).
+//
+// Bus speed: flash_init() starts at 1 MHz, reads the ID, then tries the
+// fastest clock first (FLASH_SPI_FAST_HZ) and keeps the first one at which
+// the ID and a page read back identically to 1 MHz. Writes are checked by
+// flash_bus_test() (the LOG BUSTEST console command).
+
 #include <stdbool.h>
+#include <stdint.h>
+#include "log_nand.h"
 
+#define FLASH_SPI_PORT   spi1
+#define FLASH_CS_PIN     25
+#define FLASH_CLK_PIN    26
+#define FLASH_MISO_PIN   24
+#define FLASH_MOSI_PIN   27
 
-#define SPI_CLK_FREQ    1000000  // 50 MHz
+#define FLASH_SPI_SLOW_HZ   (1000u * 1000u)
+#define FLASH_SPI_FAST_HZ   (31250u * 1000u)   // RP2040 at 125 MHz: clk_peri / 4
 
-// Command and size definitions for the W25N04KVZEIR
-#define W25N_PAGE_READ_CMD      0x13  // Page Read command to load data into buffer
-#define W25N_READ_DATA_CMD      0x03  // Read Data command to read from buffer
-#define W25N_PAGE_PROGRAM_CMD   0x02  // Page Program command
-#define W25N_PROGRAM_EXEC_CMD   0x10  // Program Execute command
-#define W25N_WRITE_ENABLE_CMD   0x06  // Write Enable command
-#define W25N_READ_STATUS_CMD    0x0F  // Status Register read command
-#define W25N_BLOCK_ERASE_CMD    0xD8  // Block Erase command
+// Status register addresses (read with 0Fh, write with 1Fh).
+#define W25N_PROTECTION_REG 0xA0
+#define W25N_CONFIG_REG     0xB0
+#define W25N_STATUS_REG     0xC0
 
-
-#define W25N_JEDEC_ID           0x9F
-
-// Expected JEDEC ID bytes for the W25N04KV - id[1]/id[2]/id[3] per
-// read_flash_id()'s own layout (id[0] is a leading dummy byte).
-#define W25N_EXPECTED_MANUFACTURER_ID 0xEF
-#define W25N_EXPECTED_MEMORY_TYPE     0xAA //W25N QspiNAND family
-#define W25N_EXPECTED_CAPACITY_ID     0x23 //4Gbit / 512MB 
-
-#define W25N_READ_REG_CMD       0x05
-#define W25N_WRITE_REG_CMD      0x01
-
-#define W25N_PROTECTION_REG     0xA0
-#define W25N_CONFIG_REG         0xB0
-#define W25N_STATUS_REG         0xC0
-
-
-
-// SPI Flash configuration for W25N04KV
-#define W25N_PAGE_SIZE      2048 
-#define W25N_PAGE_COUNT     262144
-#define W25N_PAGE_OOB_SIZE  2112
-#define W25N_BUFFER_SIZE    2176  
-#define W25N_BLOCK_SIZE     131072 
-#define W25N_BLOCK_COUNT    2048   
-#define W25N_SECTOR_SIZE    512  
-#define W25N_SECTOR_COUNT   W25N_PAGE_COUNT * (W25N_PAGE_SIZE / W25N_SECTOR_SIZE)
-
-
-// SPI and GPIO pin configurations 
-#define FLASH_SPI_PORT    spi1      
-#define FLASH_CS_PIN      25         
-#define FLASH_CLK_PIN     26
-#define FLASH_MISO_PIN    24
-#define FLASH_MOSI_PIN    27
-
-// Function declarations
 typedef enum {
     FLASH_ID_OK = 0,
     FLASH_ID_NOT_RESPONDING, // id bytes read back all-0x00 or all-0xFF - nothing on the bus
     FLASH_ID_MISMATCH,       // responds, but not with the expected W25N signature
 } flash_id_status_t;
 
-void flash_init();
-bool flash_is_initialized();
+// Bus, reset, registers (protection off, ECC on, buffer read mode), DMA,
+// and the bus speed. Safe to call when no chip answers (it stays at 1 MHz).
+void flash_init(void);
+bool flash_is_initialized(void);
 flash_id_status_t flash_check_id(void);
-int flash_read_lfs(const struct lfs_config *c, lfs_block_t block, lfs_off_t offset, void *buffer, lfs_size_t size);
-int flash_write_lfs(const struct lfs_config *c, lfs_block_t block, lfs_off_t offset, const void *buffer, lfs_size_t size);
-int flash_erase_lfs(const struct lfs_config *c, lfs_block_t block);
-int flash_sync_lfs(const struct lfs_config *c);
-uint8_t flash_read_register(uint8_t reg_cmd);
-void flash_write_register(uint8_t reg_addr, uint8_t value);
 
-// Helper functions
-static inline void flash_select();
-static inline void flash_deselect();
-static inline bool flash_wait_for_completion();
+uint8_t flash_read_register(uint8_t reg);
+void    flash_write_register(uint8_t reg, uint8_t value);
 
+// The SPI clock in use, Hz (the actual rate, not the requested one).
+uint32_t flash_clock_hz(void);
 
-int flash_read_first_20_pages(int page_number);
-int flash_read(uint32_t page_address, uint32_t offset, void *buffer, uint32_t size);
-void print_hex_data(uint8_t *data, uint32_t size);
-int flash_write_test(uint32_t page_number);
-int flash_write(uint32_t page_address, uint32_t offset, const void *buffer, uint32_t size);
+// Bad-block marks on page 0's spare area: the first two spare bytes.
+// Factory-good blocks read FFh FFh.
+void flash_read_bad_block_mark(uint32_t block, uint8_t mark[2]);
 
-int flash_erase(uint32_t page_address);
+// Erases `block`, writes `pages` pseudo-random pages, reads them back and
+// compares, at the current clock. Destroys the block's contents. Reports
+// how many bytes differed and the measured throughput. Blocking.
+typedef struct {
+    bool     ok;
+    uint32_t bad_bytes;
+    uint32_t write_kbps;   // kB/s, programming included
+    uint32_t read_kbps;    // kB/s
+} flash_bus_test_t;
+flash_bus_test_t flash_bus_test(uint32_t block, uint32_t pages);
 
+// Raw page read for diagnostics and the USB drive (same as nand_read).
+static inline int flash_read(uint32_t page, uint16_t col, void *buf, uint16_t len) {
+    return nand_read(page, col, buf, len) == NAND_FAIL ? -1 : 0;
+}
 
-#endif // FLASH_DRIVER_H
-
+#endif

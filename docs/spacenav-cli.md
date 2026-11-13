@@ -239,6 +239,22 @@ spacenav replay ~/spacenav-logs/flight1.jsonl
 
 It doesn't need any hardware. Because the log keeps every radio frame byte for byte, newer versions of the software can decode old recordings again.
 
+## spacenav log
+
+Reads the flight computer's binary flight logs: the `FLTnnnnn.BIN` / `LOGnnnnn.BIN` files on its USB drive in CONFIG mode ([log-tools.md](log-tools.md)). No hardware needed.
+
+```bash
+spacenav log info FLT00012.BIN LOG00011.BIN
+```
+
+Per file: session, firmware, boot number, time covered, start time (UTC), records of each kind, damaged or rewritten pages.
+
+```bash
+spacenav log export FLT00012.BIN
+```
+
+Writes `FLT00012.TXT` (the text log format) into the current folder; `-o name.txt` to choose the name, `--split DIR` for one CSV per record type with headers. Old text logs pass through unchanged.
+
 ## spacenav bootloader
 
 Reboots a board into its USB flashing mode, so you can load new firmware without pressing BOOTSEL.

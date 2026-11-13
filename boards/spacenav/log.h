@@ -1,102 +1,99 @@
 #ifndef LOG_H
 #define LOG_H
 
+// The flight log: binary records (schema/log.toml) written to the NAND
+// flash as a circular log of sessions (log_store.h). This is the firmware
+// side: sessions, flight phases, health faults, the console's LOG commands.
+//
+// Writing a record from a sensor:
+//     lg_baro_t r = { .pressure = pa, .temperature = c100, .altitude = cm };
+//     LOG_RECORD(BARO, baro, &r, time_us);
+// Records go into a 32 kB RAM buffer and reach the flash from log_task(),
+// so writing one never waits for the flash.
+//
+// Faults (health.h):
+//   FAULT_LOG_NOT_RECORDING (critical): from STANDBY onwards, no session is
+//     being written (flash not formatted, no space, writes failing or
+//     stalled, records dropped). Blocks arming. Never raised in CONFIG mode,
+//     where logging is off on purpose.
+//   FAULT_LOG_SPACE_FULL (critical) / FAULT_LOG_SPACE_LOW (advisory): less
+//     than one / two flight reserves (LOG_FLIGHT_RESERVE_BLOCKS) free, after
+//     counting sessions that would be recycled.
 
-#include <stdint.h>
-#include <stdio.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "lg_msgs.h"
 
+// Space a flight needs: 512 blocks = 64 MB, ~30 min at 37 kB/s.
+#define LOG_FLIGHT_RESERVE_BLOCKS 512u
 
-
-#define OOB_MAGIC            0xB7B7
-#define LOG_MAGIC            0xA7A7A7A7
-#define LOG_MAX_SESSIONS     63
-#define LOG_METADATA_CRC_LEN 2044
-#define LOG_UTC_UNSET        0xFFFFFFFFu
-#define LOG_DURATION_UNSET   0xFFFFFFFFu
-
-typedef struct __attribute__((packed)) {
-    uint16_t session_id;     // 0x00: unique session number
-    uint32_t start_page;     // 0x02
-    uint32_t end_page;       // 0x06
-    uint32_t size_bytes;     // 0x0A
-    uint8_t  valid;          // 0x0E: 0xFF=unused, 0x01=active, 0x00=closed
-    uint32_t utc_start;      // 0x0F: UTC epoch seconds this session started, LOG_UTC_UNSET if unknown
-    uint32_t duration_s;     // 0x13: seconds from session start to last metadata update, LOG_DURATION_UNSET if unknown
-    uint8_t  padding[9];     // 0x17: remaining reserved bytes for future fields
-} log_session_t; // total: 32 bytes
-
-
-// --- Full metadata page (2048 bytes assumed) ---
-typedef struct __attribute__((packed)) {
-    uint32_t magic;              // 0x00
-    uint32_t version;            // 0x04
-    uint32_t total_sessions;     // 0x08
-    uint32_t next_free_page;     // 0x0C
-    uint8_t  reserved[12];       // 0x10–0x1B
-    log_session_t sessions[LOG_MAX_SESSIONS]; // starting at 0x1C
-    uint32_t crc;                // 0x7FC
-} log_metadata_t;
-
-typedef struct __attribute__((packed)) {
-    uint16_t magic;        // 0x00
-    uint16_t session_id;   // 0x02
-    uint32_t page_index;   // 0x04
-    uint32_t crc32;        // 0x08
-    uint16_t data_length;  // 0x0C
-} log_oob_t;
+typedef enum {
+    LOG_PHASE_IDLE = 0,   // CONFIG mode, or a board that doesn't log: no session expected
+    LOG_PHASE_GROUND,     // STANDBY: a session is expected; old bench sessions are recycled
+    LOG_PHASE_ARMED,      // the session becomes a (kept) flight
+    LOG_PHASE_FLIGHT,     // ascent / descent: data only, no metadata writes
+    LOG_PHASE_LANDED,     // recovery
+} log_phase_t;
 
 typedef struct {
-    uint32_t start_cluster;
-    uint32_t end_cluster;
-} session_range_t;
+    uint16_t fw_version;
+    uint32_t boot_count;
+    uint8_t  vehicle_id;
+    uint8_t  device_type;   // 1 flight computer, 2 handheld
+    char     callsign[10];
+} log_identity_t;
 
+// Mounts the log (reads metadata, scans the flash: ~0.5 s). Reports what it
+// found on the console. Call once the flash passed its ID check.
+void log_init(void);
 
-void log_init();
+// Starts a new session (STANDBY). Recycles old bench sessions first if
+// space or session slots are short. Its first record identifies the board.
+void log_start_new_session(const log_identity_t *id);
 
-const log_metadata_t *log_get_metadata(void); 
+// From the main loop, every pass: writes buffered records to the flash and
+// once a second re-checks the log's faults.
+void log_task(void);
 
-const session_range_t *log_get_session_map(void);
-uint32_t log_get_session_count(void);
+void log_set_phase(log_phase_t phase);
 
-void log_init_metadata(log_metadata_t *meta);
-int log_read_metadata(log_metadata_t *meta);
-int log_write_metadata(log_metadata_t *meta);
-
-
-void log_start_new_session();
-
-// True once log_init() has fully finished - metadata loaded (or freshly
-// created), any stale-session recovery completed, and the session map
-// built - so g_log reflects a trustworthy, stable view of what's really
-// on flash. This is about the log subsystem's own state being loaded,
-// not about whether a session is currently open for writing (that's
-// log_is_active) - it stays true through Config Mode, where no session
-// is ever started. Anything that wants to safely read log metadata
-// (currently: MSC's "is the medium ready" check) should gate on this
-// rather than just flash_is_initialized(), which only means the flash
-// chip itself responded - not that log_init() has had a chance to run.
+// The mounted log is usable (formatted and read).
 bool log_is_ready(void);
-
-// True once a session has actually been started - sensors should check
-// this before bothering to format and append a reading, so "logging not
-// enabled yet" is a normal, cheap no-op rather than something log_append
-// has to defend against after the fact.
+// A session is open: records are being accepted.
 bool log_is_active(void);
 
-int log_append(const uint8_t *data, size_t len);
+// Queues one record (payload already encoded). Never blocks; false if it
+// was dropped (no session, or the RAM buffer is full).
+bool log_write(uint8_t type, const void *payload, size_t len, uint64_t time_us);
+// One line of text (events: FAULT, RADIO, EVENT, RESET); a trailing newline
+// is dropped.
+bool log_text(const char *line, size_t len);
 
-int log_flush();
+#define LOG_RECORD(NAME, name, msgp, time_us) do {                         \
+        uint8_t _buf[LG_##NAME##_MAX_SIZE];                                 \
+        int _n = lg_##name##_encode((msgp), _buf, sizeof _buf);             \
+        if (_n > 0) log_write(LG_MSG_##NAME, _buf, (size_t)_n, (time_us));  \
+    } while (0)
 
-int log_write_page(uint16_t session_id, uint32_t current_page, uint32_t current_page_index, const uint8_t *data, size_t data_len);
-
+// GPS time became known: dates the session and writes a TIME record.
 void log_tag_session_utc(uint32_t gps_unix_time, uint64_t gps_reading_time_us);
 
-// Recomputes remaining flash capacity and sets/clears FAULT_LOG_SPACE_LOW
-// and FAULT_LOG_SPACE_FULL accordingly. Safe to call repeatedly (e.g. once
-// at POST, and later from a periodic check) - it reflects current state
-// each time, so it clears itself too once space is freed up again.
-void log_update_space_faults(void);
+// Writes everything buffered and closes the session (power-down, reboot).
+int log_flush(void);
 
+// Free space as a percentage (recyclable sessions count as free on the
+// ground), 255 if the log isn't usable. For STATUS frames.
+uint8_t log_free_pct(void);
+
+// --- console (LOG commands)
+void log_print_status(void);
+void log_print_list(void);
+void log_cmd_delete(uint32_t id);
+void log_cmd_delete_unkept(void);
+void log_cmd_keep(uint32_t id, bool keep);
+// LOG FORMAT asks, LOG FORMAT CONFIRM (within 15 s) erases the whole chip.
+void log_cmd_format(bool confirm);
+void log_cmd_bustest(void);
 
 #endif

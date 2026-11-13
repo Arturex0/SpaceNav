@@ -23,6 +23,7 @@ static const fault_pattern_t FAULT_PATTERNS[] = {
     { FAULT_LOG_SPACE_FULL,       4 },
     { FAULT_RADIO_0,              5 },
     { FAULT_BARO_0,               6 },
+    { FAULT_LOG_NOT_RECORDING,    7 },
 };
 #define NUM_FAULT_PATTERNS ((int)(sizeof(FAULT_PATTERNS) / sizeof(FAULT_PATTERNS[0])))
 

@@ -70,6 +70,7 @@ add_library(spacenav_proto INTERFACE)
 target_sources(spacenav_proto INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/proto/generated/rl_msgs.c
     ${CMAKE_CURRENT_LIST_DIR}/proto/generated/dl_msgs.c
+    ${CMAKE_CURRENT_LIST_DIR}/proto/generated/lg_msgs.c
     ${CMAKE_CURRENT_LIST_DIR}/proto/radio_frame.c
     ${CMAKE_CURRENT_LIST_DIR}/proto/cobs.c
     ${CMAKE_CURRENT_LIST_DIR}/proto/dl_framing.c

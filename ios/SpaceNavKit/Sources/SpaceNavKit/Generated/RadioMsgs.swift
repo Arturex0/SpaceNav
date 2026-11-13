@@ -151,6 +151,7 @@ public enum Radio {
         public static let LOG_SPACE_FULL = FaultBits(rawValue: 0x20)
         public static let RADIO = FaultBits(rawValue: 0x40)
         public static let BARO = FaultBits(rawValue: 0x80)
+        public static let LOG = FaultBits(rawValue: 0x100)
         public static let names: [(value: Int, name: String)] = [
             (0x1, "IMU"),
             (0x2, "GPS"),
@@ -160,6 +161,7 @@ public enum Radio {
             (0x20, "LOG_SPACE_FULL"),
             (0x40, "RADIO"),
             (0x80, "BARO"),
+            (0x100, "LOG"),
         ]
         /// Names of the set bits; unknown bits as hex.
         public var names: [String] {

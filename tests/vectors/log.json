@@ -1,0 +1,324 @@
+{
+ "protocol": "log",
+ "module": "log_msgs",
+ "vectors": [
+  {
+   "shape": "session",
+   "class": "SessionMsg",
+   "variant": "pattern",
+   "fields": {
+    "session_id": 2687063719,
+    "fw_version": 21041,
+    "boot_count": 2741690732,
+    "vehicle_id": 36,
+    "device_type": 141,
+    "flash_clock_khz": 2899067795,
+    "callsign": "CALLSIGN"
+   },
+   "bytes_fields": [],
+   "hex": "a75629a031526ce16aa3248d9343ccac43414c4c5349474e0000"
+  },
+  {
+   "shape": "session",
+   "class": "SessionMsg",
+   "variant": "min",
+   "fields": {
+    "session_id": 0,
+    "fw_version": 0,
+    "boot_count": 0,
+    "vehicle_id": 0,
+    "device_type": 0,
+    "flash_clock_khz": 0,
+    "callsign": ""
+   },
+   "bytes_fields": [],
+   "hex": "0000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "shape": "session",
+   "class": "SessionMsg",
+   "variant": "max",
+   "fields": {
+    "session_id": 4294967295,
+    "fw_version": 65535,
+    "boot_count": 4294967295,
+    "vehicle_id": 255,
+    "device_type": 255,
+    "flash_clock_khz": 4294967295,
+    "callsign": "ZZZZZZZZZZ"
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffffffffffffffffffffff5a5a5a5a5a5a5a5a5a5a"
+  },
+  {
+   "shape": "time",
+   "class": "TimeMsg",
+   "variant": "pattern",
+   "fields": {
+    "unix_time": 4288909270
+   },
+   "bytes_fields": [],
+   "hex": "d68fa3ff"
+  },
+  {
+   "shape": "time",
+   "class": "TimeMsg",
+   "variant": "min",
+   "fields": {
+    "unix_time": 0
+   },
+   "bytes_fields": [],
+   "hex": "00000000"
+  },
+  {
+   "shape": "time",
+   "class": "TimeMsg",
+   "variant": "max",
+   "fields": {
+    "unix_time": 4294967295
+   },
+   "bytes_fields": [],
+   "hex": "ffffffff"
+  },
+  {
+   "shape": "text",
+   "class": "TextMsg",
+   "variant": "pattern",
+   "fields": {
+    "text": "dfeaf5000b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a55606b76818c97a2adb8c3ced9e4effa05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a65707b86919ca7b2bdc8d3dee9f4ff0a1520"
+   },
+   "bytes_fields": [
+    "text"
+   ],
+   "hex": "64dfeaf5000b16212c37424d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a55606b76818c97a2adb8c3ced9e4effa05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a65707b86919ca7b2bdc8d3dee9f4ff0a1520"
+  },
+  {
+   "shape": "text",
+   "class": "TextMsg",
+   "variant": "min",
+   "fields": {
+    "text": ""
+   },
+   "bytes_fields": [
+    "text"
+   ],
+   "hex": "00"
+  },
+  {
+   "shape": "text",
+   "class": "TextMsg",
+   "variant": "max",
+   "fields": {
+    "text": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
+   },
+   "bytes_fields": [
+    "text"
+   ],
+   "hex": "c8a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5"
+  },
+  {
+   "shape": "imu",
+   "class": "ImuMsg",
+   "variant": "pattern",
+   "fields": {
+    "accel_x": 31563,
+    "accel_y": 11660,
+    "accel_z": 18722,
+    "mag_x": -31812,
+    "mag_y": -299,
+    "mag_z": -5547,
+    "gyro_x": -30560,
+    "gyro_y": 8806,
+    "gyro_z": -30922,
+    "temperature": 29,
+    "calib": 120
+   },
+   "bytes_fields": [],
+   "hex": "4b7b8c2d2249bc83d5fe55eaa088662236871d78"
+  },
+  {
+   "shape": "imu",
+   "class": "ImuMsg",
+   "variant": "min",
+   "fields": {
+    "accel_x": -32768,
+    "accel_y": -32768,
+    "accel_z": -32768,
+    "mag_x": -32768,
+    "mag_y": -32768,
+    "mag_z": -32768,
+    "gyro_x": -32768,
+    "gyro_y": -32768,
+    "gyro_z": -32768,
+    "temperature": -128,
+    "calib": 0
+   },
+   "bytes_fields": [],
+   "hex": "0080008000800080008000800080008000808000"
+  },
+  {
+   "shape": "imu",
+   "class": "ImuMsg",
+   "variant": "max",
+   "fields": {
+    "accel_x": 32767,
+    "accel_y": 32767,
+    "accel_z": 32767,
+    "mag_x": 32767,
+    "mag_y": 32767,
+    "mag_z": 32767,
+    "gyro_x": 32767,
+    "gyro_y": 32767,
+    "gyro_z": 32767,
+    "temperature": 127,
+    "calib": 255
+   },
+   "bytes_fields": [],
+   "hex": "ff7fff7fff7fff7fff7fff7fff7fff7fff7f7fff"
+  },
+  {
+   "shape": "baro",
+   "class": "BaroMsg",
+   "variant": "pattern",
+   "fields": {
+    "pressure": 460254589,
+    "temperature": 6318,
+    "altitude": -1665641734
+   },
+   "bytes_fields": [],
+   "hex": "7ded6e1bae18fa52b89c"
+  },
+  {
+   "shape": "baro",
+   "class": "BaroMsg",
+   "variant": "min",
+   "fields": {
+    "pressure": -2147483648,
+    "temperature": -32768,
+    "altitude": -2147483648
+   },
+   "bytes_fields": [],
+   "hex": "00000080008000000080"
+  },
+  {
+   "shape": "baro",
+   "class": "BaroMsg",
+   "variant": "max",
+   "fields": {
+    "pressure": 2147483647,
+    "temperature": 32767,
+    "altitude": 2147483647
+   },
+   "bytes_fields": [],
+   "hex": "ffffff7fff7fffffff7f"
+  },
+  {
+   "shape": "gps",
+   "class": "GpsMsg",
+   "variant": "pattern",
+   "fields": {
+    "lat": -2115426826,
+    "lon": -1427485903,
+    "alt": -707733642,
+    "unix_time": 1272465711,
+    "fix": 105,
+    "sats": 102
+   },
+   "bytes_fields": [],
+   "hex": "f625e981314beaaa76d7d0d52f49d84b6966"
+  },
+  {
+   "shape": "gps",
+   "class": "GpsMsg",
+   "variant": "min",
+   "fields": {
+    "lat": -2147483648,
+    "lon": -2147483648,
+    "alt": -2147483648,
+    "unix_time": 0,
+    "fix": 0,
+    "sats": 0
+   },
+   "bytes_fields": [],
+   "hex": "000000800000008000000080000000000000"
+  },
+  {
+   "shape": "gps",
+   "class": "GpsMsg",
+   "variant": "max",
+   "fields": {
+    "lat": 2147483647,
+    "lon": 2147483647,
+    "alt": 2147483647,
+    "unix_time": 4294967295,
+    "fix": 255,
+    "sats": 255
+   },
+   "bytes_fields": [],
+   "hex": "ffffff7fffffff7fffffff7fffffffffffff"
+  },
+  {
+   "shape": "battery",
+   "class": "BatteryMsg",
+   "variant": "pattern",
+   "fields": {
+    "voltage": 51916
+   },
+   "bytes_fields": [],
+   "hex": "ccca"
+  },
+  {
+   "shape": "battery",
+   "class": "BatteryMsg",
+   "variant": "min",
+   "fields": {
+    "voltage": 0
+   },
+   "bytes_fields": [],
+   "hex": "0000"
+  },
+  {
+   "shape": "battery",
+   "class": "BatteryMsg",
+   "variant": "max",
+   "fields": {
+    "voltage": 65535
+   },
+   "bytes_fields": [],
+   "hex": "ffff"
+  },
+  {
+   "shape": "pad",
+   "class": "PadMsg",
+   "variant": "pattern",
+   "fields": {
+    "pressure": 412221865,
+    "gps_alt": -1404832631
+   },
+   "bytes_fields": [],
+   "hex": "a901921889f443ac"
+  },
+  {
+   "shape": "pad",
+   "class": "PadMsg",
+   "variant": "min",
+   "fields": {
+    "pressure": 0,
+    "gps_alt": -2147483648
+   },
+   "bytes_fields": [],
+   "hex": "0000000000000080"
+  },
+  {
+   "shape": "pad",
+   "class": "PadMsg",
+   "variant": "max",
+   "fields": {
+    "pressure": 4294967295,
+    "gps_alt": 2147483647
+   },
+   "bytes_fields": [],
+   "hex": "ffffffffffffff7f"
+  }
+ ]
+}

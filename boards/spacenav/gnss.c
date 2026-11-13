@@ -1,6 +1,7 @@
 #include "gnss.h"
 #include "led.h"
 #include "log.h"
+#include <math.h>
 #include <string.h>
 #include "cdc_device.h"
 #include "debug_mode.h"
@@ -244,15 +245,15 @@ void gnss_task() {
         // LOGGING
 
         if (log_is_active()) {
-            char line[96];
-            int len = snprintf(line, sizeof(line), "GPS,%llu,%.6f,%.6f,%.2f,%d,%d,%lu\n",
-                (unsigned long long)gps_data_core.timestamp_us,
-                gps_data_core.lat, gps_data_core.lon, gps_data_core.alt,
-                gps_data_core.fix, gps_data_core.num_satellites,
-                (unsigned long)gps_data_core.unix_time);
-            if (len > 0) {
-                log_append((const uint8_t *)line, (size_t)len);
-            }
+            lg_gps_t r = {
+                .lat = (int32_t)llroundf(gps_data_core.lat * 1e7f),
+                .lon = (int32_t)llroundf(gps_data_core.lon * 1e7f),
+                .alt = (int32_t)lroundf(gps_data_core.alt * 100.0f),
+                .unix_time = gps_data_core.unix_time,
+                .fix = (uint8_t)gps_data_core.fix,
+                .sats = (uint8_t)gps_data_core.num_satellites,
+            };
+            LOG_RECORD(GPS, gps, &r, gps_data_core.timestamp_us);
         }
 
 

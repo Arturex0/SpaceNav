@@ -59,6 +59,7 @@ There are four firmwares, built from this one repository:
 | `spacenav command` | Send a signed command to the rocket: ping, arm, disarm, locate buzzer... | [spacenav-cli.md](spacenav-cli.md#spacenav-command) |
 | `spacenav monitor --key-file` | Watch telemetry and type commands in the same window | [spacenav-cli.md](spacenav-cli.md#sending-commands-from-the-monitor) |
 | `spacenav linktest` | Ping the rocket repeatedly to check that commands get through | [spacenav-cli.md](spacenav-cli.md#spacenav-linktest) |
+| `spacenav log` | Read the flight computer's binary flight logs (`FLTnnnnn.BIN`): summary, or export to text / CSV | [spacenav-cli.md](spacenav-cli.md#spacenav-log), [log-tools.md](log-tools.md) |
 | `spacenav keygen` | Create the secret key that commands are signed with | [spacenav-cli.md](spacenav-cli.md#spacenav-keygen) |
 | `spacenav replay` | Play back a recorded session | [spacenav-cli.md](spacenav-cli.md#spacenav-replay) |
 | `spacenav bootloader` | Reboot a board into USB flashing mode | [spacenav-cli.md](spacenav-cli.md#spacenav-bootloader) |

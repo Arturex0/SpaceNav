@@ -1,550 +1,372 @@
+// Flight log, firmware side - see log.h. Storage is in log_store.c.
+
 #include "log.h"
-#include "crc32.h"
+#include "log_store.h"
 #include "flash_driver.h"
-#include "cdc_device.h"
 #include "health.h"
-#include "pico/time.h"
+#include "cdc_device.h"
+#include "msc_device.h"
 
-// Thresholds for log_update_space_faults(). FULL is a small safety margin,
-// not literally zero, so arming is refused before space is *actually*
-// exhausted, not right as it runs out. LOW is an early, non-blocking
-// heads-up - 10% of total capacity.
-#define LOG_SPACE_FULL_THRESHOLD_PAGES 64
-#define LOG_SPACE_LOW_THRESHOLD_PAGES  (W25N_PAGE_COUNT / 10)
+#include "pico/stdlib.h"
 
+#include <stdio.h>
+#include <string.h>
 
-// 
+#define TASK_BUDGET_US        1500u     // per main-loop pass, waiting on the chip included
+#define FORMAT_BUDGET_US      8000u     // while formatting (ground only)
+#define CHECK_PERIOD_US       1000000u
+#define RECLAIM_PERIOD_US     10000000u
+#define RECLAIM_TARGET_BLOCKS (2u * LOG_FLIGHT_RESERVE_BLOCKS)
+#define STALL_US              10000000u // records waiting but nothing written for this long
+#define DROP_HOLD_US          5000000u  // the fault stays this long after the last dropped record
+#define REASON_REPEAT_US      30000000u
+#define FORMAT_CONFIRM_US     15000000u
+#define CLOSE_TIMEOUT_US      600000u
 
+static log_phase_t phase = LOG_PHASE_IDLE;
+static log_identity_t identity;
+static bool identity_set = false;
+static uint64_t session_started_us = 0;
+static bool time_tagged = false;
 
-// page 1 will have header info 
-typedef struct {
-    log_metadata_t meta;
-    log_session_t *current_session;
-    uint8_t page_buf[W25N_PAGE_SIZE];
-    uint32_t buf_offset;     // how much of the buffer is filled
-    uint32_t current_page;     // next NAND page index to write
-    uint32_t current_page_index; // index within the current session
-    uint64_t session_start_time_us; // time_us_64() when the current session started
-    uint32_t pages_since_metadata_write; // batches metadata flash writes
+static uint64_t next_check_us = 0, next_reclaim_us = 0;
+static uint32_t seen_drops = 0;
+static uint64_t last_drop_us = 0;
+static const char *shown_reason = NULL;
+static uint64_t reason_shown_us = 0;
 
-} log_state_t;
+static uint64_t format_asked_us = 0;
+static bool formatting = false, restart_after_format = false;
+static int format_printed = -1;
 
-static log_state_t g_log;
+static uint64_t now_us(void) { return time_us_64(); }
 
-// True once log_init() has fully finished - see the comment on
-// log_is_ready() in log.h for what this is for and why it's distinct
-// from log_is_active().
-static bool log_ready = false;
+static uint32_t blocks_mb(uint32_t blocks) { return blocks * (NAND_BLOCK_BYTES / 1024u) / 1024u; }
 
-bool log_is_ready(void) {
-    return log_ready;
-}
-
-// Metadata lives in one page, but NAND erases a whole block at a time - so
-// writing metadata after every single data page erases that entire block
-// once per data page, wearing it far faster than any data block (which
-// absorbs a full block's worth of real data per erase it experiences).
-// Batching to once every N pages divides that wear by N. A crash between
-// updates leaves metadata stale relative to what's actually on NAND; that
-// gap is reconciled at boot by log_recover_session() below.
-#define LOG_METADATA_UPDATE_INTERVAL 16
-
-
-session_range_t session_map[LOG_MAX_SESSIONS];
-
-
-const log_metadata_t *log_get_metadata(void) {
-    return &g_log.meta;
-}
-
-
-const session_range_t *log_get_session_map(void){
-    return session_map;
-}
-
-uint32_t log_get_session_count(void){
-    return g_log.meta.total_sessions;
-}
-
-
-
-void init_session_map(){
-    uint32_t session_map_count = 0;
-    for(uint32_t i = 0; i < g_log.meta.total_sessions; i++){
-        log_session_t *session = &g_log.meta.sessions[i];
-        if(session->valid == 0x01 || session->valid == 0x00){
-            session_map[session_map_count].start_cluster = session->start_page;
-            session_map[session_map_count].end_cluster   = session->end_page;
-            session_map_count++;
-        }
+static const char *reason_text(ls_reason_t r) {
+    switch (r) {
+    case LS_REASON_BLANK:      return "the chip is blank";
+    case LS_REASON_OLD_FORMAT: return "it holds logs in the previous firmware's format";
+    case LS_REASON_UNREADABLE: return "its contents weren't recognised";
+    default:                   return "unknown";
     }
-
 }
 
-// After a power loss, metadata may lag behind what's actually on NAND
-// (see LOG_METADATA_UPDATE_INTERVAL above). If the last session was left
-// open (valid == 0x01, i.e. it never went through log_flush()'s clean
-// shutdown path), crawl forward from its last *recorded* page, validating
-// each candidate page's own OOB header and CRC - both already written by
-// log_write_page() for every page regardless of when metadata catches up -
-// and extend the session to include any that check out. Only the one
-// session left open needs this: every earlier session was already
-// finalized by log_flush() when it closed.
-static void log_recover_session(log_session_t *session) {
-
-    cdc_printf("Recovering session %lu\n", (unsigned long)session->session_id);
-
-    uint32_t page = session->end_page + 1;
-    uint32_t recovered_end_page = session->end_page;
-    uint32_t recovered_bytes = 0;
-    // static: lives in .bss, not the 2KB stack - safe because this function
-    // is never reentrant (runs synchronously on core0, once, at boot).
-    static uint8_t buf[W25N_PAGE_OOB_SIZE];
-
-    cdc_printf("Recovering session %lu from page %lu\n", (unsigned long)session->session_id, (unsigned long)page);
-
-    while (true) {
-        if (flash_read(page, 0, buf, sizeof(buf)) != 0) {
-            break; // flash read failed (e.g. timed out) - stop scanning here
-        }
-
-
-        cdc_printf("Read page %lu: ", (unsigned long)page);
-        print_hex_data(buf, sizeof(buf));
-
-        
-
-        log_oob_t oob;
-        memcpy(&oob, buf + W25N_PAGE_SIZE, sizeof(oob));
-
-        // Pages are written sequentially, one index per page, so the index
-        // a genuine page of this session would carry is fully determined
-        // by its address - no separate counter needs to have survived
-        // the crash for this check to work.
-        uint32_t expected_index = page - session->start_page;
-
-        cdc_printf("Checking page %lu (expected index: %lu)\n", (unsigned long)page, (unsigned long)expected_index);
-        cdc_printf("OOB data: magic=0x%08x, session_id=%lu, page_index=%lu, data_length=%lu\n",
-            (unsigned int)oob.magic,
-            (unsigned long)oob.session_id,
-            (unsigned long)oob.page_index,
-            (unsigned long)oob.data_length);
-
-        if (oob.magic != OOB_MAGIC) break;
-
-        cdc_printf("OOB magic is valid.\n");
-
-        if (oob.session_id != session->session_id) break;
-
-        cdc_printf("Session ID is valid.\n");
-
-        if (oob.page_index != expected_index) break;
-
-        cdc_printf("Page index is valid.\n");
-
-        if (oob.data_length == 0 || oob.data_length > W25N_PAGE_SIZE) break;
-
-        cdc_printf("Data length is valid.\n");
-
-
-        uint32_t crc = crc32_slicing8(0xFFFFFFFF, buf, oob.data_length);
-
-        cdc_printf("Calculated CRC: 0x%08x\n", (unsigned int)crc);
-        cdc_printf("Expected CRC: 0x%08x\n", (unsigned int)oob.crc32);
-
-        if (crc != oob.crc32) break; // corrupted or partially-written page - stop here
-
-        cdc_printf("CRC is valid.\n");
-
-        // TODO: fails the CRC veridication 
-
-        cdc_printf("Page %lu is valid.\n", (unsigned long)page);
-
-        recovered_end_page = page;
-        recovered_bytes += oob.data_length;
-        page++;
-    }
-
-    if (recovered_end_page != session->end_page) {
-        cdc_printf("Recovered %lu bytes across pages %lu..%lu (metadata was stale)\n",
-            (unsigned long)recovered_bytes,
-            (unsigned long)(session->end_page + 1),
-            (unsigned long)recovered_end_page);
-
-        session->end_page = recovered_end_page;
-        session->size_bytes += recovered_bytes;
-        g_log.meta.next_free_page = recovered_end_page + 1;
-    }else{
-        cdc_printf("No additional data recovered.\n");
-    }
-
-    // Known-good either way now - close it out like any normally-ended
-    // session, so a future boot never re-scans it.
-    session->valid = 0x00;
-
-    log_write_metadata(&g_log.meta);
-}
-
-
-void log_init(){
-
-    if (log_read_metadata(&g_log.meta) != 0) {
-        cdc_printf("Metadata not found or corrupted. Creating new metadata.\n");
-
-        // TODO: add verification for metadata overwrite by btn1 presss
-
-        log_init_metadata(&g_log.meta);
-        log_write_metadata(&g_log.meta);
-    } else {      
-        cdc_printf("Metadata valid. Found %u previous sections.\n", g_log.meta.total_sessions);
-
-        if (g_log.meta.total_sessions > 0) {
-            log_session_t *last = &g_log.meta.sessions[g_log.meta.total_sessions - 1];
-            cdc_printf("Last session: %lu, start page: %lu, end page: %lu\n", (unsigned long)last->session_id, (unsigned long)last->start_page, (unsigned long)last->end_page);
-            if (last->valid == 0x01) {
-
-                cdc_printf("Found active session. Attempting recovery.\n");
-
-                log_recover_session(last);
-            }
-        }
-    }
-
-    init_session_map();
-
-    log_ready = true;
-
-}
-
-
-void log_init_metadata(log_metadata_t *meta) {
-    memset(meta, 0xFF, sizeof(*meta));   // default erased NAND pattern
-    meta->magic = LOG_MAGIC;
-    meta->version = 0;
-    meta->total_sessions = 0;
-    meta->next_free_page = 64; 
-    meta->crc = crc32_slicing8(0xFFFFFFFF, (uint8_t*)meta, LOG_METADATA_CRC_LEN);
-}
-
-
-int log_read_metadata(log_metadata_t *meta){
-
-    // static: lives in .bss, not the 2KB stack - safe because this function
-    // is never reentrant (runs synchronously on core0, never concurrently).
-    static uint8_t buf[W25N_PAGE_SIZE];
-
-    // TODO: handle read errors / fail 
-
-    flash_read(0, 0, buf, sizeof(buf));
-    print_hex_data(buf, 2048);
-
-    memcpy(meta, buf, sizeof(log_metadata_t));
-
-    // Verify magic and CRC
-
-    // Print the magic 
-    cdc_printf("Metadata Magic: 0x%08X\n", meta->magic);
-
-    if (meta->magic != LOG_MAGIC)
-        return -2; // Invalid magic number
-
-    cdc_printf("Passed magic check\n");
-
-    uint32_t crc = crc32_slicing8(0xFFFFFFFF, (uint8_t*)meta, LOG_METADATA_CRC_LEN);
-
-    cdc_printf("Computed CRC: 0x%08X, Stored CRC: 0x%08X\n", crc, meta->crc);
-
-    if (crc != meta->crc)
-        return -3; // CRC mismatch
-
-    cdc_printf("next free page: %u\n", meta->next_free_page);
-
-    return 0; // Success
-
-}
-
-int log_write_metadata(log_metadata_t *meta) {
-
-    meta->version++;
-
-    uint32_t crc = crc32_slicing8(0xFFFFFFFF, (uint8_t*)meta, LOG_METADATA_CRC_LEN);
-
-    meta->crc = crc;
-
-    // static: lives in .bss, not the 2KB stack - safe because this function
-    // is never reentrant (runs synchronously on core0, never concurrently).
-    static uint8_t buf[W25N_PAGE_SIZE];
-    memset(buf, 0xFF, sizeof(buf));
-    memcpy(buf, meta, sizeof(*meta));
-
-    // erase metadata block (if necessary)
-    flash_erase(0);
-
-    // write page 0
-    return flash_write(0, 0, buf, sizeof(buf));
-}
-
-
-
-void log_start_new_session(){
-    
-    // Create a new log session entry in the metadata
-    if (g_log.meta.total_sessions < LOG_MAX_SESSIONS) {
-        log_session_t *new_session = &g_log.meta.sessions[g_log.meta.total_sessions];
-        new_session->session_id = g_log.meta.total_sessions;
-        new_session->start_page = g_log.meta.next_free_page;
-        new_session->end_page = g_log.meta.next_free_page; // Will be updated as data is logged
-        new_session->size_bytes = 0;
-        new_session->valid = 0x01; // Mark as active
-        new_session->utc_start = LOG_UTC_UNSET;
-        new_session->duration_s = LOG_DURATION_UNSET;
-
-        g_log.meta.total_sessions++;
-
-        // update metadata next free page
-        g_log.meta.next_free_page += 1;
-
-        // Set this as the active session
-        g_log.current_session = new_session;
-
-        g_log.buf_offset = 0;
-        g_log.current_page = new_session->start_page;
-        g_log.current_page_index = 0;
-        g_log.session_start_time_us = time_us_64();
-        g_log.pages_since_metadata_write = 0;
-
-
-        log_write_metadata(&g_log.meta);
+// ---------------------------------------------------------------- lifecycle
+
+void log_init(void) {
+    ls_init(now_us);
+    uint64_t t0 = time_us_64();
+    ls_mount();
+    uint32_t ms = (uint32_t)((time_us_64() - t0) / 1000u);
+
+    if (ls_state() == LS_READY) {
+        cdc_printf("Log: %d sessions, %lu MB free of %lu MB, %lu bad blocks, flash at %lu kHz (mounted in %lu ms)\n",
+                   ls_session_count(), (unsigned long)blocks_mb(ls_free_blocks()),
+                   (unsigned long)blocks_mb(ls_good_data_blocks()), (unsigned long)ls_bad_block_count(),
+                   (unsigned long)(flash_clock_hz() / 1000u), (unsigned long)ms);
     } else {
-        printf("Maximum number of log sessions reached!\n");
+        cdc_printf("Log: NOT RECORDING - the flash isn't formatted for this firmware (%s).\n"
+                   "     Copy off anything you need first, then type LOG FORMAT (erases the whole chip).\n",
+                   reason_text(ls_unformatted_reason()));
+        // Raised now, before the power-on report, so the "ready" chime is
+        // withheld. In CONFIG mode (logging off on purpose) it clears again.
+        health_report_fault(FAULT_LOG_NOT_RECORDING);
     }
 }
 
+void log_start_new_session(const log_identity_t *id) {
+    if (id) { identity = *id; identity_set = true; }
+    if (ls_state() != LS_READY || ls_session_open()) return;
 
-bool log_is_active(void) {
-    return g_log.current_session != NULL;
+    int recycled = ls_reclaim(RECLAIM_TARGET_BLOCKS);
+    if (recycled) cdc_printf("Log: recycled %d old bench session%s to make room\n", recycled, recycled == 1 ? "" : "s");
+
+    uint32_t sid = ls_start_session();
+    if (!sid) {
+        cdc_printf("Log: NOT RECORDING - no free session slot (all %u are kept flights). Delete or LOG UNKEEP some.\n",
+                   (unsigned)LS_MAX_SESSIONS);
+        return;
+    }
+    session_started_us = time_us_64();
+    time_tagged = false;
+    seen_drops = ls_stats()->records_dropped;
+
+    lg_session_t s = { .session_id = sid, .flash_clock_khz = flash_clock_hz() / 1000u };
+    if (identity_set) {
+        s.fw_version = identity.fw_version;
+        s.boot_count = identity.boot_count;
+        s.vehicle_id = identity.vehicle_id;
+        s.device_type = identity.device_type;
+        memcpy(s.callsign, identity.callsign, sizeof s.callsign);
+    }
+    LOG_RECORD(SESSION, session, &s, session_started_us);
+    cdc_printf("Log: session %lu started\n", (unsigned long)sid);
 }
 
-
-// init  
-
-// read header from fs, if doesnt exist make one
-// check for data beyond last saved point 
-// update the header
-// create new header entry for new section 
-
-
-// read metadata from page 0 and valudate it
-
-
-// Stamp how long the current session has been running. Called right before
-// every metadata write during a session, so an unclean shutdown still leaves
-// a duration that is at most one LOG_METADATA_UPDATE_INTERVAL behind.
-static void log_update_session_duration(void) {
-    if (g_log.current_session == NULL) return;
-    uint64_t elapsed_us = time_us_64() - g_log.session_start_time_us;
-    g_log.current_session->duration_s = (uint32_t)(elapsed_us / 1000000ULL);
+int log_flush(void) {
+    if (!ls_session_open()) return -1;
+    uint32_t sid = ls_current_session_id();
+    bool ok = ls_close_session(CLOSE_TIMEOUT_US);
+    cdc_printf("Log: session %lu closed%s\n", (unsigned long)sid, ok ? "" : " (some data may not have been written)");
+    return ok ? 0 : -1;
 }
 
-
-int log_append(const uint8_t *data, size_t len){
-
-    if (g_log.current_session == NULL) {
-        return -1; // no active session - nothing to log yet
-    }
-
-    // cdc_printf("Appending %zu bytes to log\n", len);
-
-
-    // Store data in RAM buffer until a full page is ready. 
-
-    size_t remaining = len;
-
-    while (remaining > 0) {
-        size_t space = W25N_PAGE_SIZE - g_log.buf_offset;
-        size_t chunk = remaining < space ? remaining : space;
-
-        memcpy(&g_log.page_buf[g_log.buf_offset], data, chunk);
-        g_log.buf_offset += chunk;
-        data += chunk;
-        remaining -= chunk;
-
-        // if buffer full → flush to NAND
-        if (g_log.buf_offset == W25N_PAGE_SIZE){
-
-            cdc_printf("Flushing full page %lu to NAND\n", (unsigned long)g_log.current_page);
-
-            if(log_write_page(g_log.current_session->session_id, g_log.current_page, g_log.current_page_index, g_log.page_buf, W25N_PAGE_SIZE) != 0){
-                printf("ERROR: failed to write log page %lu\n",
-                       (unsigned long)g_log.current_page);
-                return -1;
-            }      
-
-            // update session info
-            g_log.current_session->end_page = g_log.current_page;
-            g_log.current_session->size_bytes += W25N_PAGE_SIZE;
-
-            // update metadata next free page
-            g_log.meta.next_free_page = g_log.current_page + 1;
-
-            // reset buffer
-            g_log.buf_offset = 0;
-            g_log.current_page++;
-            g_log.current_page_index++;
-
-            // Batch metadata writes rather than persisting after every
-            // page - see LOG_METADATA_UPDATE_INTERVAL. A crash before the
-            // next scheduled write is reconciled at boot, not lost.
-            g_log.pages_since_metadata_write++;
-            if (g_log.pages_since_metadata_write >= LOG_METADATA_UPDATE_INTERVAL) {
-                log_update_session_duration();
-                log_write_metadata(&g_log.meta);
-                g_log.pages_since_metadata_write = 0;
-            }
-        }
-
-    }
-    // failure options - latest page corrupted, lastest page not writed, so data incomplete
-
-    return 0; // success
-
+void log_set_phase(log_phase_t p) {
+    if (p == LOG_PHASE_ARMED && phase != LOG_PHASE_ARMED) ls_mark_flight();
+    ls_set_in_flight(p == LOG_PHASE_FLIGHT);
+    phase = p;
 }
 
+bool log_is_ready(void)  { return ls_state() == LS_READY; }
+bool log_is_active(void) { return ls_session_open(); }
 
+// ---------------------------------------------------------------- records
 
-int log_flush(){
-
-    if (g_log.current_session == NULL) {
-        return -1; // no active session - nothing to flush
-    }
-
-    cdc_printf("Flushing log buffer to NAND\n");
-
-    // Assumes end of logging session
-    
-    // flush any remaining data in buffer to NAND 
-
-    if (g_log.buf_offset > 0){
-
-        // Pad unused bytes with 0xFF
-        memset(&g_log.page_buf[g_log.buf_offset], 0xFF, W25N_PAGE_SIZE - g_log.buf_offset);
-
-        if(log_write_page(g_log.current_session->session_id, g_log.current_page, g_log.current_page_index, g_log.page_buf, g_log.buf_offset) != 0){
-            cdc_printf("ERROR: failed to write log page %lu\n",
-                   (unsigned long)g_log.current_page);
-            return -1;
-        }      
-
-        // update session info
-        g_log.current_session->end_page = g_log.current_page;
-        g_log.current_session->size_bytes += g_log.buf_offset;
-
-        // update metadata next free page
-        g_log.meta.next_free_page = g_log.current_page + 1;
-
-        // reset buffer
-        g_log.buf_offset = 0;
-        g_log.current_page++;
-        g_log.current_page_index = 0;
-    }
-
-    // Close the session even when the buffer was empty (stop right after a
-    // full page) - otherwise it stays marked active and goes through
-    // recovery on the next boot.
-    g_log.current_session->valid = 0x00; // mark session as closed
-    log_update_session_duration();
-
-    // Clean shutdown - always persist immediately, regardless of the
-    // batching counter, so a deliberate stop never needs recovery.
-    log_write_metadata(&g_log.meta);
-    g_log.pages_since_metadata_write = 0;
-
-    return 0; // success
+bool log_write(uint8_t type, const void *payload, size_t len, uint64_t time_us) {
+    if (len > LS_MAX_RECORD) return false;
+    return ls_write_record(type, payload, (uint8_t)len, time_us);
 }
 
+bool log_text(const char *line, size_t len) {
+    if (!ls_session_open()) return false;
+    while (len && (line[len - 1] == '\n' || line[len - 1] == '\r')) len--;
+    lg_text_t t;
+    if (len > sizeof t.text) len = sizeof t.text;
+    t.text_len = (uint8_t)len;
+    memcpy(t.text, line, len);
+    uint8_t buf[LG_TEXT_MAX_SIZE];
+    int n = lg_text_encode(&t, buf, sizeof buf);
+    return n > 0 && log_write(LG_MSG_TEXT, buf, (size_t)n, time_us_64());
+}
 
 void log_tag_session_utc(uint32_t gps_unix_time, uint64_t gps_reading_time_us) {
-
-    if (g_log.current_session == NULL) return;
-    if (g_log.current_session->utc_start != LOG_UTC_UNSET) return; // already tagged
-    if (gps_unix_time == LOG_UTC_UNSET) return;
-
-    // Back-calculate what UTC time it was when this session actually
-    // started, rather than tagging it with whenever this particular fix
-    // arrived - GPS usually doesn't have a lock yet at the moment logging
-    // begins, so "now" and "session start" are not the same instant.
-    uint64_t elapsed_us = gps_reading_time_us - g_log.session_start_time_us;
-    uint32_t elapsed_s = (uint32_t)(elapsed_us / 1000000ULL);
-
-    g_log.current_session->utc_start = gps_unix_time - elapsed_s;
-
-    log_update_session_duration();
-    log_write_metadata(&g_log.meta);
+    if (!ls_session_open() || time_tagged || gps_unix_time == 0) return;
+    uint64_t since_start = gps_reading_time_us > session_started_us ? gps_reading_time_us - session_started_us : 0;
+    ls_set_session_utc(gps_unix_time - (uint32_t)(since_start / 1000000u));
+    lg_time_t r = { .unix_time = gps_unix_time };
+    LOG_RECORD(TIME, time, &r, gps_reading_time_us);
+    time_tagged = true;
 }
 
+// ---------------------------------------------------------------- health
 
-int log_write_page(uint16_t session_id, uint32_t current_page, uint32_t current_page_index, const uint8_t *data, size_t data_len) {
+static void check_health(uint64_t now) {
+    const char *why = NULL;
+    const ls_stats_t *st = ls_stats();
 
-    // Crete the OOB and stick to the back of page data. 
+    if (st->records_dropped != seen_drops) { seen_drops = st->records_dropped; last_drop_us = now; }
 
-    if(data_len > W25N_PAGE_SIZE){
-        printf("ERROR: data_len exceeds page size\n");
-        return -1;
+    if (phase != LOG_PHASE_IDLE) {
+        if (ls_state() == LS_UNFORMATTED)      why = "the flash isn't formatted for this firmware: type LOG FORMAT";
+        else if (ls_state() == LS_FORMATTING)  why = "the flash is being formatted";
+        else if (ls_state() != LS_READY)       why = "the log couldn't be read";
+        else if (!ls_session_open())           why = "no session is open (no free session slot? see LOG LIST)";
+        else if (last_drop_us && now - last_drop_us < DROP_HOLD_US)
+                                               why = "records are being dropped: the flash can't keep up, or it's full";
+        else {
+            uint64_t last = st->last_page_us > session_started_us ? st->last_page_us : session_started_us;
+            if (!ls_idle() && now - last > STALL_US) why = "nothing has reached the flash for 10 s";
+        }
     }
 
-    log_oob_t oob;
+    if (why) health_report_fault(FAULT_LOG_NOT_RECORDING);
+    else health_clear_fault(FAULT_LOG_NOT_RECORDING);
 
-    oob.magic       = OOB_MAGIC;
-    oob.session_id  = session_id;
-    oob.page_index  = current_page_index;
-    oob.crc32       = crc32_slicing8(0xFFFFFFFF, data, data_len);
-    oob.data_length = (uint16_t)data_len;
-
-    // static: lives in .bss, not the 2KB stack - safe because this function
-    // is never reentrant (runs synchronously on core0, never concurrently).
-    // This one matters most: it runs on every single page flush during
-    // normal active logging, not just at boot.
-    static uint8_t buffer[W25N_PAGE_OOB_SIZE];
-
-    memset(buffer, 0xFF, sizeof(buffer)); // Fill with erased pattern
-
-    memcpy(buffer, data, data_len); // Copy main data
-    memcpy(buffer + W25N_PAGE_SIZE, &oob, sizeof(oob)); //Copy OOB data
-
-
-    // hex print the buffer and the calculated CRC:
-
-    // cdc_printf("Writing buffer for page %lu: ", (unsigned long)current_page);
-    // print_hex_data(buffer, sizeof(buffer));
-
-    // cdc_printf("CRC: 0x%08X\n\n\n", oob.crc32);
-
-    if(flash_write(current_page, 0, buffer, sizeof(buffer)) != 0){
-        printf("ERROR: failed to write NAND page %lu\n",
-               (unsigned long)current_page);
-        return -1;
+    if (why && (why != shown_reason || now - reason_shown_us >= REASON_REPEAT_US)) {
+        cdc_printf("Log: NOT RECORDING - %s\n", why);
+        reason_shown_us = now;
     }
+    if (!why && shown_reason) cdc_printf("Log: recording again\n");
+    shown_reason = why;
 
-    return 0;
-}
-
-
-
-
-
-void log_update_space_faults(void) {
-    const log_metadata_t *meta = log_get_metadata();
-    uint32_t free_pages = W25N_PAGE_COUNT - meta->next_free_page;
-
-    if (free_pages < LOG_SPACE_FULL_THRESHOLD_PAGES) {
-        health_report_fault(FAULT_LOG_SPACE_FULL);
+    if (ls_state() == LS_READY) {
+        bool ground = phase == LOG_PHASE_IDLE || phase == LOG_PHASE_GROUND;
+        uint32_t avail = ls_free_blocks() + (ground ? ls_reclaimable_blocks() : 0);
+        if (avail < LOG_FLIGHT_RESERVE_BLOCKS) health_report_fault(FAULT_LOG_SPACE_FULL);
+        else health_clear_fault(FAULT_LOG_SPACE_FULL);
+        if (avail < 2u * LOG_FLIGHT_RESERVE_BLOCKS) health_report_fault(FAULT_LOG_SPACE_LOW);
+        else health_clear_fault(FAULT_LOG_SPACE_LOW);
     } else {
         health_clear_fault(FAULT_LOG_SPACE_FULL);
-    }
-
-    if (free_pages < LOG_SPACE_LOW_THRESHOLD_PAGES) {
-        health_report_fault(FAULT_LOG_SPACE_LOW);
-    } else {
         health_clear_fault(FAULT_LOG_SPACE_LOW);
     }
+}
+
+void log_task(void) {
+    ls_task(formatting ? FORMAT_BUDGET_US : TASK_BUDGET_US);
+    uint64_t now = time_us_64();
+
+    if (formatting) {
+        int p = ls_format_progress();
+        if (p >= 0 && p / 10 != format_printed) {
+            format_printed = p / 10;
+            cdc_printf("Log: formatting... %d%%\n", p);
+        }
+        if (ls_state() == LS_READY && ls_idle()) {
+            formatting = false;
+            cdc_printf("Log: format done - %lu MB, %lu bad blocks\n",
+                       (unsigned long)blocks_mb(ls_good_data_blocks()), (unsigned long)ls_bad_block_count());
+            msc_device_media_changed();
+            if (restart_after_format && phase == LOG_PHASE_GROUND) log_start_new_session(NULL);
+            restart_after_format = false;
+        }
+    }
+
+    if (now >= next_check_us) {
+        next_check_us = now + CHECK_PERIOD_US;
+        check_health(now);
+    }
+    if (phase == LOG_PHASE_GROUND && !formatting && now >= next_reclaim_us) {
+        next_reclaim_us = now + RECLAIM_PERIOD_US;
+        int n = ls_reclaim(RECLAIM_TARGET_BLOCKS);
+        if (n) cdc_printf("Log: recycled %d old bench session%s\n", n, n == 1 ? "" : "s");
+    }
+}
+
+uint8_t log_free_pct(void) {
+    if (ls_state() != LS_READY) return 255;
+    uint32_t good = ls_good_data_blocks();
+    if (!good) return 0;
+    bool ground = phase == LOG_PHASE_IDLE || phase == LOG_PHASE_GROUND;
+    uint32_t avail = ls_free_blocks() + (ground ? ls_reclaimable_blocks() : 0);
+    return (uint8_t)((uint64_t)avail * 100u / good);
+}
+
+// ---------------------------------------------------------------- console
+
+static void format_utc(uint32_t t, char *out, size_t cap) {
+    if (t == 0xFFFFFFFFu || t == 0) { snprintf(out, cap, "-"); return; }
+    uint32_t days = t / 86400u, secs = t % 86400u;
+    // Civil date from days since 1970 (Howard Hinnant's algorithm).
+    uint32_t z = days + 719468u, era = z / 146097u, doe = z - era * 146097u;
+    uint32_t yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+    uint32_t doy = doe - (365u * yoe + yoe / 4u - yoe / 100u), mp = (5u * doy + 2u) / 153u;
+    uint32_t d = doy - (153u * mp + 2u) / 5u + 1u, m = mp < 10u ? mp + 3u : mp - 9u;
+    uint32_t y = yoe + era * 400u + (m <= 2u);
+    snprintf(out, cap, "%04lu-%02lu-%02lu %02lu:%02lu", (unsigned long)y, (unsigned long)m, (unsigned long)d,
+             (unsigned long)(secs / 3600u), (unsigned long)(secs / 60u % 60u));
+}
+
+static void format_duration(uint32_t s, char *out, size_t cap) {
+    if (s == 0xFFFFFFFFu) snprintf(out, cap, "-");
+    else if (s >= 3600u) snprintf(out, cap, "%luh%02lum", (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u));
+    else snprintf(out, cap, "%lum%02lus", (unsigned long)(s / 60u), (unsigned long)(s % 60u));
+}
+
+void log_print_status(void) {
+    const ls_stats_t *st = ls_stats();
+    switch (ls_state()) {
+    case LS_READY:       cdc_printf("Log: ready\n"); break;
+    case LS_FORMATTING:  cdc_printf("Log: formatting (%d%%)\n", ls_format_progress()); break;
+    case LS_UNFORMATTED: cdc_printf("Log: not formatted for this firmware (%s) - LOG FORMAT\n", reason_text(ls_unformatted_reason())); break;
+    default:             cdc_printf("Log: not mounted\n"); break;
+    }
+    if (ls_session_open()) {
+        const ls_session_t *s = ls_session_by_id(ls_current_session_id());
+        cdc_printf("  recording session %lu: %lu kB in %lu pages%s\n", (unsigned long)s->id,
+                   (unsigned long)(s->pages * 2u), (unsigned long)s->pages, (s->flags & LS_FLIGHT) ? ", flight (kept)" : "");
+    } else {
+        cdc_printf("  not recording\n");
+    }
+    if (ls_state() == LS_READY) {
+        cdc_printf("  %d sessions; %lu MB free, %lu MB more in recyclable bench sessions, %lu MB total; %lu bad blocks\n",
+                   ls_session_count(), (unsigned long)blocks_mb(ls_free_blocks()),
+                   (unsigned long)blocks_mb(ls_reclaimable_blocks()), (unsigned long)blocks_mb(ls_good_data_blocks()),
+                   (unsigned long)ls_bad_block_count());
+        cdc_printf("  a flight needs %lu MB free (arming is refused below that)\n",
+                   (unsigned long)blocks_mb(LOG_FLIGHT_RESERVE_BLOCKS));
+    }
+    cdc_printf("  this boot: %lu records (%lu dropped), %lu pages written, %lu program / %lu erase failures, "
+               "%lu metadata writes, buffer peak %lu of %lu bytes\n",
+               (unsigned long)st->records, (unsigned long)st->records_dropped, (unsigned long)st->pages_written,
+               (unsigned long)st->program_failures, (unsigned long)st->erase_failures, (unsigned long)st->meta_writes,
+               (unsigned long)st->ring_high_water, (unsigned long)LS_RING_BYTES);
+    cdc_printf("  flash SPI clock %lu kHz\n", (unsigned long)(flash_clock_hz() / 1000u));
+}
+
+void log_print_list(void) {
+    if (ls_state() != LS_READY) { log_print_status(); return; }
+    int n = ls_session_count();
+    if (n == 0) { cdc_printf("No sessions\n"); return; }
+    cdc_printf("   Id  Kind     Size      Length   Started (UTC)     Notes\n");
+    for (int i = 0; i < n; i++) {
+        const ls_session_t *s = ls_session_by_index(i);
+        if (!s) break;
+        char start[24], len[16];
+        format_utc(s->utc_start, start, sizeof start);
+        format_duration(s->duration_s, len, sizeof len);
+        uint32_t kb = s->pages * 2u;
+        cdc_printf("%5lu  %-7s %6lu %s  %7s  %-16s  %s%s%s\n", (unsigned long)s->id,
+                   (s->flags & LS_FLIGHT) ? "flight" : "bench",
+                   (unsigned long)(kb >= 10240u ? kb / 1024u : kb), kb >= 10240u ? "MB" : "kB",
+                   len, start,
+                   (s->flags & LS_KEPT) ? "kept " : "",
+                   (s->id == ls_current_session_id()) ? "recording " : "",
+                   (s->flags & LS_RECOVERED) ? "recovered" : "");
+    }
+    cdc_printf("Bench sessions are recycled automatically when space runs low; kept ones never are.\n");
+}
+
+void log_cmd_delete(uint32_t id) {
+    if (id == ls_current_session_id()) { cdc_printf("Session %lu is being recorded - it can't be deleted now\n", (unsigned long)id); return; }
+    if (!ls_session_by_id(id)) { cdc_printf("No session %lu (see LOG LIST)\n", (unsigned long)id); return; }
+    if (ls_delete(id)) { cdc_printf("Deleted session %lu\n", (unsigned long)id); msc_device_media_changed(); }
+    else cdc_printf("Can't delete now\n");
+}
+
+void log_cmd_delete_unkept(void) {
+    int n = ls_delete_unkept();
+    cdc_printf("Deleted %d session%s that weren't kept\n", n, n == 1 ? "" : "s");
+    if (n) msc_device_media_changed();
+}
+
+void log_cmd_keep(uint32_t id, bool keep) {
+    if (ls_keep(id, keep)) cdc_printf("Session %lu is %s\n", (unsigned long)id, keep ? "kept" : "no longer kept (it can be recycled)");
+    else cdc_printf("No session %lu (see LOG LIST), or not now\n", (unsigned long)id);
+}
+
+void log_cmd_format(bool confirm) {
+    uint64_t now = time_us_64();
+    if (!confirm) {
+        format_asked_us = now;
+        cdc_printf("LOG FORMAT erases the WHOLE flash: every session (%d), kept flights included. It can't be undone.\n"
+                   "Type LOG FORMAT CONFIRM within 15 s to go ahead.\n",
+                   ls_state() == LS_READY ? ls_session_count() : 0);
+        return;
+    }
+    if (!format_asked_us || now - format_asked_us > FORMAT_CONFIRM_US) {
+        cdc_printf("Type LOG FORMAT first, then LOG FORMAT CONFIRM within 15 s\n");
+        return;
+    }
+    format_asked_us = 0;
+    restart_after_format = ls_session_open();
+    if (ls_session_open()) ls_close_session(CLOSE_TIMEOUT_US);
+    if (!ls_format_start()) { cdc_printf("Can't format now\n"); return; }
+    formatting = true;
+    format_printed = -1;
+    msc_device_media_changed();
+    cdc_printf("Log: formatting the flash (about 10-40 s)...\n");
+}
+
+void log_cmd_bustest(void) {
+    uint8_t w[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
+    if (ls_state() != LS_READY) {
+        // Unformatted: make sure the test block holds nothing first.
+        nand_lock();
+        nand_read(LS_TEST_BLOCK * NAND_PAGES_PER_BLOCK, 0, w, 4);
+        nand_unlock();
+        if (w[0] != 0xFF || w[1] != 0xFF || w[2] != 0xFF || w[3] != 0xFF) {
+            cdc_printf("Bus test: block %lu holds data and the flash isn't formatted - LOG FORMAT first\n",
+                       (unsigned long)LS_TEST_BLOCK);
+            return;
+        }
+    }
+    ls_wait_op(100000u);
+    flash_bus_test_t r = flash_bus_test(LS_TEST_BLOCK, NAND_PAGES_PER_BLOCK);
+    cdc_printf("Bus test at %lu kHz on block %lu: %s, %lu bad bytes of %lu; write %lu kB/s, read %lu kB/s\n",
+               (unsigned long)(flash_clock_hz() / 1000u), (unsigned long)LS_TEST_BLOCK,
+               r.ok ? "PASS" : "FAIL", (unsigned long)r.bad_bytes,
+               (unsigned long)(NAND_PAGES_PER_BLOCK * NAND_PAGE_SIZE),
+               (unsigned long)r.write_kbps, (unsigned long)r.read_kbps);
 }
