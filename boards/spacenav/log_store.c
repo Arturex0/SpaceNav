@@ -2,6 +2,7 @@
 // the rules. Single-threaded: everything here runs on the core that calls
 // ls_task(), except ls_session_page() / the session getters, which the USB
 // drive calls from the other core while no destructive operation runs.
+// The flash driver serialises the two cores' bus access itself.
 
 #include "log_store.h"
 #include "crc32.h"
@@ -459,22 +460,14 @@ bool ls_write_record(uint8_t type, const void *payload, uint8_t len, uint64_t ti
 // ---------------------------------------------------------------- flash operations
 
 static bool start_program(uint32_t page, const uint8_t *buf, op_t kind) {
-    if (!nand_try_lock()) return false;
-    if (nand_program_start(page, buf) != NAND_OK) {
-        nand_unlock();
-        return false;
-    }
+    if (nand_program_start(page, buf) != NAND_OK) return false;
     op = kind;
     op_block = (uint16_t)(page / NAND_PAGES_PER_BLOCK);
     return true;
 }
 
 static bool start_erase(uint32_t block, erase_why_t why) {
-    if (!nand_try_lock()) return false;
-    if (nand_erase_start(block) != NAND_OK) {
-        nand_unlock();
-        return false;
-    }
+    if (nand_erase_start(block) != NAND_OK) return false;
     op = OP_ERASE;
     erase_why = why;
     op_block = (uint16_t)block;
@@ -526,7 +519,6 @@ static void complete_op(nand_status_t st) {
         break;
     }
     op = OP_NONE;
-    nand_unlock();
 }
 
 static int find_ahead(uint8_t want) {
@@ -564,8 +556,6 @@ static bool start_meta(void) {
         if (meta_nblocks < 2) return false;
         return start_erase(meta_blocks[meta_active ^ 1], ER_META);
     }
-    if (!nand_try_lock()) return false;
-    nand_unlock();
     build_meta(metabuf);
     meta_dirty = false;
     if (!start_program(meta_blocks[meta_active] * NAND_PAGES_PER_BLOCK + meta_next_page, metabuf, OP_META)) {
@@ -578,10 +568,8 @@ static bool start_meta(void) {
 static bool format_step(void) {
     while (fmt_block < NAND_BLOCK_COUNT) {
         uint32_t b = fmt_block;
-        if (!nand_try_lock()) return false;
         uint8_t mark[2] = { 0, 0 };
         nand_status_t st = nand_read(b * NAND_PAGES_PER_BLOCK, NAND_SPARE_MARK_COL, mark, 2);
-        nand_unlock();
         // FFh: good. B7h B7h: the previous firmware wrote its page header here.
         bool good = st != NAND_FAIL && ((mark[0] == 0xFF && mark[1] == 0xFF) || (mark[0] == 0xB7 && mark[1] == 0xB7));
         if (good) return start_erase(b, ER_FORMAT);

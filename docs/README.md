@@ -47,6 +47,18 @@ There are four firmwares, built from this one repository:
 
 `spacenav ports` tells you which port is which.
 
+## Three kinds of commands: which goes where
+
+| | **`spacenav` commands** | **Console commands** | **Radio commands** |
+|---|---|---|---|
+| What they look like | `spacenav log info FLT00012.BIN`, `spacenav monitor`, `spacenav command ... arm` | `LOG LIST`, `RADIO STATUS`, `CONFIG VEHICLE 2` (upper case) | `ping`, `arm`, `disarm`, `locate on`, `reboot`, ... |
+| Where you type them | Your computer's terminal | A serial terminal (`picocom`, `miniterm`) open on a board's **console** port | `spacenav command <name>` in your terminal, or the buttons in the desktop / iPhone app |
+| What they reach | Programs on your computer; boards on USB through their **link** port | Only the board that terminal is plugged into | The rocket, over LoRa, through a modem or the ground station; signed with your key |
+| Works in flight | Yes (monitoring) | The board is in the rocket: no | Yes, within each command's allowed states |
+| Full list | [spacenav-cli.md](spacenav-cli.md) | [console.md](console.md) | [spacenav-cli.md#spacenav-command](spacenav-cli.md#spacenav-command) (protocol: [protocols.md 1.11](protocols.md#111-commands)) |
+
+So: managing the flight log (`LOG ...`), settings (`CONFIG ...`) and bench tools (`RADIO ...`, `MODE ...`) are console commands, typed with the board on USB. Arming, locating and anything you do with the rocket on the pad or after landing are radio commands. Reading logs on your computer, watching telemetry and sending radio commands are `spacenav` commands.
+
 ## All the tools at a glance
 
 | Tool | What it's for | Guide |

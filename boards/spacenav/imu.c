@@ -53,19 +53,50 @@ bool bno055_is_alive(i2c_inst_t *i2c, uint8_t addr)
     uint8_t reg = BNO055_CHIP_ID_REG;
     uint8_t id  = 0;
 
-    // Write register address
-    int ret = i2c_write_blocking(i2c, addr, &reg, 1, true);
+    // Timeouts: a stuck bus must make this fail, not hang the boot.
+    int ret = i2c_write_timeout_us(i2c, addr, &reg, 1, true, 20000);
     if (ret != 1) {
         return false;
     }
-
-    // Read chip ID
-    ret = i2c_read_blocking(i2c, addr, &id, 1, false);
+    ret = i2c_read_timeout_us(i2c, addr, &id, 1, false, 20000);
     if (ret != 1) {
         return false;
     }
 
     return (id == BNO055_CHIP_ID);
+}
+
+// Frees the bus after the RP2040 was reset in the middle of a transfer.
+// The BNO055 keeps its power (and its place in the transfer), so it can be
+// holding SDA low, waiting for clocks that never come. Up to 16 clocks with
+// SDA released let it finish its byte; then a STOP condition ends the
+// transfer. Standard I2C bus recovery (NXP UM10204, 3.1.16).
+static bool i2c_bus_recover(uint sda, uint scl)
+{
+    gpio_init(sda);
+    gpio_init(scl);
+    gpio_pull_up(sda);
+    gpio_pull_up(scl);
+    gpio_set_dir(sda, GPIO_IN);
+    gpio_set_dir(scl, GPIO_IN);
+    gpio_put(sda, 0);
+    gpio_put(scl, 0);
+    sleep_us(10);
+    bool was_stuck = !gpio_get(sda);
+
+    // Open-drain: drive low by switching to output (value 0), release by
+    // switching back to input (pull-up). 10 us half periods = 50 kHz.
+    for (int i = 0; i < 16 && !gpio_get(sda); i++) {
+        gpio_set_dir(scl, GPIO_OUT); sleep_us(10);
+        gpio_set_dir(scl, GPIO_IN);  sleep_us(10);
+    }
+    // STOP: SDA low -> high while SCL is high.
+    gpio_set_dir(sda, GPIO_OUT); sleep_us(10);
+    gpio_set_dir(scl, GPIO_IN);  sleep_us(10);
+    gpio_set_dir(sda, GPIO_IN);  sleep_us(10);
+
+    if (was_stuck) cdc_printf("I2C: SDA was held low (reset mid-transfer?) - bus %s\n", gpio_get(sda) ? "recovered" : "STILL STUCK");
+    return gpio_get(sda);
 }
 
 
@@ -80,8 +111,7 @@ int imu_init() {
     const uint sda_pin = 4;
     const uint scl_pin = 5;
 
-    gpio_init(sda_pin);
-    gpio_init(scl_pin);
+    i2c_bus_recover(sda_pin, scl_pin);
     gpio_set_function(sda_pin, GPIO_FUNC_I2C);
     gpio_set_function(scl_pin, GPIO_FUNC_I2C);
     gpio_pull_up(sda_pin);
@@ -95,19 +125,19 @@ int imu_init() {
 
     uint8_t imu_addr = 0;
 
-    if (bno055_is_alive(i2c_default, BNO055_I2C_ADDR1)) {
-        imu_addr = BNO055_I2C_ADDR1;
-        cdc_printf("BNO055 found at 0x%02X\n", imu_addr);
+    // Two tries: a BNO055 that was in the middle of restarting itself needs
+    // up to 650 ms before it answers.
+    for (int attempt = 0; attempt < 2 && imu_addr == 0; attempt++) {
+        if (attempt) sleep_ms(700);
+        if (bno055_is_alive(i2c_default, BNO055_I2C_ADDR1)) imu_addr = BNO055_I2C_ADDR1;
+        else if (bno055_is_alive(i2c_default, BNO055_I2C_ADDR2)) imu_addr = BNO055_I2C_ADDR2;
     }
-    else if (bno055_is_alive(i2c_default, BNO055_I2C_ADDR2)) {
-        imu_addr = BNO055_I2C_ADDR2;
-        printf("BNO055 found at 0x%02X\n", imu_addr);
-    }
-    else {
+    if (imu_addr == 0) {
         cdc_printf("BNO055 not responding!\n");
         health_report_fault(FAULT_IMU_0);
         return -1;
     }
+    cdc_printf("BNO055 found at 0x%02X\n", imu_addr);
 
     // Every step below must succeed for the IMU to be considered healthy -
     // a chip that answers the initial ID probe but then refuses to accept

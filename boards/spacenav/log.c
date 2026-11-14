@@ -282,7 +282,11 @@ void log_print_status(void) {
                (unsigned long)st->records, (unsigned long)st->records_dropped, (unsigned long)st->pages_written,
                (unsigned long)st->program_failures, (unsigned long)st->erase_failures, (unsigned long)st->meta_writes,
                (unsigned long)st->ring_high_water, (unsigned long)LS_RING_BYTES);
-    cdc_printf("  flash SPI clock %lu kHz\n", (unsigned long)(flash_clock_hz() / 1000u));
+    uint32_t reads, busy, failed;
+    msc_device_stats(&reads, &busy, &failed);
+    cdc_printf("  flash SPI clock %lu kHz, %lu DMA timeouts; USB drive: %lu sector reads, %lu retried (flash busy), %lu failed\n",
+               (unsigned long)(flash_clock_hz() / 1000u), (unsigned long)flash_dma_timeouts(),
+               (unsigned long)reads, (unsigned long)busy, (unsigned long)failed);
 }
 
 void log_print_list(void) {
@@ -353,9 +357,7 @@ void log_cmd_bustest(void) {
     uint8_t w[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
     if (ls_state() != LS_READY) {
         // Unformatted: make sure the test block holds nothing first.
-        nand_lock();
         nand_read(LS_TEST_BLOCK * NAND_PAGES_PER_BLOCK, 0, w, 4);
-        nand_unlock();
         if (w[0] != 0xFF || w[1] != 0xFF || w[2] != 0xFF || w[3] != 0xFF) {
             cdc_printf("Bus test: block %lu holds data and the flash isn't formatted - LOG FORMAT first\n",
                        (unsigned long)LS_TEST_BLOCK);

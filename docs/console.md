@@ -8,6 +8,8 @@ python -m serial.tools.miniterm /dev/cu.usbmodem14301
 
 [setup.md](setup.md#6-open-a-boards-console) has more options.
 
+**These are console commands:** typed into a serial terminal on the board's console port, and they only reach that board. They're not `spacenav` commands (those run in your computer's terminal, [spacenav-cli.md](spacenav-cli.md)) and not radio commands (sent to the rocket over LoRa with `spacenav command`). The overview is in [README.md](README.md#three-kinds-of-commands-which-goes-where).
+
 Type a command and press Enter. Commands are case-sensitive (upper case) and at most 95 characters long. Unknown input is answered with `Unknown command: ...`.
 
 ## Commands on every board

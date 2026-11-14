@@ -64,6 +64,10 @@ typedef struct {
 } flash_bus_test_t;
 flash_bus_test_t flash_bus_test(uint32_t block, uint32_t pages);
 
+// DMA transfers that didn't finish in time (bytes lost on the bus) and
+// were stopped. Should stay 0.
+uint32_t flash_dma_timeouts(void);
+
 // Raw page read for diagnostics and the USB drive (same as nand_read).
 static inline int flash_read(uint32_t page, uint16_t col, void *buf, uint16_t len) {
     return nand_read(page, col, buf, len) == NAND_FAIL ? -1 : 0;

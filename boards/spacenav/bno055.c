@@ -58,6 +58,12 @@
 
 i2c_inst_t* bno055_i2c_instance = i2c_default;
 
+// Every transfer has a time limit: a BNO055 left mid-transfer by an RP2040
+// reset (it isn't reset with it) can hold the bus, and the plain blocking
+// calls would then wait forever. Generous, because the BNO055 stretches the
+// clock while its own processor is busy.
+#define BNO055_I2C_TIMEOUT_US 20000u
+
 int8_t pico_bus_write(uint8_t dev_addr, uint8_t reg_addr, uint8_t* reg_data, uint8_t wr_len) {
     uint8_t msg[I2C_BUFFER_LEN] = {};
 
@@ -66,8 +72,9 @@ int8_t pico_bus_write(uint8_t dev_addr, uint8_t reg_addr, uint8_t* reg_data, uin
 
     // Write data to register(s) over I2C
 
-    const int num_bytes_read = i2c_write_blocking(bno055_i2c_instance, dev_addr, msg, (wr_len + 1), false);
-    if (num_bytes_read == PICO_ERROR_GENERIC) {
+    if (wr_len + 1u > I2C_BUFFER_LEN) return 1;
+    const int n = i2c_write_timeout_us(bno055_i2c_instance, dev_addr, msg, (size_t)(wr_len + 1), false, BNO055_I2C_TIMEOUT_US);
+    if (n != wr_len + 1) {
         return 1;
     }
 
@@ -76,14 +83,13 @@ int8_t pico_bus_write(uint8_t dev_addr, uint8_t reg_addr, uint8_t* reg_data, uin
 
 int8_t pico_bus_read(uint8_t dev_addr, uint8_t reg_addr, uint8_t* reg_data, uint8_t r_len) {
 
-    const uint8_t reg = reg_addr;
-    const int write_result = i2c_write_blocking(bno055_i2c_instance, dev_addr, &reg_addr, 1, true);
-    if (write_result == PICO_ERROR_GENERIC) {
+    const int write_result = i2c_write_timeout_us(bno055_i2c_instance, dev_addr, &reg_addr, 1, true, BNO055_I2C_TIMEOUT_US);
+    if (write_result != 1) {
         return 1;
     }
 
-    const int read_result = i2c_read_blocking(bno055_i2c_instance, dev_addr, reg_data, r_len, false);
-    if (read_result == PICO_ERROR_GENERIC) {
+    const int read_result = i2c_read_timeout_us(bno055_i2c_instance, dev_addr, reg_data, r_len, false, BNO055_I2C_TIMEOUT_US);
+    if (read_result != r_len) {
         return 1;
     }
 

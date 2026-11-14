@@ -52,10 +52,13 @@ nand_status_t nand_erase_start(uint32_t block);
 // (reported once). NAND_OK when nothing was started.
 nand_status_t nand_poll(void);
 
-// Bus ownership, for the USB drive (core 1) reading while the log (core 0)
-// writes. The log holds it from starting an operation until it completes.
+// Bus ownership between the cores (the USB drive reads on core 1 while the
+// log writes on core 0). Every nand_* call takes it itself, only for its own
+// SPI commands, so it's never held while the chip is busy programming or
+// erasing; a read simply waits for the chip. The lock is recursive: hold it
+// around several calls to keep the other core out (mount scan, bus test).
 void nand_lock(void);
-bool nand_try_lock(void);
+bool nand_lock_timeout_us(uint32_t timeout_us);
 void nand_unlock(void);
 
 #endif

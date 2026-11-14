@@ -12,6 +12,9 @@ Every subcommand has built-in help: `spacenav --help` and `spacenav <subcommand>
 
 **Only one program can use a board's link port at a time.** If you start a second `spacenav` on the same board, it stops with `... is already in use by another program`, and the first one keeps working. To send commands while watching telemetry, type them into [`spacenav monitor --key-file ...`](#sending-commands-from-the-monitor) instead of using a second terminal.
 
+
+**These are `spacenav` commands:** typed into your computer's terminal. `spacenav command` is the one that sends **radio commands** to the rocket. Commands typed into a board's own serial console (`LOG LIST`, `CONFIG ...`) are a different thing: [console.md](console.md). Overview: [README.md](README.md#three-kinds-of-commands-which-goes-where).
+
 ## Choosing a board: `--port` and `--device`
 
 Every subcommand that talks to a board accepts:
@@ -152,7 +155,7 @@ spacenav command --device modem --vehicle 1 --key-file ~/.spacenav/vehicle1.key 
 | `--wait SECONDS` | How long to wait for the rocket's first STATUS (default 15). A command can't be signed before one has been heard. |
 | `--seq-file FILE` | Where the command counter is kept (default `~/.spacenav/uplink_seq`). The rocket ignores commands that aren't newer than the last one it ran, so this file lets the counter keep going up across runs. |
 
-The commands:
+The radio commands:
 
 | Command | Does | Allowed when the rocket is in |
 |---|---|---|

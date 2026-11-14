@@ -24,6 +24,13 @@
 
 static volatile bool msc_enabled = false;
 static volatile bool media_changed = false;
+static volatile uint32_t msc_reads = 0, msc_busy = 0, msc_failed = 0;
+
+#define MSC_BUS_WAIT_US 50000u
+
+void msc_device_stats(uint32_t *reads, uint32_t *busy, uint32_t *failed) {
+    *reads = msc_reads; *busy = msc_busy; *failed = msc_failed;
+}
 
 void msc_device_set_enabled(bool enabled) { msc_enabled = enabled; }
 void msc_device_media_changed(void)       { media_changed = true; }
@@ -232,7 +239,6 @@ int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t *
 }
 
 int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void *buffer, uint32_t bufsize) {
-    (void)lun;
     uint8_t *out = (uint8_t *)buffer;
     refresh_layout();
 
@@ -258,9 +264,22 @@ int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void *buff
             const file_t *f = file_of_cluster(cluster);
             uint32_t phys;
             if (f && ls_session_page(f->s, cluster - f->first_cluster, &phys)) {
-                nand_lock();
-                nand_read(phys, (uint16_t)in_cluster, out, (uint16_t)bufsize);
+                // Never wait on the other core for long: USB must keep
+                // answering. If the flash stays busy, report "not ready,
+                // try again" and the computer retries the read.
+                if (!nand_lock_timeout_us(MSC_BUS_WAIT_US)) {
+                    msc_busy++;
+                    tud_msc_set_sense(lun, SCSI_SENSE_NOT_READY, 0x04, 0x01);   // becoming ready
+                    return -1;
+                }
+                nand_status_t st = nand_read(phys, (uint16_t)in_cluster, out, (uint16_t)bufsize);
                 nand_unlock();
+                if (st == NAND_FAIL) {
+                    msc_failed++;
+                    tud_msc_set_sense(lun, SCSI_SENSE_NOT_READY, 0x04, 0x01);
+                    return -1;
+                }
+                msc_reads++;
             } else {
                 memset(out, 0xFF, bufsize);
             }

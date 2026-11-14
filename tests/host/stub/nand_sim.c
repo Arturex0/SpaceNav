@@ -92,9 +92,9 @@ static bool cut_now(void) {
 
 // ---------------------------------------------------------------- log_nand.h
 
-void nand_lock(void) { if (locked) die("nand_lock while locked (would deadlock)", 0); locked = 1; }
-bool nand_try_lock(void) { if (locked) return false; locked = 1; return true; }
-void nand_unlock(void) { if (!locked) die("nand_unlock while unlocked", 0); locked = 0; }
+void nand_lock(void) { locked++; }   // recursive, like the board's
+bool nand_lock_timeout_us(uint32_t t) { (void)t; locked++; return true; }
+void nand_unlock(void) { if (!locked) die("nand_unlock while unlocked", 0); locked--; }
 
 nand_status_t nand_read(uint32_t page, uint16_t col, void *buf, uint16_t len) {
     if (page >= NAND_PAGE_COUNT || (uint32_t)col + len > PAGE_BYTES) die("read out of range", page);

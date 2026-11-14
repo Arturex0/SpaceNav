@@ -5,6 +5,7 @@
 
 #include "pico/stdlib.h"
 #include "pico/mutex.h"
+#include "hardware/sync.h"
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "hardware/spi.h"
@@ -50,7 +51,10 @@
 static bool initialized = false;
 static uint32_t clock_hz = 0;
 static int dma_tx = -1, dma_rx = -1;
-static mutex_t bus_mutex;
+static recursive_mutex_t bus_mutex;
+static volatile uint32_t dma_timeouts = 0;
+
+#define DMA_TIMEOUT_US 50000u   // 2 kB takes 16 ms even at 1 MHz
 
 static enum { OP_NONE, OP_PROGRAM, OP_ERASE } op = OP_NONE;
 static uint64_t op_deadline_us = 0;
@@ -61,9 +65,11 @@ static inline void cs_low(void)  { gpio_put(FLASH_CS_PIN, 0); }
 static inline void cs_high(void) { gpio_put(FLASH_CS_PIN, 1); }
 
 // Moves `len` bytes with two DMA channels: TX from `tx` (or zeros), RX into
-// `rx` (or discarded), so the SPI FIFOs never stall or overrun.
-static void spi_dma(const uint8_t *tx, uint8_t *rx, size_t len) {
-    static const uint8_t zero = 0;
+// `rx` (or discarded), so the SPI FIFOs never stall or overrun. Never waits
+// forever: if the transfer doesn't finish in time (bytes lost), both
+// channels are stopped, the FIFO drained, and it reports failure.
+static bool spi_dma(const uint8_t *tx, uint8_t *rx, size_t len) {
+    static uint8_t zero = 0;   // in RAM, not flash: DMA reads it every byte
     static uint8_t sink;
 
     dma_channel_config ct = dma_channel_get_default_config((uint)dma_tx);
@@ -83,17 +89,31 @@ static void spi_dma(const uint8_t *tx, uint8_t *rx, size_t len) {
                           &spi_get_hw(FLASH_SPI_PORT)->dr, len, false);
 
     dma_start_channel_mask((1u << dma_tx) | (1u << dma_rx));
-    dma_channel_wait_for_finish_blocking((uint)dma_rx);
+    uint64_t deadline = time_us_64() + DMA_TIMEOUT_US;
+    while (dma_channel_is_busy((uint)dma_rx) || dma_channel_is_busy((uint)dma_tx)) {
+        if (time_us_64() > deadline) {
+            dma_channel_abort((uint)dma_tx);
+            dma_channel_abort((uint)dma_rx);
+            while (spi_is_busy(FLASH_SPI_PORT)) tight_loop_contents();
+            while (spi_is_readable(FLASH_SPI_PORT)) (void)spi_get_hw(FLASH_SPI_PORT)->dr;
+            spi_get_hw(FLASH_SPI_PORT)->icr = SPI_SSPICR_RORIC_BITS;
+            dma_timeouts++;
+            return false;
+        }
+    }
+    return true;
 }
 
-static void spi_out(const uint8_t *data, size_t len) {
-    if (len >= DMA_MIN_BYTES && dma_tx >= 0) spi_dma(data, NULL, len);
-    else spi_write_blocking(FLASH_SPI_PORT, data, len);
+static bool spi_out(const uint8_t *data, size_t len) {
+    if (len >= DMA_MIN_BYTES && dma_tx >= 0) return spi_dma(data, NULL, len);
+    spi_write_blocking(FLASH_SPI_PORT, data, len);
+    return true;
 }
 
-static void spi_in(uint8_t *data, size_t len) {
-    if (len >= DMA_MIN_BYTES && dma_rx >= 0) spi_dma(NULL, data, len);
-    else spi_read_blocking(FLASH_SPI_PORT, 0, data, len);
+static bool spi_in(uint8_t *data, size_t len) {
+    if (len >= DMA_MIN_BYTES && dma_rx >= 0) return spi_dma(NULL, data, len);
+    spi_read_blocking(FLASH_SPI_PORT, 0, data, len);
+    return true;
 }
 
 static void command(const uint8_t *cmd, size_t len) {
@@ -140,14 +160,16 @@ static uint8_t wait_ready(uint32_t timeout_us) {
 
 // ---------------------------------------------------------------- log_nand.h
 
-void nand_lock(void)     { mutex_enter_blocking(&bus_mutex); }
-bool nand_try_lock(void) { return mutex_try_enter(&bus_mutex, NULL); }
-void nand_unlock(void)   { mutex_exit(&bus_mutex); }
+void nand_lock(void)   { recursive_mutex_enter_blocking(&bus_mutex); }
+void nand_unlock(void) { recursive_mutex_exit(&bus_mutex); }
+bool nand_lock_timeout_us(uint32_t timeout_us) {
+    return recursive_mutex_enter_timeout_us(&bus_mutex, timeout_us);
+}
 
-nand_status_t nand_read(uint32_t page, uint16_t col, void *buf, uint16_t len) {
-    if (!initialized || page >= NAND_PAGE_COUNT) return NAND_FAIL;
-    // A program or erase still running (its owner hasn't polled it yet)
-    // has to finish before the data buffer can be reloaded.
+static nand_status_t read_locked(uint32_t page, uint16_t col, void *buf, uint16_t len) {
+    // A program or erase still running has to finish before the data
+    // buffer can be reloaded (its owner polls the result later: reading a
+    // page doesn't clear the fail bits).
     if (op != OP_NONE && (wait_ready(ERASE_TIMEOUT_US) & SR_BUSY)) return NAND_FAIL;
 
     page_command(CMD_PAGE_READ, page);
@@ -157,53 +179,77 @@ nand_status_t nand_read(uint32_t page, uint16_t col, void *buf, uint16_t len) {
     const uint8_t c[4] = { CMD_READ_DATA, (uint8_t)(col >> 8), (uint8_t)col, 0x00 };
     cs_low();
     spi_write_blocking(FLASH_SPI_PORT, c, sizeof c);
-    spi_in((uint8_t *)buf, len);
+    bool ok = spi_in((uint8_t *)buf, len);
     cs_high();
+    if (!ok) return NAND_FAIL;
     return ((sr & SR_ECC_MASK) == SR_ECC_UNCORR) ? NAND_ECC_FAIL : NAND_OK;
+}
+
+nand_status_t nand_read(uint32_t page, uint16_t col, void *buf, uint16_t len) {
+    if (!initialized || page >= NAND_PAGE_COUNT) return NAND_FAIL;
+    nand_lock();
+    nand_status_t st = read_locked(page, col, buf, len);
+    nand_unlock();
+    return st;
 }
 
 nand_status_t nand_program_start(uint32_t page, const uint8_t *data) {
     if (!initialized || page >= NAND_PAGE_COUNT) return NAND_FAIL;
-    if (op != OP_NONE && (wait_ready(ERASE_TIMEOUT_US) & SR_BUSY)) return NAND_FAIL;
-    op = OP_NONE;
-
-    write_enable();
-    const uint8_t c[3] = { CMD_LOAD, 0x00, 0x00 };   // column 0
-    cs_low();
-    spi_write_blocking(FLASH_SPI_PORT, c, sizeof c);
-    spi_out(data, NAND_PAGE_SIZE);
-    cs_high();
-
-    write_enable();
-    page_command(CMD_EXECUTE, page);
-    op = OP_PROGRAM;
-    op_deadline_us = time_us_64() + PROGRAM_TIMEOUT_US;
-    return NAND_OK;
+    nand_lock();
+    nand_status_t st = NAND_FAIL;
+    if (!(op != OP_NONE && (wait_ready(ERASE_TIMEOUT_US) & SR_BUSY))) {
+        op = OP_NONE;
+        write_enable();
+        const uint8_t c[3] = { CMD_LOAD, 0x00, 0x00 };   // column 0
+        cs_low();
+        spi_write_blocking(FLASH_SPI_PORT, c, sizeof c);
+        bool ok = spi_out(data, NAND_PAGE_SIZE);
+        cs_high();
+        if (ok) {
+            write_enable();
+            page_command(CMD_EXECUTE, page);
+            op = OP_PROGRAM;
+            op_deadline_us = time_us_64() + PROGRAM_TIMEOUT_US;
+            st = NAND_OK;
+        }
+    }
+    nand_unlock();
+    return st;
 }
 
 nand_status_t nand_erase_start(uint32_t block) {
     if (!initialized || block >= NAND_BLOCK_COUNT) return NAND_FAIL;
-    if (op != OP_NONE && (wait_ready(ERASE_TIMEOUT_US) & SR_BUSY)) return NAND_FAIL;
-
-    write_enable();
-    page_command(CMD_BLOCK_ERASE, block * NAND_PAGES_PER_BLOCK);
-    op = OP_ERASE;
-    op_deadline_us = time_us_64() + ERASE_TIMEOUT_US;
-    return NAND_OK;
+    nand_lock();
+    nand_status_t st = NAND_FAIL;
+    if (!(op != OP_NONE && (wait_ready(ERASE_TIMEOUT_US) & SR_BUSY))) {
+        write_enable();
+        page_command(CMD_BLOCK_ERASE, block * NAND_PAGES_PER_BLOCK);
+        op = OP_ERASE;
+        op_deadline_us = time_us_64() + ERASE_TIMEOUT_US;
+        st = NAND_OK;
+    }
+    nand_unlock();
+    return st;
 }
 
 nand_status_t nand_poll(void) {
     if (op == OP_NONE) return NAND_OK;
+    nand_lock();
+    nand_status_t st;
     uint8_t sr = flash_read_register(W25N_STATUS_REG);
     if (sr & SR_BUSY) {
-        if (time_us_64() < op_deadline_us) return NAND_BUSY;
+        if (time_us_64() < op_deadline_us) st = NAND_BUSY;
+        else { op = OP_NONE; st = NAND_FAIL; }
+    } else {
+        bool failed = (op == OP_PROGRAM) ? (sr & SR_P_FAIL) : (sr & SR_E_FAIL);
         op = OP_NONE;
-        return NAND_FAIL;
+        st = failed ? NAND_FAIL : NAND_OK;
     }
-    bool failed = (op == OP_PROGRAM) ? (sr & SR_P_FAIL) : (sr & SR_E_FAIL);
-    op = OP_NONE;
-    return failed ? NAND_FAIL : NAND_OK;
+    nand_unlock();
+    return st;
 }
+
+uint32_t flash_dma_timeouts(void) { return dma_timeouts; }
 
 // ---------------------------------------------------------------- bring-up
 
@@ -263,7 +309,7 @@ static void choose_clock(void) {
 void flash_init(void) {
     static bool once = false;
     if (!once) {
-        mutex_init(&bus_mutex);
+        recursive_mutex_init(&bus_mutex);
         dma_tx = dma_claim_unused_channel(true);
         dma_rx = dma_claim_unused_channel(true);
         once = true;

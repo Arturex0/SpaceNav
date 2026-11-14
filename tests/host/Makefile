@@ -31,6 +31,11 @@ LOG_SRCS := test_log_store.c stub/nand_sim.c $(ROOT)/boards/spacenav/log_store.c
             $(ROOT)/common/core/crc32.c $(ROOT)/common/proto/generated/lg_msgs.c
 LOG_INCLUDES := -DNAND_BLOCK_COUNT=64u -Istub -I$(ROOT)/boards/spacenav -I$(ROOT)/common/core -I$(ROOT)/common/proto -I$(ROOT)/common/proto/generated
 
+# test_msc reads the log's USB drive like a computer, on the same simulated NAND.
+MSC_SRCS := test_msc.c stub/nand_sim.c $(ROOT)/boards/spacenav/log_store.c $(ROOT)/boards/spacenav/msc_device.c \
+            $(ROOT)/common/core/crc32.c
+MSC_INCLUDES := -DNAND_BLOCK_COUNT=64u -Istub/msc -Istub -I$(ROOT)/boards/spacenav -I$(ROOT)/common/core
+
 # test_motion simulates the tracker's step planner.
 MOTION_SRCS := test_motion.c $(ROOT)/firmware/tracker/motion_plan.c
 
@@ -53,15 +58,20 @@ $(BUILD)/test_log_store: $(LOG_SRCS) stub/nand_sim.h $(ROOT)/boards/spacenav/log
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(LOG_INCLUDES) -o $@ $(LOG_SRCS)
 
+$(BUILD)/test_msc: $(MSC_SRCS) stub/msc/tusb.h stub/msc/flash_driver.h $(ROOT)/boards/spacenav/log_store.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(MSC_INCLUDES) -o $@ $(MSC_SRCS)
+
 $(BUILD)/test_motion: $(MOTION_SRCS) $(ROOT)/firmware/tracker/motion_plan.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -I$(ROOT)/firmware/tracker -o $@ $(MOTION_SRCS) -lm
 
-run: $(BUILD)/test_proto $(BUILD)/test_radio $(BUILD)/test_baro $(BUILD)/test_log_store $(BUILD)/test_motion
+run: $(BUILD)/test_proto $(BUILD)/test_radio $(BUILD)/test_baro $(BUILD)/test_log_store $(BUILD)/test_msc $(BUILD)/test_motion
 	./$(BUILD)/test_proto
 	./$(BUILD)/test_radio
 	./$(BUILD)/test_baro
 	./$(BUILD)/test_log_store
+	./$(BUILD)/test_msc
 	./$(BUILD)/test_motion
 
 clean:
