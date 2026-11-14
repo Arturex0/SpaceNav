@@ -24,6 +24,7 @@
 #include "pad_reference.h"
 #include "led.h"
 #include "crc32.h"
+#include "crash_report.h"
 #include "log.h"
 #include "health.h"
 #include "status_indicator.h"
@@ -110,6 +111,7 @@ int main() {
     //     sleep_ms(10);
     // }
 
+    crash_report_print();   // why the last reset happened, if it was a crash
     init();
 
     // if(gpio_get(SPACENAV_BUTTON_PIN) == 0 || tud_mounted()){
@@ -219,6 +221,7 @@ int main() {
             pad_reference_task();
             battery_task();
             log_task();
+            crash_report_watch();
             radio_service();
             status_indicator_tick();
             buzzer_chime_tick();
@@ -269,6 +272,7 @@ int main() {
 
         // Buffered log records to the flash (never waits on the chip for long).
         log_task();
+        crash_report_watch();
 
         status_indicator_tick();
         buzzer_chime_tick();

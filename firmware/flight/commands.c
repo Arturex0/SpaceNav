@@ -9,6 +9,7 @@
 #include "baro.h"
 #include "pad_reference.h"
 #include "log.h"
+#include "crash_report.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -198,6 +199,11 @@ void usb_command_handle_line(const char *line) {
         if (strcmp(sub, "FORMAT") == 0) { log_cmd_format(strcmp(arg, "CONFIRM") == 0); return; }
         if (strcmp(sub, "BUSTEST") == 0) { log_cmd_bustest(); return; }
         cdc_printf("LOG [STATUS] | LIST | DELETE <id> | DELETE BENCH | KEEP <id> | UNKEEP <id> | FORMAT | BUSTEST\n");
+        return;
+    }
+
+    if (usb_command_match(line, "CRASH") != NULL) {
+        crash_report_show();
         return;
     }
 

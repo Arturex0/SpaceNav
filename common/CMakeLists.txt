@@ -7,6 +7,7 @@
 # Health/fault tracking, CRC32, debug flags, the event log interface.
 add_library(spacenav_core INTERFACE)
 target_sources(spacenav_core INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/core/crash_report.c
     ${CMAKE_CURRENT_LIST_DIR}/core/crc32.c
     ${CMAKE_CURRENT_LIST_DIR}/core/debug_mode.c
     ${CMAKE_CURRENT_LIST_DIR}/core/health.c
@@ -16,6 +17,7 @@ target_include_directories(spacenav_core INTERFACE ${CMAKE_CURRENT_LIST_DIR}/cor
 target_link_libraries(spacenav_core INTERFACE
     spacenav_usb
     pico_stdlib
+    hardware_watchdog
 )
 
 # event_log_write() that drops everything - for boards with no persistent

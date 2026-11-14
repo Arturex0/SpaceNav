@@ -161,6 +161,18 @@ Log: ready
 
 How it's stored, and why a power cut can't lose more than the last few seconds: [log-tools.md](log-tools.md#the-file-format).
 
+### CRASH: why the last reset happened
+
+`CRASH` shows the crash record from the last reset, if there was one (it's also printed once at boot):
+
+- `LAST RESET: hard fault on core N at pc 0x... (lr 0x...)`: a crash. The addresses can be looked up in the build's `.elf` (`arm-none-eabi-addr2line -e build/firmware/flight/spacenav_flight.elf 0x...`).
+- `LAST RESET: core 1 (USB) stopped for 2 s in stage N`: core 1, which runs USB, stopped, so the console and the USB drive went with it. Core 0 noticed after 2 s, saved where core 1 was, and restarted the board. The stage numbers are in `common/core/crash_report.h` (e.g. 23 = transferring data from the flash).
+- `Last reset: normal`: no crash recorded.
+
+The record survives the reset in watchdog registers, so it doesn't depend on USB working at the time.
+
+If the board was reset in the middle of talking to the IMU, boot prints `I2C: SDA was held low (reset mid-transfer?) - bus recovered`. That's harmless: the BNO055 keeps its power through a reset and can be left holding the bus; the firmware clocks it free before talking to it.
+
 ### MODE: force a flight state (bench testing only)
 
 `MODE CONFIG` / `STANDBY` / `ARMED` / `ASCENT` / `DESCENT` / `RECOVERY`

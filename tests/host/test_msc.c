@@ -23,6 +23,7 @@ static int failures = 0;
 #define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 bool flash_is_initialized(void) { return true; }
+volatile uint32_t crash_core1_beat, crash_core1_stage;   // crash_report.c isn't linked here
 static uint8_t last_sense;
 bool tud_msc_set_sense(uint8_t lun, uint8_t key, uint8_t asc, uint8_t ascq) { (void)lun; (void)asc; (void)ascq; last_sense = key; return true; }
 

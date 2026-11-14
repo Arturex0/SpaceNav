@@ -2,6 +2,8 @@
 
 #include "flash_driver.h"
 #include "cdc_device.h"
+#include "crash_report.h"
+#include "pico.h"
 
 #include "pico/stdlib.h"
 #include "pico/mutex.h"
@@ -69,7 +71,11 @@ static inline void cs_high(void) { gpio_put(FLASH_CS_PIN, 1); }
 // forever: if the transfer doesn't finish in time (bytes lost), both
 // channels are stopped, the FIFO drained, and it reports failure.
 static bool spi_dma(const uint8_t *tx, uint8_t *rx, size_t len) {
-    static uint8_t zero = 0;   // in RAM, not flash: DMA reads it every byte
+    // The zero byte the TX channel sends must be in RAM. Read from flash
+    // (a const), the transfer sometimes never finished when core 1 served
+    // the USB drive: diagnosed 2026-11-14 with crash_report (core 1 stuck
+    // in CRASH_STAGE_NAND_DATA), gone with this in RAM.
+    static uint8_t zero = 0;
     static uint8_t sink;
 
     dma_channel_config ct = dma_channel_get_default_config((uint)dma_tx);
@@ -166,16 +172,23 @@ bool nand_lock_timeout_us(uint32_t timeout_us) {
     return recursive_mutex_enter_timeout_us(&bus_mutex, timeout_us);
 }
 
+// Records the step on core 1 only (for crash_report's stall detector).
+static inline void stage(uint32_t s) { if (get_core_num() == 1) crash_core1_stage = s; }
+
 static nand_status_t read_locked(uint32_t page, uint16_t col, void *buf, uint16_t len) {
     // A program or erase still running has to finish before the data
     // buffer can be reloaded (its owner polls the result later: reading a
     // page doesn't clear the fail bits).
+    stage(CRASH_STAGE_NAND_WAIT);
     if (op != OP_NONE && (wait_ready(ERASE_TIMEOUT_US) & SR_BUSY)) return NAND_FAIL;
 
+    stage(CRASH_STAGE_NAND_CMD);
     page_command(CMD_PAGE_READ, page);
+    stage(CRASH_STAGE_NAND_TRD);
     uint8_t sr = wait_ready(READ_TIMEOUT_US);
     if (sr & SR_BUSY) return NAND_FAIL;
 
+    stage(CRASH_STAGE_NAND_DATA);
     const uint8_t c[4] = { CMD_READ_DATA, (uint8_t)(col >> 8), (uint8_t)col, 0x00 };
     cs_low();
     spi_write_blocking(FLASH_SPI_PORT, c, sizeof c);

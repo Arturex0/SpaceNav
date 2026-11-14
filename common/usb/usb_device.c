@@ -1,6 +1,7 @@
 #include "usb_device.h"
 #include "cdc_device.h"
 #include "usb_command.h"
+#include "crash_report.h"
 
 #include "pico/multicore.h"
 #include "pico/flash.h"
@@ -15,6 +16,8 @@ static void usb_core1_main(void) {
     tud_init(0);
 
     while (true) {
+        crash_core1_beat++;
+        crash_core1_stage = CRASH_STAGE_LOOP;
         tud_task();
         cdc_io_task();
     }
@@ -29,8 +32,5 @@ void usb_device_start(void) {
     // depend on it.
     cdc_io_init();
     usb_command_init();
-    // 8 kB rather than the SDK's default 2 kB: core 1 also serves the USB
-    // drive (MSC), whose callbacks read the flight log's flash.
-    static uint32_t core1_stack[2048];
-    multicore_launch_core1_with_stack(usb_core1_main, core1_stack, sizeof core1_stack);
+    multicore_launch_core1(usb_core1_main);
 }

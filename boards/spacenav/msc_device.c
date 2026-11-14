@@ -17,6 +17,7 @@
 #include "log_store.h"
 #include "flash_driver.h"
 #include "tusb.h"
+#include "crash_report.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -239,6 +240,7 @@ int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t *
 }
 
 int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void *buffer, uint32_t bufsize) {
+    crash_core1_stage = CRASH_STAGE_MSC_READ;
     uint8_t *out = (uint8_t *)buffer;
     refresh_layout();
 
@@ -267,11 +269,13 @@ int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void *buff
                 // Never wait on the other core for long: USB must keep
                 // answering. If the flash stays busy, report "not ready,
                 // try again" and the computer retries the read.
+                crash_core1_stage = CRASH_STAGE_MSC_LOCK;
                 if (!nand_lock_timeout_us(MSC_BUS_WAIT_US)) {
                     msc_busy++;
                     tud_msc_set_sense(lun, SCSI_SENSE_NOT_READY, 0x04, 0x01);   // becoming ready
                     return -1;
                 }
+                crash_core1_stage = CRASH_STAGE_MSC_FLASH;
                 nand_status_t st = nand_read(phys, (uint16_t)in_cluster, out, (uint16_t)bufsize);
                 nand_unlock();
                 if (st == NAND_FAIL) {
