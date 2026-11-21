@@ -111,6 +111,8 @@ This copies the repository to `/opt/spacenav/src` (without build output, virtual
 
 Pass a different SSH host as the argument if needed, e.g. `tools/gs_sync.sh arturex@192.168.4.1` in the field.
 
+**No internet needed for code updates.** The station runs straight from the copied code, so the update works from SpaceNav-GS (which has no internet): join it with your Mac, run `tools/gs_sync.sh arturex@192.168.4.1`, then switch back. It prints "code updated … no pip needed". Only when `ground/pyproject.toml` changes (new Python dependencies) does the Pi need internet once, over Ethernet; the script says so if that's the case.
+
 Once the repository is committed and on GitHub, the Pi can use `git clone` and `git pull` instead.
 
 ## What was set up, and why
