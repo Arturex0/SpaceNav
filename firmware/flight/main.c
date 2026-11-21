@@ -7,6 +7,7 @@
 #include "mode_manager.h"
 #include "gnss.h"
 #include "main.h"
+#include "camera.h"
 #include "cdc_device.h"
 #include "usb_command.h"
 #include "usb_device.h"
@@ -95,6 +96,10 @@ static void radio_service(void) {
 
 
 int main() {
+
+    // Camera control pin low (camera off) before anything else - the
+    // board init below only runs ~2 s after power-up.
+    camera_init();
 
     // First, before anything prints - starting USB enumeration this early
     // costs nothing and means the device is ready to produce visible

@@ -39,7 +39,7 @@ from .proto import radio_msgs as rl
 
 DEFAULT_SEQ_FILE = Path.home() / ".spacenav" / "uplink_seq"
 
-COMMAND_HELP = ("ping | status | id | arm | disarm | locate on|off | beacon SECONDS | "
+COMMAND_HELP = ("ping | status | id | arm | disarm | locate on|off | camera on|off | beacon SECONDS | "
                 "radio flight|beacon DBM | reset gnss|imu|radio | save-config | reboot")
 
 
@@ -93,6 +93,8 @@ def parse_command(words: list[str]) -> tuple[int, bytes] | str:
             return simple[name], b""
         if name == "locate" and rest in (["on"], ["off"]):
             return C.LOCATE_BUZZER, rl.ArgsOnOff(on=1 if rest[0] == "on" else 0).encode()
+        if name == "camera" and rest in (["on"], ["off"]):
+            return C.CAMERA, rl.ArgsOnOff(on=1 if rest[0] == "on" else 0).encode()
         if name == "beacon" and len(rest) == 1:
             return C.SET_BEACON_INTERVAL, rl.ArgsSetBeaconInterval(seconds=int(rest[0])).encode()
         if name == "radio" and len(rest) == 2:

@@ -40,7 +40,7 @@ class CommandsPanel(QWidget):
         buttons = [
             ("Ping", ["ping"]), ("Request status", ["status"]), ("Request ID", ["id"]),
             ("Locate on", ["locate", "on"]), ("Locate off", ["locate", "off"]), ("Save config", ["save-config"]),
-            ("Disarm", ["disarm"]),
+            ("Camera on", ["camera", "on"]), ("Camera off", ["camera", "off"]), ("Disarm", ["disarm"]),
         ]
         for i, (label, words) in enumerate(buttons):
             b = QPushButton(label)
@@ -50,14 +50,14 @@ class CommandsPanel(QWidget):
         restart = QPushButton("Restart vehicle…")
         restart.setToolTip("Restarts the flight computer by radio - only accepted in STANDBY")
         restart.clicked.connect(self._confirm_restart)
-        grid.addWidget(restart, 2, 2)
+        grid.addWidget(restart, 3, 2)
 
         self.arm_button = QPushButton("ARM…")
         self.arm_button.setStyleSheet("font-weight: bold; color: #c62828;")
         self.arm_button.clicked.connect(self._confirm_arm)
-        grid.addWidget(self.arm_button, 2, 1)
+        grid.addWidget(self.arm_button, 3, 1)
 
-        row = 3
+        row = 4
         self.sensor = QComboBox()
         self.sensor.addItems(["gnss", "radio", "imu", "baro"])
         reset = QPushButton("Reset sensor")

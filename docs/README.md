@@ -97,4 +97,3 @@ So: managing the flight log (`LOG ...`), settings (`CONFIG ...`) and bench tools
 - **No low-battery warning yet.** The battery voltage is measured and sent, but nothing acts on it: there's no fault for a low battery, and the recovery beacon doesn't slow down to save power.
 - **Attitude isn't sent yet.** The BNO055 runs in raw-sensor mode on purpose: its built-in fusion wasn't designed for rocket flight. The attitude fields stay at "unknown" (all zeros) until an onboard filter, such as a Kalman filter, exists.
 - **No automatic launch, apogee or landing detection yet.** Flight states change only when you arm or disarm over the radio, or force them with the bench-only `MODE` console command.
-- **No camera control yet.** The CAMERA command always answers FAILED.

@@ -52,6 +52,12 @@ struct ControlView: View {
 
     private var vid: Int { vehicleId ?? session.vehicles.keys.min() ?? 1 }
 
+    /// From the newest STATUS (sys_flags CAMERA_ON); nil before one arrives.
+    private var cameraOn: Bool? {
+        (session.vehicles[vid]?.latest["status"]?.message as? Radio.StatusMsg)
+            .map { Radio.SysFlags($0.sysFlags).contains(.CAMERA_ON) }
+    }
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             List {
@@ -101,6 +107,21 @@ struct ControlView: View {
                         CommandTile(label: t.label, icon: t.icon, busy: busy.contains(t.label)) { send(t.label, t.words) }
                     }
                 }
+                HStack(spacing: 10) {
+                    CommandTile(label: "Camera on", icon: "video.fill", tint: cameraOn == true ? .green : .accentColor,
+                                busy: busy.contains("Camera on"), wide: true) {
+                        send("Camera on", ["camera", "on"], success: "Vehicle \(vid)'s camera is on")
+                    }
+                    CommandTile(label: "Camera off", icon: "video.slash", busy: busy.contains("Camera off"), wide: true) {
+                        send("Camera off", ["camera", "off"], success: "Vehicle \(vid)'s camera is off")
+                    }
+                }
+                // Always shown (no layout jump): the camera state from the rocket's last STATUS.
+                Label(cameraOn.map { $0 ? "Camera recording (GPIO9 high)" : "Camera off" } ?? "Camera: no STATUS yet",
+                      systemImage: cameraOn == true ? "record.circle" : "circle")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(cameraOn == true ? Color.red : Color.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 CommandTile(label: "Restart vehicle…", icon: "arrow.counterclockwise", tint: .red,
                             busy: busy.contains("Restart vehicle"), wide: true) {
                     confirm = Confirmation(title: "Restart the flight computer?",

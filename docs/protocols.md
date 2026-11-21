@@ -291,7 +291,7 @@ The vehicle always talks first. The ground only transmits right after hearing th
 | 0x20 | SET_RADIO | `profile` u8, `tx_power_dbm` i8 | STANDBY, RECOVERY | OK, then the switch per 1.9 |
 | 0x21 | SET_BEACON_INTERVAL | `seconds` u16 | RECOVERY | - |
 | 0x22 | LOCATE_BUZZER | `on` u8 | STANDBY, RECOVERY | - |
-| 0x23 | CAMERA | `on` u8 | STANDBY | - |
+| 0x23 | CAMERA | `on` u8 | STANDBY, ARMED, RECOVERY | - |
 | 0x30 | RESET_SENSOR | `sensor` u8 (0 GNSS, 1 IMU, 2 RADIO, 3 BARO) | STANDBY | - |
 | 0x31 | GET_CONFIG | `key` u16 | STANDBY | `value` (≤ 8 B) |
 | 0x32 | SET_CONFIG | `key` u16, `value` (≤ 8 B) | STANDBY | - (staged in RAM) |
@@ -561,7 +561,7 @@ Behaviour decided while implementing:
 - **Battery** is measured through the divider on GPIO 28 (`boards/spacenav/battery.c`), filtered over ~40 ms, and sent as `0` (unknown) below 1 V, i.e. no battery connected. The beacon doesn't slow down on low battery yet.
 - **Fields with no data source yet** send their "unknown" value: vertical speed (waits for the navigation filter), attitude quaternion (the BNO055 deliberately runs in raw AMG mode - its built-in fusion wasn't designed for rocket flight - so attitude waits for an onboard filter, e.g. a Kalman filter). The axial acceleration assumes the IMU's z axis is along the airframe. SUMMARY's peak acceleration and `apogee` (the highest `baro_alt` since arming) are sampled at 10 Hz - a placeholder until flight logic tracks them at the sensor rate.
 - **Launch / apogee / landing detection doesn't exist yet.** Flight states change only by command (ARM / DISARM) or the bench-only console `MODE` command, which bypasses every check. The schedule, events, profile switch and recovery beacon all follow whatever the state is.
-- **CAMERA** always answers FAILED - there is no camera control on the board yet.
+- **CAMERA** drives GPIO9 on the flight computer: high = on, low = off. The pin is driven low first thing at power-up, so the camera is off after every reset. STATUS reports it in `sys_flags` bit 2 (`CAMERA_ON`).
 - **`TELEM OFF`** on the flight console stops all transmission - for bench work without an antenna.
 - **Leaving recovery** switches the radio back to FLIGHT as soon as the radio is free - it's usually asleep or in an RX window at the moment the mode changes - and nothing is transmitted on the old profile in between.
 - **Ground retries** follow the vehicle's measured frame spacing (about 1.5 × spacing + 0.8 s per attempt, 1.5-15 s), up to 4 attempts.

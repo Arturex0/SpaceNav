@@ -16,6 +16,10 @@ class ParseCommand(unittest.TestCase):
     def test_with_arguments(self):
         self.assertEqual(parse_command(["locate", "on"]),
                          (rl.Command.LOCATE_BUZZER, rl.ArgsOnOff(on=1).encode()))
+        self.assertEqual(parse_command(["camera", "on"]),
+                         (rl.Command.CAMERA, rl.ArgsOnOff(on=1).encode()))
+        self.assertEqual(parse_command(["CAMERA", "off"]),
+                         (rl.Command.CAMERA, rl.ArgsOnOff(on=0).encode()))
         self.assertEqual(parse_command(["radio", "beacon", "14"]),
                          (rl.Command.SET_RADIO, rl.ArgsSetRadio(profile=rl.Profile.BEACON, tx_power_dbm=14).encode()))
         self.assertEqual(parse_command(["reset", "gnss"]),

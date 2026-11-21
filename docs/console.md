@@ -161,6 +161,10 @@ Log: ready
 
 How it's stored, and why a power cut can't lose more than the last few seconds: [log-tools.md](log-tools.md#the-file-format).
 
+### CAMERA: the camera output
+
+`CAMERA ON` / `CAMERA OFF` switches the camera control pin (GPIO9: high = on, low = off), the same as the `camera on|off` radio command; `CAMERA` alone shows the state. The pin is low (camera off) from power-up.
+
 ### CRASH: why the last reset happened
 
 `CRASH` shows the crash record from the last reset, if there was one (it's also printed once at boot):

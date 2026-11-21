@@ -1,3 +1,4 @@
+#include "camera.h"
 #include "telemetry.h"
 #include "fc_config.h"
 #include "radio.h"
@@ -229,6 +230,7 @@ static int build_status(uint8_t *out, size_t cap) {
     m.log_free_pct = log_free_pct();
     m.sys_flags = (uint8_t)((log_is_active() ? RL_SYS_FLAGS_LOGGING : 0) |
                             (!health_has_critical_fault() ? RL_SYS_FLAGS_ARM_READY : 0) |
+                            (camera_is_on() ? RL_SYS_FLAGS_CAMERA_ON : 0) |
                             (unix_time_at_boot != 0 ? RL_SYS_FLAGS_GPS_TIME_VALID : 0));
     m.session_nonce = nonce;
     m.unix_time_at_boot = unix_time_at_boot;

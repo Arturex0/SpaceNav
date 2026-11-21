@@ -9,6 +9,7 @@ target_sources(spacenav_board INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/bno055_support.c
     ${CMAKE_CURRENT_LIST_DIR}/buzzer.c
     ${CMAKE_CURRENT_LIST_DIR}/buzzer_chimes.c
+    ${CMAKE_CURRENT_LIST_DIR}/camera.c
     ${CMAKE_CURRENT_LIST_DIR}/event_log_flash.c
     ${CMAKE_CURRENT_LIST_DIR}/flash_driver.c
     ${CMAKE_CURRENT_LIST_DIR}/gnss.c

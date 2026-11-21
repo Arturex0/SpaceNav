@@ -1,3 +1,4 @@
+#include "camera.h"
 #include "usb_command.h"
 #include "sensor_reset.h"
 #include "radio_test.h"
@@ -199,6 +200,19 @@ void usb_command_handle_line(const char *line) {
         if (strcmp(sub, "FORMAT") == 0) { log_cmd_format(strcmp(arg, "CONFIRM") == 0); return; }
         if (strcmp(sub, "BUSTEST") == 0) { log_cmd_bustest(); return; }
         cdc_printf("LOG [STATUS] | LIST | DELETE <id> | DELETE BENCH | KEEP <id> | UNKEEP <id> | FORMAT | BUSTEST\n");
+        return;
+    }
+
+    if ((rest = usb_command_match(line, "CAMERA")) != NULL) {
+        char arg[CMD_TOKEN_MAX];
+        next_word(rest, arg, sizeof(arg));
+        if (strcmp(arg, "ON") == 0) camera_set(true);
+        else if (strcmp(arg, "OFF") == 0) camera_set(false);
+        else if (arg[0] != '\0' && strcmp(arg, "STATUS") != 0) {
+            cdc_printf("CAMERA ON | OFF | STATUS\n");
+            return;
+        }
+        cdc_printf("Camera: %s (GPIO%d %s)\n", camera_is_on() ? "ON" : "OFF", CAMERA_PIN, camera_is_on() ? "high" : "low");
         return;
     }
 

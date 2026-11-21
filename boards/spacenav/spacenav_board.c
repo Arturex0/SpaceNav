@@ -1,4 +1,5 @@
 #include "spacenav_board.h"
+#include "camera.h"
 #include "health.h"
 #include "cdc_device.h"
 #include "led.h"
@@ -30,6 +31,11 @@ void spacenav_board_init(void) {
 
     // Must be first - every POST check below reports into this.
     health_init();
+
+    // Camera off. The flight firmware already did this first thing in
+    // main(); this covers the handheld (same board). Only the first call
+    // touches the pin.
+    camera_init();
 
     // Initialize the button
     gpio_init(SPACENAV_BUTTON_PIN);

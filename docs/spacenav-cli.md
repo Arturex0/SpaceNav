@@ -165,6 +165,7 @@ The radio commands:
 | `arm` | Arms the rocket, in two steps: request, then confirm with a one-time token. Refused if a critical fault is active. | STANDBY |
 | `disarm` | Back to STANDBY | ARMED |
 | `locate on` / `locate off` | Beeps the buzzer once a second, to find the rocket | STANDBY, RECOVERY |
+| `camera on` / `camera off` | Switches the camera: GPIO9 high = on, low = off. Off at every power-up. STATUS frames report it (`CAMERA_ON` flag). | STANDBY, ARMED, RECOVERY |
 | `beacon SECONDS` | Changes the recovery beacon interval (1–3600 s) until reboot | RECOVERY |
 | `radio flight DBM` / `radio beacon DBM` | Switches the radio profile and transmit power (2–20 dBm). The rocket announces it, the modem follows, and if your next command doesn't arrive within 10 s the rocket switches back by itself. | STANDBY, RECOVERY |
 | `reset gnss` / `reset radio` / `reset imu` | Hardware-resets a sensor (`imu` isn't wired to a reset pin yet, so it answers FAILED) | STANDBY |

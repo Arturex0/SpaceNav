@@ -8,6 +8,7 @@
 #include "rl_msgs.h"
 #include "health.h"
 #include "buzzer.h"
+#include "camera.h"
 #include "device_link.h"
 #include "status_indicator.h"
 #include "cdc_device.h"
@@ -38,7 +39,7 @@ static const struct {
     { RL_COMMAND_SET_RADIO,           M(STANDBY_MODE) | M(RECOVERY_MODE) },
     { RL_COMMAND_SET_BEACON_INTERVAL, M(RECOVERY_MODE) },
     { RL_COMMAND_LOCATE_BUZZER,       M(STANDBY_MODE) | M(RECOVERY_MODE) },
-    { RL_COMMAND_CAMERA,              M(STANDBY_MODE) },
+    { RL_COMMAND_CAMERA,              M(STANDBY_MODE) | M(ARMED_MODE) | M(RECOVERY_MODE) },
     { RL_COMMAND_RESET_SENSOR,        M(STANDBY_MODE) },
     { RL_COMMAND_GET_CONFIG,          M(STANDBY_MODE) },
     { RL_COMMAND_SET_CONFIG,          M(STANDBY_MODE) },
@@ -177,9 +178,16 @@ static exec_result_t execute(uint8_t command, const uint8_t *args, uint8_t args_
             break;
         }
 
-        case RL_COMMAND_CAMERA:
-            r.result = RL_ACK_RESULT_FAILED; // no camera control on this board yet
+        case RL_COMMAND_CAMERA: {
+            rl_args_on_off_t a;
+            if (!rl_args_on_off_decode(&a, args, args_len)) {
+                r.result = RL_ACK_RESULT_BAD_ARGS;
+            } else {
+                camera_set(a.on != 0);
+                cdc_printf("Camera %s (radio command)\n", a.on ? "ON" : "OFF");
+            }
             break;
+        }
 
         case RL_COMMAND_RESET_SENSOR: {
             rl_args_reset_sensor_t a;

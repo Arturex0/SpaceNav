@@ -199,6 +199,7 @@ The command buttons are greyed out, with the reason shown above them, when comma
 | Request status | `status` | The rocket sends a STATUS frame right away |
 | Request ID | `id` | The rocket sends its callsign and firmware version |
 | Locate on / off | `locate on` / `locate off` | The locator buzzer, for finding the rocket after landing |
+| Camera on / off | `camera on` / `camera off` | The camera (GPIO9 on the flight computer). The Vehicle panel's Flags show `CAMERA_ON` while it's on. |
 | Save config | `save-config` | Saves the staged configuration to the rocket's flash |
 | Disarm | `disarm` | Back to STANDBY |
 | Restart vehicle… | `reboot` | Asks for confirmation. Restarts the flight computer about 2.5 s after it acknowledges (its log is saved first). **STANDBY only**: armed, in flight or recovering, it's refused. |
