@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceNav Flight Viewer</title>
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/three.module.min.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app" class="no-log layout-split">
+
+  <!-- ============================================================ top bar -->
+  <header class="topbar">
+    <button class="brand" data-cmd="library" title="Log library (⌘L)">
+      <img src="img/logo.svg" alt="" class="brand-mark">
+      <span class="brand-name">SpaceNav <b>Flight Viewer</b></span>
+    </button>
+    <div class="file-chip" id="fileChip">
+      <span class="file-kind" id="fileKind">FLT</span>
+      <span class="file-name" id="fileName">No log open</span>
+      <span class="file-meta" id="fileMeta"></span>
+    </div>
+    <div class="topbar-center">
+      <div class="seg" id="layoutSeg" role="tablist">
+        <button data-layout="split" class="on" title="3D and charts (⌘1)"><i data-icon="split"></i><span>Split</span></button>
+        <button data-layout="3d" title="3D only (⌘2)"><i data-icon="cube"></i><span>3D</span></button>
+        <button data-layout="charts" title="Charts only (⌘3)"><i data-icon="chart"></i><span>Charts</span></button>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn ghost" data-cmd="open" title="Open a log (⌘O)"><i data-icon="folder"></i><span>Open</span></button>
+      <button class="btn ghost needs-log" data-cmd="export" title="Trim / export (⌘E)"><i data-icon="scissors"></i><span>Trim &amp; Export</span></button>
+      <button class="btn icon ghost" data-cmd="settings" title="Settings (⌘,)"><i data-icon="gear"></i></button>
+    </div>
+  </header>
+
+  <!-- ============================================================ workspace -->
+  <main class="workspace">
+    <section class="stage" id="stage">
+      <div class="viewport" id="viewport">
+        <canvas id="scene"></canvas>
+        <div class="labels" id="labels"></div>
+
+        <!-- HUD -->
+        <div class="hud hud-tl">
+          <div class="mission-clock">
+            <div class="clock-label" id="clockLabel">MISSION TIME</div>
+            <div class="clock" id="clock">T+ 00:00.00</div>
+            <div class="clock-sub" id="clockSub">—</div>
+          </div>
+          <div class="phase-badge" id="phaseBadge"><span class="dot"></span><span id="phaseName">PAD</span></div>
+        </div>
+
+        <div class="hud hud-tr">
+          <div class="seg seg-sm cam-seg" id="camSeg">
+            <button data-cam="orbit" class="on" title="Orbit around the rocket (C)">Orbit</button>
+            <button data-cam="chase" title="Chase camera behind the rocket">Chase</button>
+            <button data-cam="ground" title="Tracking camera on the ground near the pad">Ground</button>
+            <button data-cam="top" title="Top-down map view">Top</button>
+            <button data-cam="onboard" title="Onboard camera looking aft">Onboard</button>
+          </div>
+          <div class="hud-tools">
+            <button class="btn icon glass" id="layersBtn" title="Layers"><i data-icon="layers"></i></button>
+            <button class="btn icon glass" data-cmd="snapshot" title="Save image (⌘⇧S)"><i data-icon="camera"></i></button>
+            <button class="btn icon glass" data-cmd="fullscreen-3d" title="Maximise 3D"><i data-icon="expand"></i></button>
+          </div>
+          <div class="popover layers-pop" id="layersPop">
+            <div class="pop-title">Scene</div>
+            <label class="tog"><input type="checkbox" data-layer="map" checked><span>Satellite map</span></label>
+            <label class="tog"><input type="checkbox" data-layer="terrain" checked><span>Terrain relief</span></label>
+            <label class="tog"><input type="checkbox" data-layer="rings" checked><span>Range rings</span></label>
+            <label class="tog"><input type="checkbox" data-layer="path" checked><span>Flight path</span></label>
+            <label class="tog"><input type="checkbox" data-layer="future" checked><span>Path ahead (ghost)</span></label>
+            <label class="tog"><input type="checkbox" data-layer="shadow" checked><span>Ground track</span></label>
+            <label class="tog"><input type="checkbox" data-layer="drop" checked><span>Altitude line</span></label>
+            <label class="tog"><input type="checkbox" data-layer="velocity"><span>Velocity vector</span></label>
+            <label class="tog"><input type="checkbox" data-layer="markers" checked><span>Event markers</span></label>
+            <label class="tog"><input type="checkbox" data-layer="smoke" checked><span>Exhaust &amp; smoke</span></label>
+            <label class="tog"><input type="checkbox" data-layer="axes"><span>Body axes</span></label>
+            <div class="pop-title">Colour path by</div>
+            <div class="seg seg-sm wrap" id="colorSeg">
+              <button data-color="phase" class="on">Phase</button>
+              <button data-color="speed">Speed</button>
+              <button data-color="alt">Altitude</button>
+              <button data-color="accel">Accel</button>
+              <button data-color="mach">Mach</button>
+            </div>
+            <div class="pop-title">Rocket size</div>
+            <div class="seg seg-sm" id="scaleSeg">
+              <button data-scale="auto" class="on">Visible</button>
+              <button data-scale="real">True scale</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud hud-bl" id="hudStrip">
+          <div class="metric big"><label>Altitude</label><div><b id="hAlt">0</b><u id="hAltU">m</u></div><small id="hAltSub">AGL</small></div>
+          <div class="metric"><label>Speed</label><div><b id="hSpd">0</b><u id="hSpdU">m/s</u></div><small id="hSpdSub">Mach 0.00</small></div>
+          <div class="metric"><label>Vertical</label><div><b id="hVz">0</b><u id="hVzU">m/s</u></div><small id="hVzSub">↑</small></div>
+          <div class="metric"><label>Accel</label><div><b id="hAcc">0.0</b><u>g</u></div><small id="hAccSub">axial</small></div>
+        </div>
+
+        <div class="hud hud-br">
+          <div class="attitude glass-card" id="attitude">
+            <canvas id="adi" width="200" height="200"></canvas>
+            <div class="att-read">
+              <div><label>Tilt</label><b id="aTilt">0°</b></div>
+              <div><label>Heading</label><b id="aHdg">—</b></div>
+              <div><label>Roll</label><b id="aRoll">0 rps</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="scene-note" id="sceneNote"></div>
+      </div>
+
+      <div class="resizer" id="resizer" title="Drag to resize"><span></span></div>
+
+      <div class="charts-dock" id="chartsDock">
+        <div class="charts-head">
+          <div class="charts-title"><i data-icon="chart"></i><span>Telemetry</span><em id="chartRange"></em></div>
+          <div class="charts-actions">
+            <div class="seg seg-sm" id="zoomSeg">
+              <button data-zoom="flight" title="Zoom to the flight (⌘F)">Flight</button>
+              <button data-zoom="ascent" title="Launch to apogee">Ascent</button>
+              <button data-zoom="all" title="The whole log (⌘0)">All</button>
+            </div>
+            <button class="btn sm ghost" id="addChartBtn"><i data-icon="plus"></i><span>Charts</span></button>
+          </div>
+          <div class="popover chart-pop" id="chartPop"></div>
+        </div>
+        <div class="charts" id="charts"></div>
+      </div>
+    </section>
+
+    <!-- sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <nav class="tabs" id="sideTabs">
+        <button data-tab="live" class="on">Live</button>
+        <button data-tab="summary">Summary</button>
+        <button data-tab="events">Events</button>
+        <button data-tab="info">Log</button>
+      </nav>
+      <div class="tab-body" id="tab-live"></div>
+      <div class="tab-body hidden" id="tab-summary"></div>
+      <div class="tab-body hidden" id="tab-events"></div>
+      <div class="tab-body hidden" id="tab-info"></div>
+    </aside>
+  </main>
+
+  <!-- ============================================================ timeline -->
+  <footer class="dock" id="dock">
+    <div class="transport">
+      <div class="transport-left">
+        <button class="btn icon round" data-cmd="goto-start" title="Start of view (Home)"><i data-icon="skip-back"></i></button>
+        <button class="btn icon round" data-cmd="prev-event" title="Previous event ([)"><i data-icon="prev"></i></button>
+        <button class="btn icon round play" id="playBtn" data-cmd="play-toggle" title="Play / pause (Space)"><i data-icon="play"></i></button>
+        <button class="btn icon round" data-cmd="next-event" title="Next event (])"><i data-icon="next"></i></button>
+        <button class="btn icon round" data-cmd="goto-end" title="End of view (End)"><i data-icon="skip-fwd"></i></button>
+        <div class="speed" id="speedSeg" title="Playback speed (- / +)"></div>
+        <button class="btn icon sm ghost" id="loopBtn" title="Loop the view (Shift+L)"><i data-icon="loop"></i></button>
+      </div>
+      <div class="transport-center">
+        <span class="tl-time" id="tlTime">T+ 0.00 s</span>
+        <span class="tl-sep">·</span>
+        <span class="tl-boot" id="tlBoot">boot 0.000 s</span>
+        <span class="tl-sep">·</span>
+        <span class="tl-utc" id="tlUtc">—</span>
+      </div>
+      <div class="transport-right">
+        <button class="btn sm ghost" id="trimBtn" title="Mark a range on the timeline to trim (T)"><i data-icon="scissors"></i><span>Trim range</span></button>
+        <div class="trim-tools hidden" id="trimTools">
+          <span class="trim-read" id="trimRead"></span>
+          <button class="btn sm ghost" id="trimPreset">Flight only</button>
+          <button class="btn sm primary" data-cmd="export"><i data-icon="download"></i><span>Export…</span></button>
+          <button class="btn sm ghost" id="trimCancel">Done</button>
+        </div>
+      </div>
+    </div>
+    <div class="overview" id="overview">
+      <canvas id="overviewCanvas"></canvas>
+    </div>
+  </footer>
+
+  <!-- ============================================================ library -->
+  <section class="library" id="library">
+    <div class="lib-bg"></div>
+    <div class="lib-inner">
+      <div class="lib-hero">
+        <img src="img/logo.svg" alt="" class="lib-logo">
+        <div>
+          <h1>Flight logs</h1>
+          <p>Open a log from the flight computer to replay the flight in 3D, inspect every sensor and trim it.</p>
+        </div>
+        <div class="lib-actions">
+          <button class="btn primary lg" data-cmd="open"><i data-icon="folder"></i><span>Open log…</span></button>
+          <button class="btn ghost lg" id="addFolderBtn"><i data-icon="plus"></i><span>Add folder</span></button>
+          <button class="btn ghost lg hidden" id="libBack"><i data-icon="back"></i><span>Back to flight</span></button>
+        </div>
+      </div>
+      <div class="lib-bar">
+        <div class="lib-dirs" id="libDirs"></div>
+        <div class="lib-search"><i data-icon="search"></i><input id="libSearch" placeholder="Filter logs" spellcheck="false"></div>
+      </div>
+      <div class="lib-grid" id="libGrid"></div>
+      <div class="drop-hint"><i data-icon="download"></i>Drop a <b>.BIN</b> or <b>.TXT</b> log anywhere to open it</div>
+    </div>
+  </section>
+
+  <!-- overlays -->
+  <div class="drop-overlay" id="dropOverlay"><div><i data-icon="download"></i><b>Drop to open the log</b></div></div>
+  <div class="loading" id="loading">
+    <div class="load-card">
+      <div class="load-orbit"><span></span><span></span><img src="img/logo.svg" alt=""></div>
+      <div class="load-title" id="loadTitle">Opening log</div>
+      <div class="load-stage" id="loadStage">Reading file</div>
+      <div class="load-bar"><span id="loadBar"></span></div>
+      <ol class="load-steps" id="loadSteps">
+        <li data-step="read">Decode records</li>
+        <li data-step="fetch">Transfer</li>
+        <li data-step="analyse">Fuse trajectory &amp; attitude</li>
+        <li data-step="scene">Build scene</li>
+      </ol>
+    </div>
+  </div>
+  <div class="modal-root" id="modalRoot"></div>
+  <div class="toasts" id="toasts"></div>
+  <input type="file" id="fileInput" accept=".bin,.BIN,.txt,.TXT" hidden>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

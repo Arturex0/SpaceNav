@@ -9,8 +9,10 @@ dependencies = []
 # Talking to real hardware, and to a ground station over the network.
 # The protocol code, station core and most tests need nothing.
 serial = ["pyserial>=3.5", "websockets>=13"]
-# The desktop app (spacenav-app).
+# The desktop app (spacenav-app) and the flight log viewer (spacenav-viewer).
 gui = ["pyserial>=3.5", "websockets>=13", "PySide6>=6.6", "pyqtgraph>=0.13", "numpy"]
+# Only the log viewer, in a web browser (spacenav-viewer --browser).
+viewer = ["numpy"]
 # The ground station service on the Pi (spacenav-station).
 station = ["pyserial>=3.5", "websockets>=13"]
 
@@ -20,6 +22,7 @@ spacenav-station = "spacenav_ground.station.service:main"
 
 [project.gui-scripts]
 spacenav-app = "spacenav_ground.app.main_window:main"
+spacenav-viewer = "spacenav_ground.viewer.app:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -27,3 +30,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["spacenav_ground*"]
+
+[tool.setuptools.package-data]
+"spacenav_ground.viewer" = ["web/*.html", "web/css/*", "web/img/*", "web/js/*.js", "web/js/scene/*.js",
+                            "web/vendor/three/LICENSE", "web/vendor/three/*.js", "web/vendor/three/addons/*/*.js"]

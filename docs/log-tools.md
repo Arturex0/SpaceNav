@@ -2,11 +2,13 @@
 
 The flight computer records sensor data to its NAND flash during every session. These tools turn those logs into plots, maps and readable summaries.
 
+**To look at a flight, start with the viewer:** `spacenav-viewer` shows the flight in 3D with playback, the rocket's attitude, charts of every sensor and a flight summary, and trims a log down to just the flight. See [log-viewer.md](log-viewer.md). The tools below are for the command line and scripts.
+
 ## Getting a log off the board
 
 1. Hold the flight computer's button while powering it up. It starts in CONFIG mode and appears on your computer as a USB drive.
 2. Copy the files you want. There's one per session: `FLTnnnnn.BIN` for sessions that were armed (flights), `LOGnnnnn.BIN` for bench sessions. Your computer's copy dialog shows the time remaining. The number is the session id from `LOG LIST` on the console ([console.md](console.md#log-the-flight-log)).
-3. For the analysis scripts below, put them into `log_analyzer/data/`. They read `.BIN` files directly.
+3. For the analysis scripts below, put them into `log_analyzer/data/`. They read `.BIN` files directly. The viewer lists that folder too, and also shows the logs on a board that is plugged in, so you can open them without copying.
 
 Logs from firmware before November 2026 are text files (`LOGnnnnn.TXT`); everything here still reads those too.
 

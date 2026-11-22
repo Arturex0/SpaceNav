@@ -22,6 +22,7 @@ For working on the code itself: the repository layout, the protocol generator, t
 | `tools/gs_flash.sh` | Flashes a board plugged into the Pi (`tracker`, `flight`, `modem`, `handheld`) |
 | `ground/` | The Python package behind `spacenav` and `spacenav-app` (`spacenav_ground/`) and its tests |
 | `ground/spacenav_ground/app/` | The desktop app: see [The desktop app's code](#the-desktop-apps-code) |
+| `ground/spacenav_ground/viewer/` | The flight log viewer: see [The log viewer's code](#the-log-viewers-code) |
 | `tests/host/` | C tests that run on your computer |
 | `tests/vectors/` | Generated golden test vectors, shared by the C and Python tests |
 | `log_analyzer/` | Flight log plotting ([log-tools.md](log-tools.md)) |
@@ -111,6 +112,38 @@ PYTHONPATH=ground:ground/tests python3 ground/tests/sample_recording.py sample.j
 ```
 
 To run the app with its own saved settings, so you don't disturb your normal layout, set `SPACENAV_APP_PROFILE`, e.g. `SPACENAV_APP_PROFILE=dev spacenav-app`.
+
+## The log viewer's code
+
+`ground/spacenav_ground/viewer/` ([log-viewer.md](log-viewer.md) is the user guide). A small Python side reads and writes log files; everything you see is a web page (plain JavaScript modules, no build step) shown in a Qt WebEngine window.
+
+| File | Role |
+|---|---|
+| `app.py` | `main()` is the `spacenav-viewer` entry point: the Qt window, menus, native file dialogs, drag and drop, downloads. `--browser` runs the same page in a normal browser. |
+| `server.py` | A local HTTP server on 127.0.0.1 with a random token: serves `web/`, the decoded logs, map tiles (cached in `~/.spacenav/viewer/tiles/`), export jobs and settings. The API is listed at the top of the file. |
+| `loader.py` | Decodes `.BIN` logs with vectorised numpy (all pages and records at once, about 20× faster than `flightlog.read_records`) and `.TXT` logs on all CPU cores; caches the columns in `~/.spacenav/viewer/cache/`; `pack()` turns them into one binary blob the page views without copying. Must agree with `flightlog.py` (the tests check). |
+| `trim.py` | Trim / convert: writes `.BIN` (pages packed exactly like the firmware's log store), `.TXT` or a CSV folder |
+| `web/js/analysis.js` | The flight analysis (runs in a Web Worker, `worker.js`): launch detection, pad alignment, gyro attitude, GPS heading alignment, Kalman filters with an RTS smoother for the trajectory, events and phases, the summary |
+| `web/js/scene/` | The three.js scene: `scene.js` (cameras, path, markers, sky, rendering on demand), `ground.js` (stitched satellite imagery on terrain, grid fallback, sun position), `rocket.js` (rocket model, flame, parachute, smoke) |
+| `web/js/charts.js`, `timeline.js` | The canvas charts (M4 min/max reduction per pixel) and the overview strip |
+| `web/js/hud.js`, `library.js`, `dialogs.js`, `main.js` | The HUD and sidebar, the log library, the dialogs, and the wiring (loading, playback, commands, keys) |
+| `web/vendor/three/` | three.js r170 and the add-ons used (MIT licence, `LICENSE`), committed so the viewer works offline |
+
+The tests are `ground/tests/test_viewer.py` (loader against `flightlog.py`, trimming round trips, the server's token check).
+
+To work on the page, run it in a browser and use its developer tools (the window also has them: Help → Developer Tools):
+
+```bash
+.venv/bin/spacenav-viewer --browser --port 8765 log_analyzer/data/FLT00025.TXT
+```
+
+Reload the page after editing a `.js` or `.css` file; the server sends them uncached. `window.viewer` in the console gives the state, the scene and `viewer.command(...)`. The page takes test parameters after the token: `&at=<seconds after launch>&cam=<orbit|chase|ground|top|onboard>&layout=<split|3d|charts>&tab=<live|summary|events|info>`. For a screenshot of the real window without touching it:
+
+```bash
+.venv/bin/spacenav-viewer log_analyzer/data/FLT00025.TXT --screenshot shot.png --screenshot-delay 12 --url-args "at=1.5&cam=chase"
+```
+
+`SPACENAV_VIEWER_DEBUG=1` prints every request and the page's console (including load timings) in the terminal.
 
 ## CI
 

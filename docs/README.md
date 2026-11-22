@@ -19,6 +19,7 @@ SpaceNav is a rocket flight computer plus the ground equipment that talks to it 
 | Wire, set up, calibrate and use the antenna tracker (Pico + TMC2209 drivers) | [tracker.md](tracker.md) |
 | Type commands into a board's serial console (`RADIO ...`, `CONFIG ...`, `MODE ...`) | [console.md](console.md) |
 | Understand what the LED and buzzer are telling you | [console.md](console.md#status-led-and-buzzer) |
+| Replay a flight in 3D, look at every sensor, trim a log to just the flight | [log-viewer.md](log-viewer.md) |
 | Plot a flight log on a map, or inspect log files | [log-tools.md](log-tools.md) |
 | Change the radio/USB protocol, run the tests, or work on the code | [developer-tools.md](developer-tools.md) |
 | Read the exact wire format of every radio and USB message | [protocols.md](protocols.md) |
@@ -64,6 +65,7 @@ So: managing the flight log (`LOG ...`), settings (`CONFIG ...`) and bench tools
 | Tool | What it's for | Guide |
 |---|---|---|
 | `spacenav-app` | The desktop ground app: live plots, vehicle dashboard, link quality, command buttons, recording and replay, for every device type | [app.md](app.md) |
+| `spacenav-viewer` | The flight log viewer: the flight in 3D over satellite imagery and terrain, playback, rocket attitude, synchronised charts, flight summary, trimming and converting logs | [log-viewer.md](log-viewer.md) |
 | SpaceNav for iPhone (`ios/`) | The iPhone app: connects to the ground station over Wi-Fi (in development) | [ios-app.md](ios-app.md) |
 | `spacenav ports` | List connected SpaceNav boards and their serial ports | [spacenav-cli.md](spacenav-cli.md#spacenav-ports) |
 | `spacenav info` | Identify a board and show its status | [spacenav-cli.md](spacenav-cli.md#spacenav-info) |
