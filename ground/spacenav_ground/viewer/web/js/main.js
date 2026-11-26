@@ -3,7 +3,7 @@
 import * as api from './api.js';
 import { state, on, emit, set, setting, DEFAULTS } from './store.js';
 import { hydrateIcons, setIcon } from './icons.js';
-import { setUnitSystem, tplus, fixed, bytes, dur, esc, utc } from './format.js';
+import { setUnitSystem, tplus, fixed, bytes, dur, esc, utc, U, num } from './format.js';
 import { ChartStack, CHARTS } from './charts.js';
 import { Timeline } from './timeline.js';
 import { Hud } from './hud.js';
@@ -42,7 +42,7 @@ async function boot() {
   buildSpeed();
   bindUi();
   applyLayerSettings();
-  window.viewer = { command, state, get scene() { return scene; }, get charts() { return charts; }, seek: (t) => seek(t), setCamera: (m) => setCamera(m) };
+  window.viewer = { command, state, get scene() { return scene; }, get charts() { return charts; }, seek: (t) => seek(t), setCamera: (m) => setCamera(m), snapOverlay: () => snapOverlay(), saveSnapshot: () => saveSnapshot() };
   if (api.OPEN_ON_START) openPath(api.OPEN_ON_START);
   else library.show(null);
 }
@@ -118,6 +118,16 @@ async function openPath(path, file) {
     if (q.get('tab')) hud.tab(q.get('tab'));
     if (q.get('at') != null) { const t = (flight.tLaunch ?? flight.summary.tFirst) + Number(q.get('at')); seek(t); ensureVisible(t); }
     if (q.get('cam')) setTimeout(() => setCamera(q.get('cam')), 300);
+    if (q.get('snaptest')) {
+      // test aid: show the saved image full-window so a window grab can check it
+      setTimeout(async () => {
+        const b = await scene.snapshot({ ...snapOpts(), rings: true, scale: Number(q.get('snaptest')) || 1 }, snapOverlay());
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(b);
+        img.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:999;background:#000';
+        document.body.appendChild(img);
+      }, 3500);
+    }
   } catch (e) {
     console.error(e);
     loading(false);
@@ -330,11 +340,7 @@ on('extra-export', async (kind, range) => {
   if (!current) return;
   const f = current.flight, S = f.series, stem = current.log.head.name.replace(/\.[^.]+$/, '');
   const i0 = lowerBound(S.t, range.t0), i1 = lowerBound(S.t, range.t1);
-  if (kind === 'png') {
-    const b = await scene.snapshot();
-    download(b, `${stem}_3d.png`);
-    return;
-  }
+  if (kind === 'png') { await saveSnapshot(); return; }
   if (kind === 'summary') {
     const s = { file: current.log.head.name, ...f.summary, events: f.events.map((e) => ({ t: e.t, tPlus: f.tLaunch != null ? e.t - f.tLaunch : null, label: e.label, source: e.source, ...(e.vals || {}) })), notes: f.notes, rocketAxis: f.noseLabel, heading: f.headingSource, pad: f.pad };
     download(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }), `${stem}_summary.json`);
@@ -370,6 +376,54 @@ on('extra-export', async (kind, range) => {
   }
 });
 
+// ------------------------------------------------------------------ snapshot
+
+function snapOpts() { return { ...DEFAULTS.snapshot, ...(state.settings.snapshot || {}) }; }
+
+// What the HUD shows right now, for the image's flight-data card and title.
+function snapOverlay() {
+  const f = current.flight, h = current.log.head;
+  const ses = (h.meta || {}).session;
+  const t = state.t;
+  const when = f.utc0 != null ? utc(f.utc0 + t, true).slice(0, 19).replace('T', ' ') + ' UTC' : null;
+  const txt = (id) => $(id).textContent;
+  const pb = getComputedStyle($('phaseBadge')).getPropertyValue('--pc').trim();
+  const phaseColor = pb.startsWith('var(') ? getComputedStyle(document.documentElement).getPropertyValue(pb.slice(4, -1)).trim() : pb;
+  return {
+    title: h.name.replace(/\.[^.]+$/, '') + (f.isFlight && f.summary.apogee ? ` · apogee ${num(U.len(f.summary.apogee).v, 0)} ${U.len(f.summary.apogee).u}` : ''),
+    subtitle: [when, ses ? `session ${ses.session_id}` : null, f.origin.hasPos ? `${Math.abs(f.pad.lat).toFixed(4)}°${f.pad.lat >= 0 ? 'N' : 'S'} ${Math.abs(f.pad.lon).toFixed(4)}°${f.pad.lon >= 0 ? 'E' : 'W'}` : null].filter(Boolean).join(' · '),
+    clockLabel: txt('clockLabel'), clock: txt('clock'), phase: txt('phaseName'), phaseColor: phaseColor || '#7b88a8',
+    metrics: [
+      { label: 'Altitude', value: txt('hAlt'), unit: txt('hAltU'), sub: txt('hAltSub') },
+      { label: 'Speed', value: txt('hSpd'), unit: txt('hSpdU'), sub: txt('hSpdSub') },
+      { label: 'Vertical', value: txt('hVz'), unit: txt('hVzU'), sub: txt('hVzSub') },
+      { label: 'Accel', value: txt('hAcc'), unit: 'g', sub: txt('hAccSub'), warn: $('hAcc').closest('.metric').classList.contains('warn') },
+    ],
+  };
+}
+
+async function saveSnapshot() {
+  if (!current) return;
+  const o = snapOpts();
+  const b = await scene.snapshot(o, snapOverlay());
+  const tPart = current.flight.tLaunch != null ? `_T${state.t - current.flight.tLaunch >= 0 ? '+' : '-'}${Math.abs(state.t - current.flight.tLaunch).toFixed(1)}s` : '';
+  download(b, `${current.log.head.name.replace(/\.[^.]+$/, '')}${tPart}.png`);
+}
+
+function bindSnapshotUi() {
+  const pop = $('snapPop');
+  const sync = () => {
+    const o = snapOpts();
+    pop.querySelectorAll('[data-snap]').forEach((el) => { el.checked = !!o[el.dataset.snap]; });
+    pop.querySelectorAll('#snapScale button').forEach((b) => b.classList.toggle('on', Number(b.dataset.scale) === o.scale));
+  };
+  const save = (patch) => { state.settings.snapshot = { ...snapOpts(), ...patch }; saveSettings(); sync(); };
+  $('snapBtn').addEventListener('click', () => { sync(); pop.classList.toggle('open'); $('layersPop').classList.remove('open'); });
+  pop.querySelectorAll('[data-snap]').forEach((el) => el.addEventListener('change', () => save({ [el.dataset.snap]: el.checked })));
+  pop.querySelectorAll('#snapScale button').forEach((b) => b.addEventListener('click', () => save({ scale: Number(b.dataset.scale) })));
+  $('snapGo').addEventListener('click', async () => { pop.classList.remove('open'); await saveSnapshot(); });
+}
+
 // ------------------------------------------------------------------ commands
 
 async function openDialog() {
@@ -387,7 +441,7 @@ function command(cmd, arg) {
     case 'export': if (current) exportDialog({ flight: current.flight, log: current.log, logId: current.logId, native: hello.native }); return;
     case 'settings': return settingsDialog(applySettings);
     case 'shortcuts': return shortcutsDialog();
-    case 'snapshot': if (current) scene.snapshot().then((b) => download(b, `${current.log.head.name.replace(/\.[^.]+$/, '')}_3d.png`)); return;
+    case 'snapshot': return saveSnapshot();
     case 'reveal': if (current) api.post('/api/reveal', { path: current.path }); return;
     case 'play-toggle': if (current) set('playing', !state.playing); return;
     case 'goto-launch': return goto('launch');
@@ -478,9 +532,10 @@ function bindUi() {
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cmd]');
     if (b) { command(b.dataset.cmd); return; }
-    if (!e.target.closest('.popover') && !e.target.closest('#layersBtn') && !e.target.closest('#addChartBtn')) document.querySelectorAll('.popover.open').forEach((p) => p.classList.remove('open'));
+    if (!e.target.closest('.popover') && !e.target.closest('#layersBtn') && !e.target.closest('#addChartBtn') && !e.target.closest('#snapBtn')) document.querySelectorAll('.popover.open').forEach((p) => p.classList.remove('open'));
   });
-  $('layersBtn').addEventListener('click', () => $('layersPop').classList.toggle('open'));
+  $('layersBtn').addEventListener('click', () => { $('layersPop').classList.toggle('open'); $('snapPop').classList.remove('open'); });
+  bindSnapshotUi();
   $('addChartBtn').addEventListener('click', () => $('chartPop').classList.toggle('open'));
   document.querySelectorAll('#layersPop [data-layer]').forEach((el) => el.addEventListener('change', () => {
     scene.setLayer(el.dataset.layer, el.checked);

@@ -68,8 +68,22 @@
           </div>
           <div class="hud-tools">
             <button class="btn icon glass" id="layersBtn" title="Layers"><i data-icon="layers"></i></button>
-            <button class="btn icon glass" data-cmd="snapshot" title="Save image (⌘⇧S)"><i data-icon="camera"></i></button>
+            <button class="btn icon glass" id="snapBtn" title="Save an image of the 3D view (⌘⇧S)"><i data-icon="camera"></i></button>
             <button class="btn icon glass" data-cmd="fullscreen-3d" title="Maximise 3D"><i data-icon="expand"></i></button>
+          </div>
+          <div class="popover snap-pop" id="snapPop">
+            <div class="pop-title">Save image</div>
+            <label class="tog"><input type="checkbox" data-snap="markers" checked><span>Event markers</span></label>
+            <label class="tog"><input type="checkbox" data-snap="data" checked><span>Flight data (time, altitude, speed…)</span></label>
+            <label class="tog"><input type="checkbox" data-snap="title" checked><span>Log name, date &amp; logo</span></label>
+            <label class="tog"><input type="checkbox" data-snap="rings"><span>Range ring labels</span></label>
+            <div class="pop-title">Resolution</div>
+            <div class="seg seg-sm" id="snapScale">
+              <button data-scale="1" class="on">Window</button>
+              <button data-scale="2">2× sharper</button>
+              <button data-scale="3">3×</button>
+            </div>
+            <button class="btn primary sm snap-go" id="snapGo"><i data-icon="download"></i><span>Save PNG</span></button>
           </div>
           <div class="popover layers-pop" id="layersPop">
             <div class="pop-title">Scene</div>

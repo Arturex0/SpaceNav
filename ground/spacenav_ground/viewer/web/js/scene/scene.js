@@ -194,9 +194,11 @@ export class FlightScene {
     const n = idx.length;
     const pos = new Float32Array(n * 3);
     this.pathT = new Float64Array(n);
+    this.pathRawY = new Float32Array(n);
     for (let k = 0; k < n; k++) {
       const j = idx[k];
       pos[3 * k] = S.e[j]; pos[3 * k + 1] = Math.max(0, S.u[j]); pos[3 * k + 2] = -S.n[j];
+      this.pathRawY[k] = pos[3 * k + 1];
       this.pathT[k] = S.t[j];
     }
     this.pathPos = pos;
@@ -210,7 +212,7 @@ export class FlightScene {
       l.frustumCulled = false;
       return l;
     };
-    this.pathGhost = mk(2, 0.28);
+    this.pathGhost = mk(2.2, 0.38);
     this.pathLive = mk(3.6, 1);
     this.pathLive.renderOrder = 3;
     this.world.add(this.pathGhost, this.pathLive);
@@ -359,6 +361,7 @@ export class FlightScene {
       else if (e.key === 'burnout') val = `${e.vals.burn.toFixed(1)} s`;
       const el = document.createElement('div');
       el.className = 'mk';
+      const text = e.label.toUpperCase();
       el.style.setProperty('--mc', e.color);
       el.innerHTML = `<div class="pill">${esc(e.label.toUpperCase())}${val ? ` <em>${esc(val)}</em>` : ''}</div><div class="stem"></div>`;
       el.addEventListener('click', () => this.hooks.seek && this.hooks.seek(e.t));
@@ -367,7 +370,7 @@ export class FlightScene {
       dot.scale.setScalar(0.022);
       dot.position.copy(p);
       this.world.add(dot);
-      this.markers.push({ e, el, p, dot });
+      this.markers.push({ e, el, p, dot, text, val });
     }
   }
 
@@ -424,6 +427,23 @@ export class FlightScene {
       this.track.computeLineDistances();
     }
     this.pad.position.y = hf(0, 0) + 0.2;
+    // The fused altitude is above the pad; where the real ground is higher
+    // (or the baro reads a few metres low near the landing site) the path
+    // would run underground. Lift it to just above the terrain there.
+    const pos = this.pathPos;
+    let lifted = 0;
+    for (let k = 0; k < pos.length; k += 3) {
+      const e = pos[k], nn = -pos[k + 2];
+      const g = hf(e, nn) + 1.0;
+      const raw = this.pathRawY[k / 3];
+      const y = Math.max(raw, g);
+      if (y !== pos[k + 1]) { pos[k + 1] = y; lifted++; }
+    }
+    if (lifted) {
+      for (const l of [this.pathGhost, this.pathLive]) { l.geometry.setPositions(pos); l.computeLineDistances(); }
+      this.applyColors();
+    }
+    for (const m of this.markers || []) { m.p.y = Math.max(m.p.y, hf(m.p.x, -m.p.z) + 1.0); m.dot.position.copy(m.p); }
     this.buildRings();
     this.setTime(this.t);
     this.needs = true;
@@ -568,8 +588,10 @@ export class FlightScene {
       this.chute.quaternion.setFromUnitVectors(UP, dir);
       this.chute.position.set(0, 0, 0);
     } else this.chute.visible = false;
-    // drop line
+    // never below the ground (see afterGround)
     const gh = this.ground.height(p.x, -p.z);
+    if (p.y < gh + 1.0) { p.y = gh + 1.0; this.rocketRoot.position.copy(p); }
+    // drop line
     const dp = this.drop.geometry.attributes.position;
     dp.setXYZ(0, p.x, p.y, p.z); dp.setXYZ(1, p.x, gh + 0.5, p.z); dp.needsUpdate = true;
     this.drop.computeLineDistances();
@@ -768,6 +790,7 @@ export class FlightScene {
       // place, then push overlapping pills upwards so none hide each other
       const boxes = [];
       for (const m of this.markers || []) {
+        m.snap = null;
         v.copy(m.p).project(this.camera);
         if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { m.el.style.visibility = 'hidden'; continue; }
         m.el.style.visibility = 'visible';
@@ -784,14 +807,17 @@ export class FlightScene {
           y = hit.y - 25;
         }
         placed.push({ x: b.x, y, w: b.w });
+        b.m.snap = { x: b.x, y, anchor: b.y + 6 };     // for snapshots
         b.m.el.style.transform = `translate(${b.x}px, ${y}px) translate(-50%, -100%)`;
         b.m.el.querySelector('.stem').style.height = `${18 + (b.y - y)}px`;
       }
     }
     for (const r of this.rings || []) if (this.layers.rings) {
+      r.snap = null;
       v.copy(r.p).project(this.camera);
       if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { r.el.style.visibility = 'hidden'; continue; }
       r.el.style.visibility = 'visible';
+      r.snap = { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
       r.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -50%)`;
     }
   }
@@ -823,10 +849,209 @@ export class FlightScene {
     this.controls.addEventListener('start', () => { if (this.camAnim) this.camAnim = null; });
   }
 
-  snapshot() {
-    return new Promise((resolve) => {
-      if (this.bloomOn) this.composer.render(); else this.renderer.render(this.scene, this.camera);
-      this.canvas.toBlob((b) => resolve(b), 'image/png');
-    });
+  // The 3D view as a PNG. opts: { markers, rings, data, title, scale } and
+  // overlay: { title, subtitle, clock, phase, phaseColor, metrics: [{label, value, unit, sub}] }
+  // (the HUD values, from main.js). Overlays are drawn with canvas 2D on top of
+  // the rendered frame, in the same style as the HTML labels.
+  async snapshot(opts = {}, overlay = null) {
+    const scale = Math.max(1, Math.min(3, opts.scale || 1));
+    const pr = this.renderer.getPixelRatio();
+    if (scale !== 1) {
+      this.renderer.setPixelRatio(pr * scale);
+      this.composer.setPixelRatio(pr * scale);
+      this.renderer.setSize(this.size.w, this.size.h, false);
+      this.composer.setSize(this.size.w, this.size.h);
+    }
+    this.updateLabels();
+    if (this.bloomOn) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    const src = this.canvas;
+    const k = src.width / this.size.w;          // device pixels per CSS pixel
+    const W = this.size.w, H = this.size.h;
+    // title and flight data go in bands above and below the picture, so they never hide the scene
+    const hdr = overlay && opts.title !== false ? 58 : 0;
+    const ftr = overlay && opts.data !== false ? 92 : 0;
+    const out = document.createElement('canvas');
+    out.width = src.width; out.height = Math.round((H + hdr + ftr) * k);
+    const ctx = out.getContext('2d');
+    ctx.drawImage(src, 0, Math.round(hdr * k));   // same task as the render: the buffer is still there
+    if (scale !== 1) {
+      this.renderer.setPixelRatio(pr);
+      this.composer.setPixelRatio(pr);
+      this.renderer.setSize(this.size.w, this.size.h, false);
+      this.composer.setSize(this.size.w, this.size.h);
+      this.needs = true;
+    }
+    ctx.scale(k, k);
+    ctx.save(); ctx.translate(0, hdr);
+    drawSceneLabels(ctx, this, opts);
+    ctx.restore();
+    if (hdr) await drawHeader(ctx, overlay, W, hdr);
+    if (ftr) await drawFooter(ctx, overlay, W, hdr + H, ftr, !hdr);
+    return new Promise((resolve) => out.toBlob((b) => resolve(b), 'image/png'));
   }
+}
+
+// ------------------------------------------------------------------ snapshot overlays
+
+const UI_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif';
+const NUM_FONT = '"SF Mono", ui-monospace, Menlo, Consolas, monospace';
+
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function rgba(hex, a) {
+  const c = new THREE.Color(hex);
+  return `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`;
+}
+
+function spaced(ctx, text, x, y, spacing) {
+  // canvas letterSpacing where supported, else plain
+  if ('letterSpacing' in ctx) { ctx.letterSpacing = `${spacing}px`; ctx.fillText(text, x, y); ctx.letterSpacing = '0px'; return ctx.measureText(text).width + spacing * text.length; }
+  ctx.fillText(text, x, y);
+  return ctx.measureText(text).width;
+}
+
+function textWidth(ctx, text, spacing) {
+  if ('letterSpacing' in ctx) { ctx.letterSpacing = `${spacing}px`; const w = ctx.measureText(text).width; ctx.letterSpacing = '0px'; return w; }
+  return ctx.measureText(text).width;
+}
+
+function drawSceneLabels(ctx, sc, opts) {
+  ctx.textBaseline = 'middle';
+  // range ring labels and compass points
+  if (opts.rings && sc.layers.rings) {
+    for (const r of sc.rings || []) {
+      if (!r.snap) continue;
+      const compass = r.el.classList.contains('compass-label');
+      ctx.font = compass ? `700 12px ${UI_FONT}` : `500 10.5px ${NUM_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 4;
+      ctx.fillStyle = compass ? (r.el.textContent === 'N' ? '#ff5d6c' : 'rgba(255,255,255,.8)') : 'rgba(220,230,255,.75)';
+      ctx.fillText(r.el.textContent, r.snap.x, r.snap.y);
+      ctx.shadowBlur = 0;
+    }
+  }
+  // event markers: stem, glow dot, pill (as the HTML labels look)
+  if (opts.markers !== false && sc.layers.markers) {
+    for (const m of sc.markers || []) {
+      if (!m.snap) continue;
+      const { x, y, anchor } = m.snap;
+      const col = m.e.color;
+      const g = ctx.createLinearGradient(0, y, 0, anchor);
+      g.addColorStop(0, rgba(col, 0.9)); g.addColorStop(1, rgba(col, 0));
+      ctx.strokeStyle = g; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x + 0.5, y); ctx.lineTo(x + 0.5, anchor); ctx.stroke();
+      const rg = ctx.createRadialGradient(x, anchor, 0, x, anchor, 9);
+      rg.addColorStop(0, rgba(col, 1)); rg.addColorStop(0.35, rgba(col, 0.6)); rg.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, anchor, 9, 0, 7); ctx.fill();
+      ctx.font = `600 10.5px ${UI_FONT}`;
+      const tw = textWidth(ctx, m.text, 0.6);
+      ctx.font = `500 10.5px ${NUM_FONT}`;
+      const vw = m.val ? ctx.measureText(m.val).width + 6 : 0;
+      const pw = 7 + 7 + 6 + tw + vw + 9, ph = 20;
+      const px = x - pw / 2, py = y - ph;
+      ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+      rrect(ctx, px, py, pw, ph, 10); ctx.fillStyle = 'rgba(8,12,24,.82)'; ctx.fill();
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = rgba(col, 0.55); ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 6;
+      ctx.beginPath(); ctx.arc(px + 7 + 3.5, py + ph / 2, 3.5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.textAlign = 'left';
+      ctx.font = `600 10.5px ${UI_FONT}`; ctx.fillStyle = '#f3f6ff';
+      spaced(ctx, m.text, px + 7 + 7 + 6, py + ph / 2 + 0.5, 0.6);
+      if (m.val) { ctx.font = `500 10.5px ${NUM_FONT}`; ctx.fillStyle = '#8590b2'; ctx.fillText(m.val, px + 7 + 7 + 6 + tw + 6, py + ph / 2 + 0.5); }
+    }
+  }
+}
+
+function band(ctx, y, W, h, top) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, top ? '#0b1122' : '#070b16'); g.addColorStop(1, top ? '#070b16' : '#04060d');
+  ctx.fillStyle = g; ctx.fillRect(0, y, W, h);
+  ctx.fillStyle = 'rgba(150,170,230,.16)';
+  ctx.fillRect(0, top ? y + h - 1 : y, W, 1);
+  // a thin brand-orange accent along the picture's edge
+  const a = ctx.createLinearGradient(0, 0, W, 0);
+  a.addColorStop(0, 'rgba(255,159,10,.0)'); a.addColorStop(0.5, 'rgba(255,159,10,.55)'); a.addColorStop(1, 'rgba(255,159,10,.0)');
+  ctx.fillStyle = a; ctx.fillRect(0, top ? y + h - 1 : y, W, 1);
+}
+
+let logoImg = null;
+async function logo() {
+  if (!logoImg) {
+    logoImg = new Image();
+    logoImg.src = 'img/logo.svg';
+    try { await logoImg.decode(); } catch (e) { /* drawn without it */ }
+  }
+  return logoImg.complete && logoImg.naturalWidth ? logoImg : null;
+}
+
+async function drawBrand(ctx, xRight, yMid) {
+  const img = await logo();
+  ctx.font = `600 12px ${UI_FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const text = 'SpaceNav Flight Viewer';
+  ctx.fillStyle = 'rgba(243,246,255,.8)';
+  ctx.fillText(text, xRight, yMid);
+  if (img) {
+    const tw = ctx.measureText(text).width, x = xRight - tw - 30, y = yMid - 11;
+    ctx.save(); rrect(ctx, x, y, 22, 22, 6); ctx.clip(); ctx.drawImage(img, x, y, 22, 22); ctx.restore();
+  }
+}
+
+async function drawHeader(ctx, ov, W, h) {
+  band(ctx, 0, W, h, true);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.font = `650 16px ${UI_FONT}`; ctx.fillStyle = '#f3f6ff';
+  ctx.fillText(ov.title || '', 18, 22);
+  ctx.font = `500 11.5px ${NUM_FONT}`; ctx.fillStyle = '#8590b2';
+  ctx.fillText(ov.subtitle || '', 18, 41);
+  await drawBrand(ctx, W - 18, h / 2);
+}
+
+async function drawFooter(ctx, ov, W, y0, h, brand) {
+  band(ctx, y0, W, h, false);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const x0 = 18;
+  // clock and phase
+  ctx.font = `600 9.5px ${UI_FONT}`; ctx.fillStyle = '#8590b2';
+  spaced(ctx, (ov.clockLabel || 'MISSION TIME').toUpperCase(), x0, y0 + 24, 2);
+  ctx.font = `600 24px ${NUM_FONT}`; ctx.fillStyle = '#f3f6ff';
+  ctx.fillText(ov.clock || '', x0, y0 + 50);
+  const cw = ctx.measureText(ov.clock || '').width;
+  let x = x0 + Math.max(cw, 150) + 16;
+  if (ov.phase) {
+    ctx.font = `700 10px ${UI_FONT}`;
+    const pw = textWidth(ctx, ov.phase, 1.4) + 30, ph = 22, py = y0 + 39;
+    const px = x0 + cw + 14;
+    rrect(ctx, px, py, pw, ph, 11); ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(150,170,230,.22)'; ctx.lineWidth = 1; ctx.stroke();
+    const pc = ov.phaseColor || '#7b88a8';
+    ctx.fillStyle = pc; ctx.shadowColor = pc; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(px + 12, py + ph / 2, 3.5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f3f6ff'; spaced(ctx, ov.phase, px + 21, py + ph / 2 + 0.5, 1.4);
+    x = Math.max(x, px + pw + 22);
+  }
+  // metrics
+  const n = (ov.metrics || []).length, gap = 8, by = y0 + 16, bh = h - 32;
+  const room = W - x - (brand ? 220 : 16);
+  const boxW = Math.max(96, Math.min(128, (room - gap * (n - 1)) / Math.max(1, n)));
+  (ov.metrics || []).forEach((m, i) => {
+    const bx = x + i * (boxW + gap);
+    if (bx + boxW > W - (brand ? 220 : 16)) return;
+    rrect(ctx, bx, by, boxW, bh, 11); ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.fill();
+    ctx.strokeStyle = i === 0 ? 'rgba(255,159,10,.4)' : 'rgba(150,170,230,.14)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.font = `600 9px ${UI_FONT}`; ctx.fillStyle = '#8590b2';
+    spaced(ctx, m.label.toUpperCase(), bx + 11, by + 13, 1.6);
+    ctx.font = `600 19px ${NUM_FONT}`; ctx.fillStyle = m.warn ? '#ff8e99' : '#ffffff';
+    ctx.fillText(m.value, bx + 11, by + 32);
+    const vw = ctx.measureText(m.value).width;
+    ctx.font = `500 10.5px ${UI_FONT}`; ctx.fillStyle = '#8590b2';
+    ctx.fillText(m.unit || '', bx + 11 + vw + 4, by + 33);
+    ctx.font = `500 9.5px ${NUM_FONT}`; ctx.fillStyle = m.warn ? '#ff5d6c' : '#6d789a';
+    ctx.fillText(m.sub || '', bx + 11, by + 49);
+  });
+  if (brand) await drawBrand(ctx, W - 18, y0 + h / 2);
 }

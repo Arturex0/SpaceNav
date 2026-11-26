@@ -137,7 +137,7 @@ To work on the page, run it in a browser and use its developer tools (the window
 .venv/bin/spacenav-viewer --browser --port 8765 log_analyzer/data/FLT00025.TXT
 ```
 
-Reload the page after editing a `.js` or `.css` file; the server sends them uncached. `window.viewer` in the console gives the state, the scene and `viewer.command(...)`. The page takes test parameters after the token: `&at=<seconds after launch>&cam=<orbit|chase|ground|top|onboard>&layout=<split|3d|charts>&tab=<live|summary|events|info>`. For a screenshot of the real window without touching it:
+Reload the page after editing a `.js` or `.css` file; the server sends them uncached. `window.viewer` in the console gives the state, the scene and `viewer.command(...)`. The page takes test parameters after the token: `&at=<seconds after launch>&cam=<orbit|chase|ground|top|onboard>&layout=<split|3d|charts>&tab=<live|summary|events|info>`, and `&snaptest=<1-3>` replaces the window, a few seconds after loading, with the image the camera button would save (to check snapshot layout). For a screenshot of the real window without touching it:
 
 ```bash
 .venv/bin/spacenav-viewer log_analyzer/data/FLT00025.TXT --screenshot shot.png --screenshot-delay 12 --url-args "at=1.5&cam=chase"

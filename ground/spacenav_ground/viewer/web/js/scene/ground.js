@@ -221,7 +221,10 @@ export class Ground {
     this.mats.push(mat);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
-    mesh.renderOrder = top ? 1 : 0;
+    // The detailed map is transparent (its edges fade out), so three.js would
+    // draw it with the other transparent things: after the faint path and the
+    // ground track, painting over them. Draw the ground before everything.
+    mesh.renderOrder = top ? -19 : -20;
     return mesh;
   }
 

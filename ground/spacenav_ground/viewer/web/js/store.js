@@ -57,6 +57,7 @@ export const DEFAULTS = {
   pathColor: 'phase',
   rocketScale: 'auto',
   splitFrac: 0.58,
+  snapshot: { markers: true, data: true, title: true, rings: false, scale: 1 },
   library_dirs: [],
   recent: [],
 };

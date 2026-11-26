@@ -274,6 +274,8 @@ input[type=range] { accent-color: var(--accent); }
 .hud-tools { display: flex; gap: 6px; }
 .cam-seg { background: rgba(8, 12, 24, .55); backdrop-filter: blur(12px); }
 .layers-pop { top: 44px; right: 0; width: 260px; }
+.snap-pop { top: 44px; right: 0; width: 270px; }
+.snap-go { width: 100%; margin-top: 12px; height: 32px; }
 
 .metric {
   min-width: 112px; padding: 9px 13px 8px; border-radius: 12px;

@@ -101,7 +101,19 @@ The **mission clock** counts from launch: T−00:05 is five seconds before lifto
 
 The **layers** button (stacked squares) turns parts of the scene on and off: satellite map, terrain relief, range rings, the flight path, the path still ahead (faint), the ground track (the path's shadow), the line from the rocket down to the ground, the velocity arrow, event markers, exhaust and smoke, and the rocket's body axes. **Colour path by** colours the path by phase, speed, altitude, acceleration or Mach number. **Rocket size**: *Visible* enlarges the rocket with distance so you can always see it and its attitude; *True scale* shows it at its real size.
 
-The camera button saves the 3D view as a PNG (⌘⇧S); the expand button hides the sidebar for a bigger view (Esc brings it back).
+The camera button saves the 3D view as a PNG. It opens a small menu where you choose what goes into the picture:
+
+| Option | Adds |
+|---|---|
+| Event markers | The launch, burnout, apogee, deployment and landing labels, as on screen (on by default) |
+| Flight data | A band under the picture with the mission time, phase, altitude, speed, vertical speed and acceleration at that moment (on by default) |
+| Log name, date & logo | A band above the picture: the log, its apogee, the UTC time, session and pad position (on by default) |
+| Range ring labels | The distance labels on the rings and the compass points |
+| Resolution | *Window* (as big as the 3D view), *2× sharper* or *3×*, for prints and slides |
+
+**Save PNG** saves it as e.g. `FLT00025_T+3.0s.png`. The choices are remembered, and ⌘⇧S saves straight away with them. The bands go around the picture rather than over it, so they never hide part of the flight.
+
+The expand button hides the sidebar for a bigger view (Esc brings it back).
 
 What the scene shows:
 
@@ -162,7 +174,7 @@ For example, FLT00025 (a 90 MB text log covering 3 h 13 min) trimmed to the flig
 |---|---|
 | Trajectory CSV | The reconstructed flight: time, east/north/up, MSL altitude, latitude/longitude, velocity, speed, Mach, dynamic pressure, accelerations, tilt, heading, roll rate, attitude quaternion and phase, one row per IMU sample |
 | Google Earth | The 3D path and the events as a `.kml` file |
-| 3D view | The current 3D view as a PNG |
+| 3D view | The current 3D view as a PNG, with the options chosen in the camera button's menu |
 | Flight summary | The summary numbers and the event list as `.json` |
 
 ## How the trajectory and attitude are computed
