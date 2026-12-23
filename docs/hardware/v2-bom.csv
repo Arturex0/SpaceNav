@@ -2,9 +2,10 @@ Seller,Order code,Manufacturer,Quantity for one board,Reference,Link
 Mouser,SC1512(13)-A4,Raspberry Pi,1,mcu,https://www.mouser.com/c/?q=SC1512%2813%29-A4
 Mouser,PTS815SJM250SMTR LFS,C&K,2,btn,https://www.mouser.com/c/?q=PTS815SJM250SMTR%20LFS
 Mouser,ICM-42686-P,TDK InvenSense,1,icm,https://www.mouser.com/c/?q=ICM-42686-P
-Mouser,LSM6DSV16XTR,STMicroelectronics,1,lsm,https://www.mouser.com/c/?q=LSM6DSV16XTR
 Mouser,MS621FE-FL11E,Seiko,2,bkp,https://www.mouser.com/c/?q=MS621FE-FL11E
-Mouser,SMBJ14A,Bourns,2,pwr_tvs pyro_tvs,https://www.mouser.com/c/?q=SMBJ14A
+Mouser,73251-1153,Molex,1,sma,https://www.mouser.com/c/?q=73251-1153
+Mouser,DMP3013SFV-13,Diodes Incorporated,1,pyro_rp,https://www.mouser.com/c/?q=DMP3013SFV-13
+Mouser,1843664,Phoenix Contact,1,py_hdr,https://www.mouser.com/c/?q=1843664
 Mouser,TPS22918DBVR,Texas Instruments,2,lsw,https://www.mouser.com/c/?q=TPS22918DBVR
 Mouser,GXT21BR61C226ME13L,Murata,6,c22u,https://www.mouser.com/c/?q=GXT21BR61C226ME13L
 Mouser,RC0402FR-0710KL,Yageo,60,res,https://www.mouser.com/c/?q=RC0402FR-0710KL
@@ -13,21 +14,26 @@ DigiKey,AOTA-B201610S3R3-101-T,Abracon,1,vreg_l,https://www.digikey.com/en/produ
 DigiKey,USB4105-GF-A,GCT,1,usbc,https://www.digikey.com/en/products/detail/gct/USB4105-GF-A/11198441
 DigiKey,USBLC6-2SC6,STMicroelectronics,1,usbesd,https://www.digikey.com/en/products/detail/stmicroelectronics/USBLC6-2SC6/1040559
 DigiKey,SM03B-SRSS-TB,JST,1,swd,https://www.digikey.com/en/products/result?keywords=SM03B-SRSS-TB
+DigiKey,LSM6DSV32XTR,STMicroelectronics,1,lsm,https://www.digikey.com/en/products/result?keywords=LSM6DSV32XTR
 DigiKey,H3LIS331DLTR,STMicroelectronics,1,hg,https://www.digikey.com/en/products/result?keywords=H3LIS331DLTR
 DigiKey,MMC5983MA,Memsic,1,mmc,https://www.digikey.com/en/products/detail/memsic-inc/MMC5983MA/10452795
 DigiKey,MS561101BA03-50,TE Connectivity,1,ms5611,https://www.digikey.com/en/products/detail/te-connectivity-measurement-specialties/MS561101BA03-50/5277445
 DigiKey,BMP581,Bosch Sensortec,1,bmp581,https://www.digikey.com/en/products/detail/bosch-sensortec/BMP581/16036134
 DigiKey,MAX-M10S-00B,u-blox,1,maxm10,https://www.digikey.com/en/products/result?keywords=MAX-M10S-00B
-DigiKey,U.FL-R-SMT-1(10),Hirose,3,ufl,https://www.digikey.com/en/products/result?keywords=U.FL-R-SMT-1%2810%29
+DigiKey,U.FL-R-SMT-1(10),Hirose,2,ufl,https://www.digikey.com/en/products/result?keywords=U.FL-R-SMT-1%2810%29
 DigiKey,2065600100,Molex,2,gnssant,https://www.digikey.com/en/products/result?keywords=2065600100
 DigiKey,SN74LVC1G04DBVR,Texas Instruments,1,inv,https://www.digikey.com/en/products/detail/texas-instruments/SN74LVC1G04DBVR/385716
 DigiKey,EEH-ZC1E221P,Panasonic,5,e22cap holdup resv,https://www.digikey.com/en/products/result?keywords=EEH-ZC1E221P
+DigiKey,ANNA-B412-00B,u-blox,1,bt,https://www.digikey.com/en/products/result?keywords=ANNA-B412-00B
 DigiKey,W25N04KVZEIR,Winbond,1,nand,https://www.digikey.com/en/products/detail/winbond-electronics/W25N04KVZEIR/15182086
 DigiKey,CY15B104QN-50SXI,Infineon,1,fram,https://www.digikey.com/en/products/detail/infineon-technologies/CY15B104QN-50SXI/10378294
-DigiKey,1843606,Phoenix Contact,6,pwr_hdr py_hdr,https://www.digikey.com/en/products/result?keywords=1843606
-DigiKey,1847055,Phoenix Contact,6,pwr_plug py_plug,https://www.digikey.com/en/products/detail/phoenix-contact/1847055/2527924
+DigiKey,1843606,Phoenix Contact,2,pwr_hdr pyb_hdr,https://www.digikey.com/en/products/result?keywords=1843606
+DigiKey,1847055,Phoenix Contact,2,pwr_plug pyb_plug,https://www.digikey.com/en/products/detail/phoenix-contact/1847055/2527924
+DigiKey,SMBJ14CA,Bourns,2,pwr_tvs pyro_tvs,https://www.digikey.com/en/products/detail/bourns-inc/SMBJ14CA/2254638
 DigiKey,TPS259472ARPWR,Texas Instruments,1,efuse,https://www.digikey.com/en/products/result?keywords=TPS259472ARPWR
 DigiKey,LM66100DCKR,Texas Instruments,1,usbdiode,https://www.digikey.com/en/products/result?keywords=LM66100DCKR
+DigiKey,INA3221AIRGVR,Texas Instruments,1,mon,https://www.digikey.com/en/products/result?keywords=INA3221AIRGVR
+DigiKey,WSL2010R0100FEA,Vishay Dale,2,mon_sh shunt,https://www.digikey.com/en/products/detail/vishay-dale/WSL2010R0100FEA/712517
 DigiKey,TPS63070RNMR,Texas Instruments,2,buckboost,https://www.digikey.com/en/products/result?keywords=TPS63070RNMR
 DigiKey,74438357015,Würth Elektronik,2,bbl,https://www.digikey.com/en/products/result?keywords=74438357015
 DigiKey,TLV75733PDBVR,Texas Instruments,1,ldo_d,https://www.digikey.com/en/products/result?keywords=TLV75733PDBVR
@@ -37,7 +43,7 @@ DigiKey,BAT54SLT1G,onsemi,1,hb,https://www.digikey.com/en/products/detail/onsemi
 DigiKey,AO3400A,Alpha & Omega,5,fet,https://www.digikey.com/en/products/detail/alpha-omega-semiconductor-inc/AO3400A/1855772
 DigiKey,SMF15A-TP,Micro Commercial (MCC),4,chtvs,https://www.digikey.com/en/products/result?keywords=SMF15A-TP
 DigiKey,INA180A2IDBVR,Texas Instruments,1,ina,https://www.digikey.com/en/products/result?keywords=INA180A2IDBVR
-DigiKey,WSL2010R0100FEA,Vishay Dale,1,shunt,https://www.digikey.com/en/products/detail/vishay-dale/WSL2010R0100FEA/712517
+DigiKey,1847181,Phoenix Contact,1,py_plug,https://www.digikey.com/en/products/detail/phoenix-contact/1847181/2527990
 DigiKey,TCA9555PWR,Texas Instruments,1,exp,https://www.digikey.com/en/products/detail/texas-instruments/TCA9555PWR/2094642
 DigiKey,APTF1616SEEZGQBDC,Kingbright,1,led,https://www.digikey.com/en/products/result?keywords=APTF1616SEEZGQBDC
 DigiKey,CMT-8540S-SMT-TR,Same Sky (CUI),1,buz,https://www.digikey.com/en/products/result?keywords=CMT-8540S-SMT-TR
