@@ -1,43 +1,46 @@
 #!/usr/bin/env python3
-"""Build the SpaceNav V2 parts explainer (HTML) and parts list (.xlsx) from one table.
+"""Build the SpaceNav V2 parts explainer (HTML), order list (CSV) and spreadsheet from one table.
 
-    python3 docs/hardware/make_v2_parts.py              # writes docs/hardware/v2-parts.html
+    python3 docs/hardware/make_v2_parts.py              # writes v2-parts.html and v2-bom.csv here
     python3 docs/hardware/make_v2_parts.py parts.xlsx   # also writes the spreadsheet (needs openpyxl)
 
-Built for buying in the United States. Prices: DigiKey US (digikey.com), US dollars before
-sales tax, and US stock, read 22 Dec 2026 through search and product pages. Mouser blocks
-automated lookups, so its column is left for the reader to fill in. A part that is out of
-stock in the US, or not sold by DigiKey, carries an in-stock alternative (alt=) with a
-spec check; totals use the alternative unless you switch that off in the sheet.
+Built for buying in the United States: US stock, US dollars before sales tax. DigiKey's prices sit
+on each part below; Mouser, Newark and restock dates are in v2_offers.py. A part that DigiKey and
+Mouser can't deliver within about a week carries an in-stock alternative (alt=) with a spec check.
+The order plan picks the cheaper of DigiKey and Mouser per line, counting tariffs.
 """
+import csv
 import html
 import sys
 from pathlib import Path
 from urllib.parse import quote
+
+from v2_offers import (DIGIKEY_CODE, DIGIKEY_DUE, DIGIKEY_EXTRA, MOUSER as MOUSER_OFFERS, NEWARK,
+                       O, OTHER, SHIPPING, SOON)
 
 E = html.escape
 DK_SEARCH = "https://www.digikey.com/en/products/result?keywords={}"
 DK = "https://www.digikey.com/en/products/detail/"
 MOUSER = "https://www.mouser.com/c/?q={}"
 SHEET_URL = "https://claude.ai/artifact/1H6v2j9supbd36t16NUgY9"
-CHECKED = "22 Dec 2026"
+CHECKED = "23 Dec 2026"
 
 
 def A(mpn, maker, dk1, dk10, stock, fit, change, url=None, q=None):
     """An in-stock alternative. fit: Drop-in, Same function, Board change or Compromise."""
     return dict(mpn=mpn, maker=maker, dk1=dk1, dk10=dk10, stock=stock, fit=fit, change=change,
-                url=url or DK_SEARCH.format(quote(q or mpn)))
+                dk=url or DK_SEARCH.format(quote(q or mpn)))
 
 
 def P(key, role, mpn, maker, qty, dk1=None, dk10=None, stock=None, dk=None, q=None,
       parent=None, desc="", why="", sup=(), note="", usd=None, other=None,
-      other_name=None, short=None, alt=None, alt_only=False):
+      other_name=None, short=None, alt=None):
     q = q or mpn
     return dict(key=key, role=role, mpn=mpn, maker=maker, qty=qty, dk1=dk1, dk10=dk10,
                 stock=stock, dk=dk or DK_SEARCH.format(quote(q)),
                 mouser=MOUSER.format(quote(q)), q=q, parent=parent, desc=desc, why=why,
                 sup=list(sup), note=note, usd=usd, other=other, other_name=other_name,
-                short=short or mpn, alt=alt, alt_only=alt_only)
+                short=short or mpn, alt=alt)
 
 
 # ---------------------------------------------------------------- the parts
@@ -59,7 +62,7 @@ cat("processor", "Processor",
     "about 150 KB and already builds for 2 MB. The A4 stepping fixes erratum E9, which "
     "affected GPIO inputs with pull-downs.",
     [
-        P("mcu", "Microcontroller", "RP2354B", "Raspberry Pi", 1, 1.3, None, 4873,
+        P("mcu", "Microcontroller, RP2354B", "SC1512(13)-A4", "Raspberry Pi", 1, 1.3, None, 4842,
           DK + "raspberry-pi/SC1512-13-A4/28172155", short="RP2354B",
           desc="QFN-80, 2 × Cortex-M33 at 150 MHz, 520 KB SRAM, 2 MB flash in package, 48 GPIO, A4 stepping",
           why="Two cores let one run the sensor and navigation loop while the other handles "
@@ -67,7 +70,7 @@ cat("processor", "Processor",
           sup=["100 nF at every IOVDD and DVDD pin, 4.7 µF at the core regulator's input and output",
                "27 Ω series resistors on USB D+ and D−, 2 × 5.1 kΩ pull-downs on the USB-C CC pins",
                "BOOTSEL button pulls the flash chip-select low through 1 kΩ"],
-          note="DigiKey lists it as SC1512(13)-A4, described as RP2354B0A4, cut tape from a 13-inch reel. Confirm before ordering."),
+          note="SC1512(13)-A4 is the order code for the RP2354B, A4 stepping: single chips cut from a 13-inch reel."),
         P("xtal", "12 MHz crystal", "ABM8-272-T3", "Abracon", 1, 0.69, 0.601, 15501,
           parent="mcu", desc="3.2 × 2.5 mm, 10 pF, ±30 ppm",
           why="The crystal Raspberry Pi's own design guide uses.",
@@ -86,11 +89,10 @@ cat("processor", "Processor",
         P("swd", "SWD debug connector", "SM03B-SRSS-TB", "JST", 1, 0.45, 0.381, 64235,
           parent="mcu", desc="3-pin 1.0 mm JST SH, the Raspberry Pi Debug Probe pinout"),
         P("psram", "8 MB PSRAM (optional)", "APS6404L-3SQR-SN", "AP Memory", 0, short="APS6404L (option)",
-          other="https://www.lcsc.com/search?q=APS6404L-3SQR-SN", other_name="LCSC",
           desc="QSPI PSRAM, SOP-8, on the flash bus's second chip-select",
           why="Only if a large in-memory buffer is ever needed.",
           sup=["Needs a free chip-select pin (GPIO 0, 8, 19 or 47); all four are used in the pin map below"],
-          note="DigiKey sells it only on a MikroE board. LCSC stocks the chip."),
+          note="DigiKey sells it only on a MikroE board; Mouser stocks the chip."),
     ])
 
 cat("inertial", "Inertial sensors",
@@ -101,10 +103,10 @@ cat("inertial", "Inertial sensors",
     "second accelerometer reads up to ±320 g, which covers motor ignition and ejection shocks. "
     "Different makers means different MEMS processes and firmware. The gyro's sensitivity to g "
     "matters on a 15 g boost, so measure gyro bias at +1 g and −1 g during the six-position "
-    "calibration. Neither IMU is in stock in the US, and DigiKey gives no restock date for "
-    "either; nor are their close relatives (ICM-42686-P, ICM-42688-P, LSM6DSV16X, "
-    "ISM6HG256X). The in-stock set below, ICM-40609-D plus ASM330LHHX plus H3LIS331DL, "
-    "covers the same ranges between them, with the compromises listed on each card.",
+    "calibration. No authorized US seller has either IMU today. Mouser expects the LSM6DSV320X on "
+    "19 Feb 2027 and the ICM-45686 on 26 Mar 2027. To build sooner, the ICM-42686-P and "
+    "LSM6DSV16X below keep both makers and both ±4000 dps gyros, and an H3LIS331DL adds the "
+    "high-g channel. The two TDK parts can share one footprint.",
     [
         P("icm", "Primary IMU", "ICM-45686", "TDK InvenSense", 1, 5.26, 4.525, 0,
           DK + "tdk-invensense/ICM-45686/24374985",
@@ -112,38 +114,38 @@ cat("inertial", "Inertial sensors",
           why="Low gyro noise and bias drift decide how well attitude holds through coast, when nothing else corrects it.",
           sup=["100 nF on VDD and on VDDIO", "CLKIN from a 32.768 kHz PWM on GPIO25",
                "INT1 to GPIO27; chip-select GPIO9 on the SPI1 sensor bus"],
-          note="0 in stock in the US; no restock date (45-week lead time).",
-          alt=A("ICM-40609-D", "TDK InvenSense", 5.54, 4.769, 1920, "Compromise",
-                "Same maker and the same ±32 g. Its gyro tops out at ±2000 dps instead of ±4000, and "
-                "TDK quotes 4.5 mdps/√Hz gyro noise against 3.8, and 100 µg/√Hz for the accelerometer. "
-                "It comes in a 3 × 3 mm LGA, not 2.5 × 3 mm, so it needs its own footprint. Check its "
-                "clock-input pin in datasheet DS-000330 before relying on the 32.768 kHz clock. With the "
-                "ASM330LHHX below, ±4000 dps is still covered, by one sensor instead of two. TDK's "
-                "ICM-42686-P would match exactly (±32 g, ±4000 dps) but has none until Oct 2027.",
-                url=DK + "tdk-invensense/ICM-40609-D/19200630")),
+          alt=A("ICM-42686-P", "TDK InvenSense", None, None, None, "Same function",
+                "Same maker, ±32 g, ±4000 dps, clock input and 2.5 × 3 mm LGA-14. Both datasheets put power, SPI, "
+                "INT1 and INT2/CLKIN on the same pins. Ground pins 7 and 11, leave 2, 3 and 10 open, and one "
+                "footprint takes either chip (this one is 0.1 mm taller). What you give up: gyro noise is 5.3 "
+                "against 3.8 mdps/√Hz, drift with temperature about double (±0.01 against ±0.005 °/s per °C), and "
+                "the FIFO holds 2 KB instead of 8. Accelerometer noise is the same, 70 µg/√Hz. It has its own "
+                "register map, so its own driver. Mouser has only 44: order it first. If it sells out, the "
+                "ICM-40609-D is the fallback (Mouser and DigiKey, $5.54), with a ±2000 dps gyro and a 3 × 3 mm "
+                "footprint.")),
         P("lsm", "Second IMU, high-g", "LSM6DSV320XTR", "STMicroelectronics", 1, 8.78, 7.602, 0,
           short="LSM6DSV320X",
           desc="6-axis, ±16 g plus ±320 g accelerometers, ±4000 dps gyro, 2.5 × 3 mm LGA-14",
           why="A second, different IMU lets the filter catch one that saturates, sticks or drifts.",
           sup=["100 nF on VDD and on VDDIO", "INT1 to GPIO28; chip-select GPIO15 on SPI1"],
-          note="0 in stock in the US; no restock date.",
-          alt=A("ASM330LHHXTR", "STMicroelectronics", 10.40, 9.023, 576, "Compromise",
-                "Same maker and package size (2.5 × 3 mm LGA-14; compare the pinouts before reusing the "
-                "footprint). Same ±16 g and ±4000 dps, 5 mdps/√Hz gyro noise, 3 °/h bias instability, "
-                "automotive grade to 105 °C. It has no second high-g accelerometer, so the H3LIS331DL "
-                "below takes over above 32 g. ST's ISM6HG256X (±256 g high-g channel) is closer but "
-                "has none until Jun 2027.")),
-        P("hg", "High-g accelerometer (with the ASM330LHHX)", "H3LIS331DLTR", "STMicroelectronics", 1,
-          12.88, 11.214, 3593, short="H3LIS331DL", alt_only=True,
+          alt=A("LSM6DSV16XTR", "STMicroelectronics", 5.75, 4.946, 0, "Compromise",
+                "The same ST family without the ±320 g accelerometer, so the H3LIS331DL below adds the high-g "
+                "channel. Its datasheet (DS13510) gives ±16 g, ±4000 dps, 2.8 mdps/√Hz gyro noise (lower than "
+                "either TDK part), 60 µg/√Hz, a 4.5 KB FIFO and a 2.5 × 3 mm LGA-14. Keep its OIS channel off to "
+                "use ±4000 dps. ST's LSM6DSV320X datasheet was too large to read here, so compare the two "
+                "pinouts before sharing a footprint. It beats the ASM330LHHX suggested earlier: less noise, "
+                "about half the price and far more stock.")),
+        P("hg", "High-g accelerometer (with the LSM6DSV16X)", "H3LIS331DLTR", "STMicroelectronics", 1,
+          12.88, 11.214, 3574, short="H3LIS331DL",
           desc="3-axis ±100/200/400 g, 12-bit, up to 1 kHz, 3 × 3 mm LGA-16",
           why="Only needed while the LSM6DSV320X is unavailable. It reads the ignition and ejection "
-              "shocks above the ICM-40609-D's ±32 g. Coarser than the LSM's high-g channel: 49 mg per "
+              "shocks above the ICM-42686-P's ±32 g. Coarser than the LSM's high-g channel: 49 mg per "
               "count at ±100 g, 15 mg/√Hz noise and up to ±1 g offset, which is fine for peaks but not "
               "for integrating velocity. Takes the place of the ADXL375 option (none until Feb 2027).",
           sup=["100 nF on Vdd and on Vdd_IO",
                "On I2C1 at 400 kHz beside the pin expander, since no chip-select pin is left; CS tied high selects I2C",
                "Polled at up to 1 kHz"],
-          note="Counted only when the alternatives are used."),
+          note="Leave it off once the LSM6DSV320X is available."),
         P("mmc", "Magnetometer", "MMC5983MA", "Memsic", 1, 3.32, 2.829, 70231,
           DK + "memsic-inc/MMC5983MA/10452795",
           desc="3-axis, 18-bit, SET/RESET, 3 × 3 mm LGA-16",
@@ -155,7 +157,7 @@ cat("inertial", "Inertial sensors",
           desc="±2000 dps gyro (bias about 2 °/h) and ±16 g accelerometer, SafeSPI, SOIC-24, about $100",
           why="The upgrade if attitude through a long coast needs to be better than any consumer IMU allows.",
           sup=["Supply and decoupling per the Murata datasheet"],
-          note="Not sold by DigiKey. Check Mouser or ask Murata."),
+          note="DigiKey doesn't sell it and Mouser lists only its evaluation board ($87.10). Ask Murata for the chip and its exact order code."),
     ])
 
 cat("baro", "Barometers",
@@ -166,7 +168,7 @@ cat("baro", "Barometers",
     "3V3, which selects I2C; V2 ties it low for SPI, and gives each baro its own chip-select "
     "on the sensor bus instead of sharing the radio's.",
     [
-        P("ms5611", "Baro, full range", "MS561101BA03-50", "TE Connectivity", 1, 12.25, 10.675, 7719,
+        P("ms5611", "Baro, full range", "MS561101BA03-50", "TE Connectivity", 1, 11.56, None, 7719,
           DK + "te-connectivity-measurement-specialties/MS561101BA03-50/5277445", short="MS5611",
           desc="10–1200 mbar, 24-bit, 5 × 3 mm",
           why="Works to about 31 km and is the sensor the V1 firmware already knows.",
@@ -196,16 +198,17 @@ cat("gps", "GPS",
           note="No qty-10 price listed."),
         P("skytraq", "GPS, apogee (the V1 receiver)", "S1216F8-BD", "SkyTraq", 1, short="S1216F8-BD",
           other="https://www.skytraq.com.tw/", other_name="SkyTraq",
-          desc="Same receiver as V1; datasheets disagree on AND or OR logic",
-          why="Prove it keeps a fix above 18 km at under 515 m/s with a GPS signal simulator, over coax with attenuators, never radiated. If it fails, try Quectel's LG290P with its high-altitude firmware.",
-          sup=["UART1 on GPIO4/5, PPS to GPIO7, reset from the pin expander"],
-          note="Not sold by DigiKey or Mouser; V1 stock or SkyTraq direct."),
+          desc="Same receiver as V1, 12.2 × 16 mm, up to 20 Hz with BeiDou",
+          why="SkyTraq's S1216 datasheet (v0.10) gives the limit as \"Altitude < 18,000m or velocity < 515m/s, not exceeding both\", which is the AND rule this flight needs. The same sheet lists the NMEA altitude field only up to 17,999.9 m, so the fix may hold while the reported height stops. Test both above 18 km with a GPS signal simulator, over coax with attenuators, never radiated.",
+          sup=["UART1 on GPIO4/5, PPS to GPIO7, reset from the pin expander",
+               "Fallback: Quectel LG290P03AAMD in the same 12.2 × 16 mm size, $81.66 plus a 30% tariff at Mouser, 200 due 19 Jan 2027. Quectel's product page states no altitude limit, so ask about its high-altitude firmware first"],
+          note="No US seller has it. SkyTraq's own store has ended the sister S1216F8-GL, and its replacement, the PX1120S, stops at 80 km. Use V1 stock or ask SkyTraq."),
         P("ufl", "U.FL connectors", "U.FL-R-SMT-1(10)", "Hirose", 3, 1.67, 1.417, 421218,
           parent="maxm10", desc="One per GPS and one for the radio"),
         P("gnssant", "GNSS antennas", "2065600100", "Molex", 2, 4.16, None, 2025,
           parent="maxm10", desc="Passive flexible patch, 1575 MHz, 100 mm U.FL cable, adhesive",
           why="Stuck inside a non-conductive section; the receivers' built-in LNA drives it directly.",
-          note="Sold in bags; no qty-10 price listed."),
+          note="Mouser writes the same part as 206560-0100."),
         P("bkp", "GPS backup cells", "MS621FE-FL11E", "Seiko", 2, 2.66, 2.215, 30876, parent="maxm10",
           desc="3 V rechargeable lithium coin, 6.8 mm",
           why="Keeps the time and satellite data between power-ups, for fixes in seconds instead of minutes.",
@@ -222,14 +225,15 @@ cat("radio", "Radio",
     "temperature swings, which matters at SF11 and 125 kHz. A fore and aft antenna through an "
     "RF switch rated for 1 W, and a circularly polarized ground antenna, fill the overhead null.",
     [
-        P("e22", "LoRa module, 1 W", "E22-400M30S", "Ebyte", 1, usd=6.37,
-          other="https://www.lcsc.com/product-detail/C411292.html", other_name="LCSC",
+        P("e22", "LoRa module, 1 W", "E22-400M30S", "Ebyte", 1, usd=6.71,
+          other="https://www.robotshop.com/products/ebyte-e22-400m30s-sx1262-30dbm-spi-12km-ebyte-400mhz-lora-smd-sx1268", other_name="RobotShop",
           desc="SX1268 + power amplifier + LNA + TCXO, 30 dBm, 410–493 MHz, 38.5 × 24 mm",
           why="It draws about 650 mA when transmitting and needs 5 V for full power, so it gets its own rail.",
           sup=["5 V from the second TPS63070", "Chip-select GPIO17 on SPI0; BUSY, RESET, DIO1 on GPIO23, 24, 26",
                "U.FL to an off-board antenna"],
-          note="Not sold by DigiKey or Mouser. LCSC listed it at US$6.25–6.37 (search snapshot), before "
-               "import duty. In the US, 1 W at 433 MHz needs an amateur radio licence (Technician or higher): "
+          note="Not sold by DigiKey, Mouser or Newark, and LCSC has dropped it. RobotShop US lists it at $6.71 "
+               "with tariffs included and 36 in stock, but its site blocks automated reading, so check the page. "
+               "Ebyte's own store asks $7.14 and shows it out of stock. In the US, 1 W at 433 MHz needs an amateur radio licence (Technician or higher): "
                "434 MHz is in the 70 cm amateur band, and licence-free transmitters there are limited to very "
                "low power. Ebyte's 915 MHz E22-900M30S can run licence-free under the FCC's Part 15 rules, "
                "but won't talk to the 434 MHz V1 ground station."),
@@ -256,7 +260,7 @@ cat("storage", "Storage",
           why="Cheap bulk space for the full-rate log; the log's bookkeeping moves to FRAM.",
           sup=["100 nF; 10 kΩ pull-up on chip-select; WP# and HOLD# to 3V3",
                "Chip-select GPIO21 on SPI0"],
-          note="DigiKey's price looked high; check before ordering."),
+          note="The price is real: Mouser asks $34.50."),
         P("fram", "FRAM, 4 Mbit", "CY15B104QN-50SXI", "Infineon", 1, 21.84, 20.248, 1672,
           DK + "infineon-technologies/CY15B104QN-50SXI/10378294", short="CY15B104QN",
           desc="Excelon LP, 50 MHz SPI, 10¹⁵ writes, SOIC-8",
@@ -304,26 +308,17 @@ cat("power", "Power",
         P("pwr_plug", "Battery connector, plug", "1847055", "Phoenix Contact", 1, 2.37, 1.927, 0,
           DK + "phoenix-contact/1847055/2527924", parent="pwr_hdr",
           desc="MC 1,5/2-STF-3,5: plug with screw flange",
-          note="0 in stock in the US; 250 due 24 Dec 2026.",
-          alt=A("1966091", "Phoenix Contact", 3.34, 2.714, 160, "Same function",
-                "FMC 1,5/2-STF-3,5: Phoenix's push-in-spring plug in the same 3.5 mm COMBICON MC family, with "
-                "a mating flange; wires push in instead of being screwed down (0.2–1.5 mm², 8 A). DigiKey "
-                "doesn't list which headers it mates with, so confirm the MCV 1,5/2-GF-3,5 header in "
-                "Phoenix's matching-products list first. Or back-order the original: 250 are due 24 Dec 2026.",
-                url=DK + "phoenix-contact/1966091/2526242")),
-        P("pwr_tvs", "Input TVS", "SMBJ14A", "Littelfuse", 1, 0.5, None, 0,
-          DK + "littelfuse-inc/SMBJ14A/285978", desc="14 V standoff, 23.2 V clamp, SMB",
+          note="Back-order: DigiKey expects 250 on 24 Dec and Mouser 2,424 on 31 Dec. Newark has 938 now at $2.68, shipped from the UK."),
+        P("pwr_tvs", "Input TVS", "SMBJ14A", "Bourns", 1, 0.56, 0.348, 7549,
+          DK_SEARCH.format("SMBJ14A-E3%2F52"), desc="14 V standoff, 23.2 V clamp, SMB",
           why="Clamps spikes from long battery leads before they reach the eFuse.",
-          note="0 in stock in the US; no restock date.",
-          alt=A("SMBJ14A-E3/52", "Vishay", 0.56, 0.348, 7549, "Drop-in",
-                "The same JEDEC SMBJ14A from another maker, in the same SMB package: 14 V standoff, "
-                "23.2 V clamp at 25.9 A.")),
+          note="Any maker's SMBJ14A works. Mouser's Bourns part shows no tariff; its Littelfuse, Eaton and Taiwan Semiconductor ones show 38–55%. DigiKey's is Vishay's SMBJ14A-E3/52."),
         P("efuse", "Input eFuse (auto-retry)", "TPS259470ARPWR", "Texas Instruments", 1, 1.95, 1.434, 0,
           DK + "texas-instruments/TPS259470ARPWR/14123984", short="TPS259470A",
           desc="2.7–23 V, 5.5 A, 28 mΩ, survives −15 V reversed input, blocks reverse current, 2 × 2 mm",
           why="Its enable pin turns the board on, so the screw switch carries almost no current, and an RC on it rides out switch chatter at ejection.",
           sup=["Current-limit resistor; dV/dt capacitor", "Enable from the screw switch through an RC"],
-          note="0 in stock in the US; 3,000 due 8 Jul 2027. TI's comparison table confirms A is auto-retry, L latch-off.",
+          note="None in the US: DigiKey expects 3,000 on 8 Jul 2027 and Mouser its next lot in Jan 2028. TI's comparison table confirms A is auto-retry, L latch-off.",
           alt=A("TPS259472ARPWR", "Texas Instruments", 1.95, 1.434, 33322, "Board change",
                 "Same family, package and pin positions; still auto-retry, active current limiting, "
                 "reverse-polarity protection and 2.7–23 V. Two pins change. Pin 2 becomes OVCSEL: overvoltage is "
@@ -340,23 +335,21 @@ cat("power", "Power",
           sup=["2 × 10 µF 25 V in, 3 × 22 µF out, feedback divider per converter"]),
         P("bbl", "Buck-boost inductors", "XFL4020-152MEC", "Coilcraft", 2, parent="buckboost",
           desc="1.5 µH, 4 × 4 × 2.1 mm; saturation current must clear the converter's ~4 A switch limit",
-          note="Not sold by DigiKey. Coilcraft and Mouser sell it.",
+          note="DigiKey doesn't sell it; Mouser expects 43,642 on 4 Mar 2027. Octopart shows 30 at Newark, but Newark's own site doesn't list it.",
           alt=A("74438357015", "Würth Elektronik", 1.69, 1.607, 2705, "Board change",
                 "1.5 µH, 8.5 A saturation, 6.2 A rated, 20 mΩ maximum: well clear of the converter's ~4 A "
                 "switch limit. It measures 4.1 × 4.1 mm and is 3.1 mm tall against the XFL4020's 2.1 mm, so it "
                 "needs its own footprint and the extra height.")),
         P("ldo_d", "LDO, 3.3 V digital", "TLV75533PDBVR", "Texas Instruments", 1, 0.42, 0.293, 0,
           short="TLV75533P", desc="500 mA, SOT-23-5",
-          sup=["1 µF in and out"], note="0 in stock in the US; 3,000 due 27 May 2027.",
-          alt=A("TLV75733PDBVR", "Texas Instruments", 0.34, 0.236, 22033, "Drop-in",
+          sup=["1 µF in and out"], alt=A("TLV75733PDBVR", "Texas Instruments", 0.34, 0.236, 22033, "Drop-in",
                 "The 1 A part of the same family: identical SOT-23-5 pinout (IN 1, GND 2, EN 3, NC 4, OUT 5), "
                 "active output discharge, 1.45–5.5 V input, 25 µA quiescent current. Dropout per amp is the "
                 "same, about 0.3 Ω (150 mV at 500 mA for the TLV755P, 300 mV at 1 A for this one), so the "
                 "3.6 V rail leaves the same headroom.")),
         P("ldo_s", "LDO, 3.3 V sensors (low noise)", "TPS7A2033PDBVR", "Texas Instruments", 1, 0.35, 0.245, 0,
           short="TPS7A2033P", desc="300 mA, ultra-low noise, SOT-23-5",
-          sup=["1 µF in and out; enable from the pin expander"], note="0 in stock in the US; 3,000 due 13 May 2027.",
-          alt=A("LP5907MFX-3.3/NOPB", "Texas Instruments", 0.66, 0.471, 203484, "Drop-in",
+          sup=["1 µF in and out; enable from the pin expander"], alt=A("LP5907MFX-3.3/NOPB", "Texas Instruments", 0.66, 0.471, 203484, "Drop-in",
                 "Same SOT-23-5 pinout (IN 1, GND 2, EN 3, NC 4, OUT 5) and output discharge when disabled. "
                 "Noise is slightly lower (under 6.5 against 7 µVrms); supply rejection at 1 kHz is lower (82 "
                 "against 95 dB); it gives 250 mA instead of 300 and needs at least 2.2 V in. The sensors draw "
@@ -408,7 +401,7 @@ cat("pyro", "Pyro",
           desc="Same eFuse family as the input, latch-off variant",
           why="Latches off after a fault and stays off until re-armed.",
           sup=["Current limit set to about 5 A", "100 kΩ pull-down on EN"],
-          note="0 in stock in the US; 2,864 due 28 Dec 2026, so back-order it first.",
+          note="Back-order at DigiKey: 2,864 due 28 Dec 2026. Mouser's next lot is due Aug 2027.",
           alt=A("TPS259474LRPWR", "Texas Instruments", 1.95, 1.434, 40990, "Compromise",
                 "Same family, package, adjustable overvoltage cut-off and latch-off. Its overcurrent response "
                 "is a circuit breaker: current between the limit and twice the limit is allowed for the ITIMER "
@@ -417,17 +410,13 @@ cat("pyro", "Pyro",
                 "firing pulse. Pins 3 and 4 become PG and PGTH, so there is no fault flag.")),
         P("hb", "Heartbeat charge pump", "BAT54S,215", "Nexperia", 1, 0.14, 0.087, 0,
           DK + "nexperia-usa-inc/BAT54S-215/763218", parent="arm",
-          desc="Dual Schottky, SOT-23", note="0 in stock in the US; 3,000 due 20 Dec 2027.",
+          desc="Dual Schottky, SOT-23",
           alt=A("BAT54SLT1G", "onsemi", 0.16, 0.099, 4146272, "Drop-in",
                 "The same BAT54S series pair from onsemi: two 30 V, 200 mA Schottky diodes in SOT-23.",
                 url=DK + "onsemi/BAT54SLT1G/918317"),
           why="PWM on GPIO14 through two 100 nF capacitors and this diode pair makes the ARM enable; a steady pin makes nothing."),
-        P("pyro_tvs", "Pyro TVS", "SMBJ14A", "Littelfuse", 1, 0.5, None, 0,
-          DK + "littelfuse-inc/SMBJ14A/285978", parent="arm", desc="Across the pyro input",
-          note="0 in stock in the US; no restock date.",
-          alt=A("SMBJ14A-E3/52", "Vishay", 0.56, 0.348, 7549, "Drop-in",
-                "The same JEDEC SMBJ14A from another maker, in the same SMB package: 14 V standoff, "
-                "23.2 V clamp at 25.9 A.")),
+        P("pyro_tvs", "Pyro TVS", "SMBJ14A", "Bourns", 1, 0.56, 0.348, 7549,
+          DK_SEARCH.format("SMBJ14A-E3%2F52"), parent="arm", desc="Across the pyro input"),
         P("resv", "Reservoir capacitors", "EEH-ZC1E221P", "Panasonic", 2, 1.19, 0.761, 5131,
           parent="arm", desc="220 µF 25 V polymer, battery side of the ARM eFuse, with a 10 kΩ bleed",
           why="Supply the firing spike and hide the battery wire's resistance."),
@@ -437,14 +426,14 @@ cat("pyro", "Pyro",
           why="Fully on from a 3.3 V pin. Four fire the channels; the fifth drives the buzzer.",
           sup=["100 Ω gate resistor and 100 kΩ pull-down each",
                "Continuity divider from each channel node to GPIO43–46"],
-          note="Stand-in for the IRLML6344 (30 V, 29 mΩ), which is out of stock with a 52-week lead time."),
+          note="Stand-in for the IRLML6344 (30 V, 29 mΩ), which is out of stock. Mouser doesn't list the AO3400A."),
         P("fet_alt", "Firing FETs (preferred, long lead)", "IRLML6344TRPBF", "Infineon", 0, 0.47, 0.291, 0,
-          parent="fet", desc="30 V, 5 A, 29 mΩ at 4.5 V", note="0 in stock, 52-week lead time."),
+          parent="fet", desc="30 V, 5 A, 29 mΩ at 4.5 V", note="None at DigiKey or Mouser; Mouser has 255,742 on order, no date shown."),
         P("chtvs", "Channel TVS", "SMF15A", "Littelfuse", 4, 0.53, None, 0,
           DK + "littelfuse-inc/SMF15A/3672397", parent="fet", desc="15 V standoff, SOD-123FL, one per output",
-          note="0 in stock in the US; no restock date.",
+          note="Littelfuse's is out at DigiKey and Mouser.",
           alt=A("SMF15A-TP", "Micro Commercial (MCC)", 0.39, 0.238, 14594, "Drop-in",
-                "The same SMF15A ratings in SOD-123FL: 15 V standoff, 24.4 V clamp at 8.2 A.")),
+                "The same SMF15A ratings in SOD-123FL: 15 V standoff, 24.4 V clamp at 8.2 A. Mouser's equivalent is Taiwan Semiconductor's SMF15A.")),
         P("ina", "Firing-current amplifier", "INA180A2IDBVR", "Texas Instruments", 1, 0.58, 0.412, 30979,
           short="INA180A2", desc="Gain 50, SOT-23-5",
           why="Logs each fire, for example 2.3 A for 18 ms then open, so you know the match fired and when.",
@@ -456,13 +445,7 @@ cat("pyro", "Pyro",
           sup=["Pyro ground joins logic ground at one point, near the battery inputs"]),
         P("py_plug", "Pyro connectors, plug", "1847055", "Phoenix Contact", 5, 2.37, 1.927, 0,
           DK + "phoenix-contact/1847055/2527924", parent="py_hdr", desc="MC 1,5/2-STF-3,5",
-          note="0 in stock in the US; 250 due 24 Dec 2026.",
-          alt=A("1966091", "Phoenix Contact", 3.34, 2.714, 160, "Same function",
-                "FMC 1,5/2-STF-3,5: Phoenix's push-in-spring plug in the same 3.5 mm COMBICON MC family, with "
-                "a mating flange; wires push in instead of being screwed down (0.2–1.5 mm², 8 A). DigiKey "
-                "doesn't list which headers it mates with, so confirm the MCV 1,5/2-GF-3,5 header in "
-                "Phoenix's matching-products list first. Or back-order the original: 250 are due 24 Dec 2026.",
-                url=DK + "phoenix-contact/1966091/2526242")),
+          note="Back-order: DigiKey expects 250 on 24 Dec and Mouser 2,424 on 31 Dec. Newark has 938 now at $2.68, shipped from the UK."),
         P("smart", "Per-channel smart switch (alternative design)", "TPS1H200AQDGNRQ1", "Texas Instruments", 0,
           2.14, 1.575, 43262, short="TPS1H200A-Q1 (option)",
           desc="3.4–40 V, 200 mΩ, adjustable current limit, open-load detection, HVSSOP-8",
@@ -495,7 +478,7 @@ GPIO_EXTRA = """
 </tbody></table></div>
 <ul class="rules">
 <li><b>On the expander:</b> RGB LED, button, USB-present sense, both GPS resets, sensor-rail and radio-rail enables, two switched outputs, servo-rail enable, antenna switch. 13 of its 16 pins; 3 spare.</li>
-<li><b>With the in-stock IMU alternatives:</b> the ICM-40609-D and ASM330LHHX take the ICM-45686 and LSM6DSV320X chip-selects and interrupts, and the H3LIS331DL goes on I2C1 beside the expander, because no chip-select pin is left.</li>
+<li><b>With the in-stock IMUs:</b> the ICM-42686-P and LSM6DSV16X take the ICM-45686 and LSM6DSV320X chip-selects and interrupts, and the H3LIS331DL goes on I2C1 beside the expander, because no chip-select pin is left.</li>
 <li><b>Never on the expander:</b> firing pins, ARM, chip-selects, interrupts, PPS or breakwires. They need the processor's own pins.</li>
 <li><b>Pull-downs and pull-ups:</b> 100 kΩ pull-downs on all firing pins and ARM; 10 kΩ pull-ups on every chip-select, so nothing fights over a bus during boot.</li>
 <li><b>Off-board lines:</b> a series resistor and ESD protection on breakwires, servos and outputs. The A4's 5 V-tolerant pins tolerate 5 V only while the chip is powered.</li>
@@ -544,15 +527,15 @@ cat("passives", "Passives",
         P("c1u", "1 µF 25 V X5R 0402", "CL05A105KA5NQNC", "Samsung", 12, 0.19, 0.109, 1060395,
           desc="LDO inputs and outputs, sensor supplies"),
         P("c4u7", "4.7 µF 25 V X5R 0603", "CL10A475KA8NQNC", "Samsung", 8, 0.39, 0.23, 89652,
-          desc="Processor core regulator, bulk on each rail", note="DigiKey marks it not for new designs."),
+          desc="Processor core regulator, bulk on each rail", note="DigiKey marks it not for new designs. Murata's GRM188R61E475KE11D is the active equivalent, but DigiKey and Mouser are out of it until 2027."),
         P("c10u", "10 µF 25 V X5R 0805", "GRM21BR61E106KA73L", "Murata", 10, 0.17, 0.095, 1562284,
           desc="Converter inputs (VSYS reaches 12.6 V)"),
         P("c22u", "22 µF 10 V X5R 0805", "GRM21BR61A226ME44L", "Murata", 6, 0.32, 0.187, 0,
-          desc="Converter outputs", note="0 in stock in the US; 3,000 due 23 Mar 2027.",
-          alt=A("LMK212BJ226MG-T", "Taiyo Yuden", 0.46, 0.275, 103956, "Drop-in",
-                "Same 22 µF, 10 V, X5R, 0805, ±20%. DigiKey marks it not for new designs. If the layout has "
-                "room, a 22 µF 25 V 1206 (Samsung CL31A226KAHNNNE, 497 in stock) keeps more of its "
-                "capacitance at 5 V.")),
+          desc="Converter outputs", note="None at DigiKey (3,000 due 23 Mar 2027) or Mouser. Newark has 10,798 at $0.602, tariffs included.",
+          alt=A("GXT21BR61C226ME13L", "Murata", 0.46, 0.279, 0, "Drop-in",
+                "Same maker, 22 µF, X5R, 0805, ±20%, but rated 16 V instead of 10 and automotive grade "
+                "(AEC-Q200). It replaces the Taiyo Yuden LMK212BJ226MG-T suggested earlier, which Mouser now "
+                "marks obsolete.")),
         P("c15p", "15 pF 50 V C0G 0402", "GRM1555C1H150JA01D", "Murata", 2, 0.1, 0.023, 54395,
           desc="Crystal load capacitors"),
         P("res", "Resistors, 0402 1% (priced as 10 kΩ)", "RC0402FR-0710KL", "Yageo", 60, 0.1, 0.023, 11762561,
@@ -562,73 +545,148 @@ cat("passives", "Passives",
 ROWS = [p for c in CATS for p in c["parts"]]
 
 
-# ---------------------------------------------------------------- prices
-def qty_unit(price1, price10, qty):
-    if price1 is None:
-        return None
-    return price10 if (qty >= 10 and price10 is not None) else price1
+# ---------------------------------------------------------------- offers and the order plan
+def dk_offers():
+    """DigiKey's offer per part number, gathered from the parts above."""
+    out = dict(DIGIKEY_EXTRA)
+    for p in ROWS:
+        for x in (p, p["alt"]):
+            if x and x["dk1"] is not None:
+                code, maker = DIGIKEY_CODE.get(x["mpn"], (None, None))
+                out[x["mpn"]] = O(x["dk1"], x["dk10"], x["stock"], code=code, maker=maker,
+                                  eta=DIGIKEY_DUE.get(x["mpn"], ""), url=x["dk"])
+    return out
 
 
-def uses_alt(p):
-    """Buy the alternative when the part is out of stock in the US or not sold by DigiKey."""
-    return bool(p["alt"]) and (p["dk1"] is None or p["stock"] == 0)
+DK_OFFERS = dk_offers()
+SELLERS = {"DigiKey": DK_OFFERS, "Mouser": MOUSER_OFFERS, "Newark": NEWARK}
+PLAN = ("DigiKey", "Mouser")
 
 
-def qty(p, alts=True):
-    return 0 if (p["alt_only"] and not alts) else p["qty"]
+def offers(mpn):
+    """Every known (seller, offer) for a part number, preferred sellers first."""
+    out = []
+    for name, table in SELLERS.items():
+        if mpn in table:
+            o = dict(table[mpn])
+            o["url"] = o["url"] or (MOUSER if name == "Mouser" else DK_SEARCH).format(quote(o["code"] or mpn, safe=""))
+            out.append((name, o))
+    return out + OTHER.get(mpn, [])
 
 
-def best(p, alts=True):
-    """(unit $, seller, url, what you buy) or None."""
-    if alts and uses_alt(p):
-        a = p["alt"]
-        return (qty_unit(a["dk1"], a["dk10"], p["qty"]), "DigiKey", a["url"], a["mpn"])
-    opts = []
-    if p["dk1"] is not None:
-        opts.append((qty_unit(p["dk1"], p["dk10"], p["qty"]), "DigiKey", p["dk"], p["mpn"]))
-    if p["usd"] is not None:
-        opts.append((p["usd"], p["other_name"], p["other"], p["mpn"]))
-    return min(opts) if opts else None
+def tariff(mpn, seller, o):
+    """Tariff fraction to budget. DigiKey shows no rate, so assume Mouser's for the same part."""
+    if o["incl"]:
+        return 0.0
+    if o["tariff"] is not None:
+        return o["tariff"]
+    return (MOUSER_OFFERS.get(mpn, {}).get("tariff") or 0.0) if seller == "DigiKey" else 0.0
 
 
-def line_total(p, alts=True):
-    b = best(p, alts)
-    return b[0] * qty(p, alts) if b else 0.0
+def buy(mpn, need, sellers):
+    """Cheapest way to get `need` pieces, counting price breaks and tariffs, or None."""
+    found = []
+    main = any(mpn in table for table in SELLERS.values())  # others only for parts no main seller lists
+    for i, (seller, o) in enumerate(offers(mpn)):
+        listed = seller in sellers or (seller not in SELLERS and not main)
+        if not listed or not need or ((o["stock"] or 0) < need and (seller, mpn) not in SOON):
+            continue
+        n = -(-need // o["mult"]) * o["mult"]
+        unit = o["p10"] if n >= 10 and o["p10"] else o["p1"]
+        if n < 10 and o["p10"] and 10 * o["p10"] < n * unit:
+            n, unit = 10, o["p10"]
+        t = tariff(mpn, seller, o)
+        found.append((round(n * unit * (1 + t), 6), i, dict(
+            seller=seller, mpn=mpn, code=o["code"] or mpn, maker=o["maker"], n=n, unit=unit, parts=n * unit,
+            tariff=n * unit * t, rate=t, url=o["url"], soon=(o["stock"] or 0) < need, eta=o["eta"])))
+    return min(found)[2] if found else None
 
 
-TOTAL = sum(line_total(p) for p in ROWS)
-TOTAL_ORIG = sum(line_total(p, False) for p in ROWS)
-UNPRICED = [p for p in ROWS if qty(p) and best(p) is None]
-UNPRICED_ORIG = [p for p in ROWS if qty(p, False) and best(p, False) is None]
-NO_STOCK = [p for p in ROWS if p["stock"] == 0 and p["qty"] and not p["alt_only"]]
-NOT_AT_DK = [p for p in ROWS if p["dk1"] is None and p["alt"]]
+def pick(p, sellers=PLAN, boards=1):
+    """What to buy for a part line: the part itself, else its in-stock alternative."""
+    need = p["qty"] * boards
+    return buy(p["mpn"], need, sellers) or (buy(p["alt"]["mpn"], need, sellers) if p["alt"] else None)
+
+
+FITTED = [p for p in ROWS if p["qty"]]
+PICKS = {p["key"]: pick(p) for p in FITTED}
+UNPRICED = [p for p in FITTED if PICKS[p["key"]] is None]
+SWAPPED = [p for p in FITTED if PICKS[p["key"]] and PICKS[p["key"]]["mpn"] != p["mpn"]]
+BACKORDER = [p for p in FITTED if PICKS[p["key"]] and PICKS[p["key"]]["soon"]]
+
+
+def totals(sellers, swap=None, boards=1):
+    """(parts $, tariffs $, shipping $, missing part numbers) for a set of sellers."""
+    parts = duty = 0.0
+    missing = []
+    for p in FITTED:
+        b = pick(p, sellers, boards)
+        if b is None and swap and p["key"] in swap:
+            b = buy(swap[p["key"]], p["qty"] * boards, sellers)
+        if b is None:
+            missing.append((p["alt"] or p)["mpn"])
+        else:
+            parts += b["parts"]
+            duty += b["tariff"]
+    return parts, duty, sum(SHIPPING[s] for s in sellers), missing
+
+
+PARTS, DUTY, SHIP, _ = totals(PLAN)
+TOTAL = PARTS + DUTY
+
+
+def line_total(p):
+    b = PICKS.get(p["key"])
+    return b["parts"] + b["tariff"] if b else 0.0
 
 
 def usd(x):
     return f"${x:,.2f}"
 
 
+def unit_usd(x):
+    return f"${x:,.2f}" if x >= 0.1 and round(x, 2) == x else f"${x:,.3f}"
+
+
 # ---------------------------------------------------------------- HTML
 def price_tag(p):
-    b = best(p)
+    if not p["qty"]:
+        return ""
+    b = PICKS[p["key"]]
     if b is None:
-        where = p["other_name"] or "other sellers"
-        return f'<span class="price none">no DigiKey price · {E(where)}</span>'
-    v, src, url, what = b
-    n = f"× {qty(p)}" if qty(p) else "not fitted"
-    alt = f' · {E(what)}' if what != p["mpn"] else ""
-    return f'<a class="price" href="{E(url)}">{usd(v)} {E(src)}{alt} <span>{n}</span></a>'
+        return '<span class="price none">no US seller today</span>'
+    extra = f' + {b["rate"]:.0%} tariff' if b["rate"] else ""
+    each = " each" if b["n"] > 1 else ""
+    when = f', {b["eta"]}' if b["soon"] else ""
+    return (f'<a class="price" href="{E(b["url"])}">Buy {b["n"]} × {E(b["code"])} at {E(b["seller"])} '
+            f'<span>{unit_usd(b["unit"])}{each}{extra}{E(when)}</span></a>')
+
+
+def offer_line(mpn):
+    """Every seller of one part number, on one line."""
+    bits = []
+    for seller, o in offers(mpn):
+        if o["stock"] is None:
+            stock = o["eta"]
+        elif o["stock"]:
+            stock = f'{o["stock"]:,} in stock' + (f', {o["eta"]}' if seller not in SELLERS and o["eta"] else "")
+        else:
+            stock = "none" + (f', {o["eta"]}' if o["eta"] else "")
+        duty = " incl. tariffs" if o["incl"] else (f' +{o["tariff"]:.0%} tariff' if o["tariff"] else "")
+        unread = " (page not read)" if not o["seen"] else ""
+        other = f' ({E(o["maker"])}\'s {E(o["code"] or mpn)})' if o["maker"] else ""
+        bits.append(f'<a href="{E(o["url"])}">{E(seller)}</a>{other} {unit_usd(o["p1"])}{duty}, {E(stock)}{unread}')
+    return f'<p class="offers">{" · ".join(bits)}</p>' if bits else ""
 
 
 def alt_box(p):
     a = p["alt"]
     if not a:
         return ""
-    head = "Not sold by DigiKey." if p["dk1"] is None else "Out of stock in the US."
-    return (f'<div class="alt"><p class="ah">{head} In stock instead: <b class="mono">{E(a["mpn"])}</b> '
-            f'({E(a["maker"])}), <a href="{E(a["url"])}">{usd(a["dk1"])} at DigiKey, {a["stock"]:,} in stock</a> '
+    head = "If that date slips:" if p in BACKORDER else "Buy instead:"
+    return (f'<div class="alt"><p class="ah">{head} <b class="mono">{E(a["mpn"])}</b> ({E(a["maker"])}) '
             f'<span class="fit f-{a["fit"].split()[0].lower()}">{E(a["fit"])}</span></p>'
-            f'<p>{E(a["change"])}</p></div>')
+            f'{offer_line(a["mpn"])}<p>{E(a["change"])}</p></div>')
 
 
 def sentences(items):
@@ -644,11 +702,11 @@ def support_li(p):
     head = f'<b class="mono">{E(p["mpn"])}</b> · {E(p["role"])}'
     body = sentences([p["desc"], p["why"], *p["sup"]])
     warn = f'<span class="warn">{E(p["note"])}</span>' if p["note"] else ""
-    return f'<li class="bom">{head} {price_tag(p)}<br><span class="d">{E(body)}</span>{warn}{alt_box(p)}</li>'
+    return f'<li class="bom">{head} {price_tag(p)}<br><span class="d">{E(body)}</span>{offer_line(p["mpn"])}{warn}{alt_box(p)}</li>'
 
 
 def part_card(p, kids):
-    opt = " opt" if p["qty"] == 0 or p["alt_only"] else ""
+    opt = " opt" if p["qty"] == 0 else ""
     sup = "".join(support_li(k) for k in kids) + "".join(f"<li>{E(s)}</li>" for s in p["sup"])
     warn = f'<p class="warn">{E(p["note"])}</p>' if p["note"] else ""
     why = f"<p>{E(p['why'])}</p>" if p["why"] else ""
@@ -656,7 +714,7 @@ def part_card(p, kids):
                if sup else '<div class="sup empty"></div>')
     return f"""<article class="part{opt}" id="p-{p['key']}">
 <div class="main"><p class="role">{E(p['role'])}</p><h3 class="mono">{E(p['mpn'])}</h3>
-<p class="mk">{E(p['maker'])} · {E(p['desc'])}</p>{why}{price_tag(p)}{warn}</div>
+<p class="mk">{E(p['maker'])} · {E(p['desc'])}</p>{why}{price_tag(p)}{offer_line(p["mpn"])}{warn}</div>
 {support}{alt_box(p)}</article>"""
 
 
@@ -674,7 +732,7 @@ def hero_map():
         if c["id"] == "passives":
             continue
         chips = "".join(
-            f'<li class="{"opt" if p["qty"] == 0 or p["alt_only"] else ""}"><a href="#p-{p["key"]}">{E(p["short"])}</a></li>'
+            f'<li class="{"opt" if p["qty"] == 0 else ""}"><a href="#p-{p["key"]}">{E(p["short"])}</a></li>'
             for p in c["parts"] if p["parent"] is None)
         rows.append(f'<li><a class="node" href="#{c["id"]}">{E(c["name"])}</a><ul class="chips">{chips}</ul></li>')
     return ('<nav class="map" aria-label="Parts hierarchy: the flight computer splits into '
@@ -755,6 +813,8 @@ nav.scroll a{text-decoration:none;padding:8px 0}nav.scroll a:hover{color:var(--a
 .price{display:inline-block;margin-top:6px;font-size:14px;font-weight:600;text-decoration:none;border-bottom:1px solid var(--acc)}
 .price span{font-weight:400;color:var(--muted)}
 .price.none{border:0;color:var(--muted);font-weight:400}
+.nw{white-space:nowrap}
+.offers{margin:4px 0!important;font-size:14px;color:var(--muted)}.offers a{font-weight:600}
 .warn{background:var(--warn);color:var(--warnk);font-size:14px;padding:4px 8px;border-radius:4px;display:block;margin-top:8px}
 .alt{margin-top:10px;padding:8px 10px;border-left:3px solid var(--org);background:light-dark(#fff7ea,#1d1b17);border-radius:0 4px 4px 0;font-size:14px}
 .part>.alt{grid-column:1/-1;margin-top:0}
@@ -811,28 +871,61 @@ footer{color:var(--muted);font-size:14px}
 STACK_JS = """<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>"""
 
 
-def short_note(p):
-    """The restock part of a stock note, as one short clause."""
-    n = p["note"].replace("0 in stock in the US; ", "").replace("0 in stock in the US", "").strip(" .")
-    n = n.split(". ")[0].split(", so ")[0]
-    return (n[:1].upper() + n[1:]) if n else "No restock date"
+def anchor(p):
+    return f'#p-{p["parent"] or p["key"]}'
+
+
+def carts():
+    """{seller: [line, ...]} for the order plan, same order code merged into one line."""
+    out = {}
+    for p in FITTED:
+        b = PICKS[p["key"]]
+        if b:
+            line = out.setdefault(b["seller"], {}).setdefault(b["code"], dict(
+                code=b["code"], maker=b["maker"] or (p["alt"] if b["mpn"] != p["mpn"] else p)["maker"], n=0, cost=0.0,
+                keys=[], url=b["url"], soon=b["soon"], eta=b["eta"]))
+            line["n"] += b["n"]
+            line["cost"] += b["parts"] + b["tariff"]
+            line["keys"].append(p["key"])
+    return {k: list(v.values()) for k, v in out.items()}
+
+
+def scenario_rows():
+    swap = {"icm": "ICM-40609-D", "lsm": "ASM330LHHXTR", "c22u": "LMK212BJ226MG-T"}
+    rows = [("DigiKey + Mouser (chosen)", PLAN, "The ICM-42686-P and LSM6DSV16X, both ±4000 dps."),
+            ("DigiKey only", ("DigiKey",), "DigiKey has neither IMU, so it needs the ICM-40609-D (±2000 dps), the noisier ASM330LHHX and an obsolete 22 µF capacitor."),
+            ("DigiKey + Mouser + Newark", ("DigiKey", "Mouser", "Newark"),
+             "Newark's tariffs are included in its prices, but its shipping costs more than that saves. The fee for its UK stock isn't published, so this is a minimum.")]
+    out = ""
+    for name, sellers, note in rows:
+        parts, duty, ship, missing = totals(sellers, swap)
+        assert set(missing) <= {p["mpn"] for p in UNPRICED}, f"{name} leaves out {missing}"
+        out += (f"<tr><td><b>{E(name)}</b></td><td>{usd(parts)}</td><td>{usd(duty)}</td><td>{usd(ship)}</td>"
+                f"<td><b>{usd(parts + duty + ship)}</b></td><td>{E(note)}</td></tr>")
+    return out
+
+
+def cart_rows():
+    out = ""
+    for seller, lines in sorted(carts().items(), key=lambda kv: -len(kv[1])):
+        items = ", ".join(f'<span class="nw"><a class="mono" href="{E(x["url"])}">{E(x["code"])}</a> × {x["n"]}</span>'
+                          + (f' ({E(x["eta"])})' if x["soon"] else "") for x in lines)
+        out += (f'<tr><td><b>{E(seller)}</b></td><td>{len(lines)}</td><td>{usd(sum(x["cost"] for x in lines))}</td>'
+                f'<td>{items}</td></tr>')
+    return out
 
 
 def build_html():
     nav = "".join(f'<a href="#{c["id"]}">{E(c["name"])}</a>' for c in CATS) + '<a href="#prices">Prices</a>'
     unpriced = ", ".join(p["mpn"] for p in UNPRICED) or "nothing"
-    nostock = "".join(
-        f'<li><b class="mono">{E(p["mpn"])}</b> · {E(p["role"])}: {E(short_note(p))}. '
-        + (f'In stock instead: <a href="#p-{p["key"] if p["parent"] is None else p["parent"]}" class="mono">{E(p["alt"]["mpn"])}</a> '
-           f'<span class="fit f-{p["alt"]["fit"].split()[0].lower()}">{E(p["alt"]["fit"])}</span>' if p["alt"] else "")
-        + '</li>' for p in NO_STOCK)
-    notdk = "".join(f'<li><b class="mono">{E(p["mpn"])}</b> · {E(p["role"])}: {E(p["note"].replace("Not sold by DigiKey. ", ""))} In stock instead: '
-                    f'<span class="mono">{E(p["alt"]["mpn"])}</span> <span class="fit f-{p["alt"]["fit"].split()[0].lower()}">'
-                    f'{E(p["alt"]["fit"])}</span></li>' for p in NOT_AT_DK)
-    fitted = sum(1 for p in ROWS if p["qty"] and not p["alt_only"])
+    swapped = "".join(
+        f'<li><b class="mono">{E(p["mpn"])}</b> → <a href="{anchor(p)}" class="mono">{E(p["alt"]["mpn"])}</a> '
+        f'<span class="fit f-{p["alt"]["fit"].split()[0].lower()}">{E(p["alt"]["fit"])}</span></li>' for p in SWAPPED)
+    back = "".join(f'<li><a href="{anchor(p)}" class="mono">{E(p["mpn"])}</a> × {p["qty"]}: '
+                   f'{E(PICKS[p["key"]]["seller"])}, {E(PICKS[p["key"]]["eta"])}</li>' for p in BACKORDER)
+    fitted = len(FITTED)
     mem = sum(line_total(p) for p in ROWS if p["key"] in ("nand", "fram")) / TOTAL
-    gap = [p["mpn"] for p in UNPRICED_ORIG if p not in UNPRICED]
-    orig_gap = f" without the {', '.join(gap)}, which DigiKey doesn't sell" if gap else ""
+    five, five_nw = (sum(totals(s, boards=5)[:3]) / 5 for s in (PLAN, PLAN + ("Newark",)))
     sections = "".join(section(c) for c in CATS)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -846,166 +939,261 @@ def build_html():
 <div class="htext"><h1>SpaceNav V2 parts</h1>
 <p>An RP2354B flight computer for two-stage flights to about 100 km: two IMUs from different makers, two barometers, a magnetometer, two GPS receivers, a 1 W LoRa radio, FRAM beside the NAND log, a 1S–3S buck-boost supply, and four pyro channels that each need three independent switches to fire. Priced and stock-checked for building in the United States.</p></div>
 <div class="hmap">{hero_map()}</div>
-<div class="hmore"><ul class="figs"><li><b>{usd(TOTAL)}</b><span>parts per board at DigiKey US with the in-stock alternatives ({usd(TOTAL_ORIG)} with the original parts)</span></li>
+<div class="hmore"><ul class="figs"><li><b>{usd(TOTAL)}</b><span>parts for one board, with about ${DUTY:,.0f} of tariffs</span></li>
+<li><b>{usd(SHIP)}</b><span>shipping for one DigiKey and one Mouser order</span></li>
 <li><b>{fitted}</b><span>fitted part lines</span></li>
-<li><b>48 of 48</b><span>GPIO used</span></li><li><b>{len(NO_STOCK)}</b><span>lines out of stock in the US, each with an in-stock alternative</span></li></ul>
+<li><b>{len(SWAPPED)}</b><span>lines bought as an in-stock alternative</span></li></ul>
 <div><p><b>Do first:</b></p><ol class="todo">
-<li>Prove the apogee GPS keeps a fix above 80 km with a GPS signal simulator before designing around it.</li>
-<li>Choose the IMUs. Neither the ICM-45686 nor the LSM6DSV320X is in stock in the US, and neither has a restock date. The in-stock ICM-40609-D, ASM330LHHX and H3LIS331DL cover the same ranges with the compromises listed under <a href="#inertial">Inertial sensors</a>.</li>
-<li>Order the rest. The LDO, TVS, diode and 22 µF alternatives drop straight in; the eFuse alternatives change a few pins, and the original ARM eFuse is due back 28 Dec.</li>
+<li>Order the ICM-42686-P from Mouser. It has 44, and no other seller checked has any.</li>
+<li>Find an apogee GPS. No US seller has the S1216F8-BD, so use V1 stock or ask SkyTraq, and prove on a GPS signal simulator that it keeps a fix and a height above 80 km.</li>
+<li>Order the rest from DigiKey and Mouser. The battery and pyro plugs and the ARM eFuse are back-orders due between 24 and 31 Dec.</li>
 <li>To fly the 1 W 434 MHz radio in the US, get an amateur radio licence, or switch to the 915 MHz E22-900M30S.</li>
 <li>Check every GPIO number against the RP2350 datasheet before layout.</li></ol>
-<p><a href="{SHEET_URL}">Open the parts spreadsheet</a>: US prices and stock, the alternatives, links, and totals that update when you add Mouser prices.</p></div></div>
+<p><a href="{SHEET_URL}">Open the parts spreadsheet</a>: every seller, price and stock for each part, with totals that follow the number of boards and the sellers you allow.</p></div></div>
 </div></header>
 <nav class="scroll" aria-label="Sections">{nav}</nav>
 {sections}
 <section class="band cat" id="prices"><div class="wrap">
-<h2>About {usd(TOTAL)} a board in parts, before the PCB and assembly</h2>
-<p class="lede">DigiKey US prices in US dollars before sales tax, with US stock, read {CHECKED}. Wherever a part is out of stock or not sold by DigiKey, the total uses its in-stock alternative; with the original parts it would be {usd(TOTAL_ORIG)}{orig_gap}. The radio is at LCSC's price before import duty. Not counted: {E(unpriced)}. The NAND and FRAM are {mem:.0%} of the total.</p>
+<h2>About ${TOTAL + SHIP:,.0f} for one board's parts, delivered</h2>
+<p class="lede">That is {usd(PARTS)} in parts, about {usd(DUTY)} in tariffs and {usd(SHIP)} in shipping, before sales tax, the PCB and assembly. Prices and US stock were read {CHECKED}. Not counted: {E(unpriced)}, which no US seller has, and RobotShop's shipping for the radio. The NAND and FRAM are {mem:.0%} of the parts.</p>
+<h3>Which sellers to use</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Order from</th><th>Parts</th><th>Tariffs</th><th>Shipping</th><th>Total</th><th>What changes</th></tr></thead><tbody>{scenario_rows()}</tbody></table></div>
+<p class="cap">Mouser shows a tariff rate on each part. DigiKey only says a tariff may apply, so these totals assume Mouser's rate for the same part. For five boards the cost falls to about ${five:,.0f} each from DigiKey and Mouser, and adding Newark then saves roughly ${five - five_nw:,.0f} more per board, before its UK handling fee.</p>
+<h3>What goes in each order</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Lines</th><th>Cost</th><th>Order codes and quantities for one board</th></tr></thead><tbody>{cart_rows()}</tbody></table></div>
+<h3>Where the money goes</h3>
 <div class="bars">{cost_bars()}</div>
 <div class="cols">
-<div><h3>Out of stock in the US</h3><ul>{nostock}</ul><h3>Not sold by DigiKey</h3><ul>{notdk}</ul></div>
+<div><h3>Swapped because the first choice is out</h3><ul>{swapped}</ul><h3>Back-orders</h3><ul>{back}</ul></div>
 <div><h3>Buying in the US</h3><ul>
-<li><b>DigiKey</b> (ships from Minnesota): US shipping from $4.99 (USPS Ground Advantage) or $8.49 (UPS or FedEx Ground); its delivery page states no free-shipping threshold for US orders. Sales tax is charged by state. US orders can carry a tariff charge on what DigiKey calls Tariff products; its tariff page (updated 8 Sep 2026) lists Section 301 duties on Chinese-origin goods as still in force.</li>
-<li><b>Mouser</b> (ships from Texas): its US shipping page timed out, and its other country sites quote free shipping from $60 to $100 in US dollars, so check the cart. Mouser also blocks automated price lookups, so its prices are left for you in the spreadsheet.</li>
-<li><b>LCSC</b> (the radio; the PSRAM option): ships from China, and duty plus a broker's fee can be charged on delivery. Buyers in Dec 2025 reported that LCSC won't prepay duties (DDP), and charges that ranged from nothing to several times the parts' value.</li></ul></div>
+<li><b>DigiKey</b> ships from Minnesota: $4.99 by USPS or $8.49 by UPS or FedEx Ground, with no free-shipping threshold stated for US orders.</li>
+<li><b>Mouser</b> ships from Texas: 2-day delivery from $9.99. Ground rates only appear in the cart.</li>
+<li><b>Newark</b> charges $9.99 on orders under $150 and nothing above, but only from its US stock. The parts checked here mostly ship from the UK, with a separate handling fee and 4–6 business days. It is the backup for the 1847055 plugs, the H3LIS331DL, the FRAM and the original 22 µF capacitor.</li>
+<li><b>Brokers</b> on Octopart (Win Source, UnikeyIC, Worldway and similar) are left out. They aren't authorized by the makers, and a counterfeit part in the pyro or power path is a safety problem.</li>
+<li><b>Sales tax</b> depends on your state and is added at checkout.</li></ul></div>
 </div>
 <p><a class="btn" href="{SHEET_URL}">Open the parts spreadsheet</a></p>
-<footer><p>Prices and stock were read from DigiKey's search and product pages through an automated summary, so check each on the live page before ordering. Specs for the alternatives come from the datasheets linked below, except the ICM-40609-D's, which come from TDK's product listings. Sources: <a href="https://www.digikey.com/en/help-support/delivery-information/delivery-time-and-cost">DigiKey US delivery</a>, <a href="https://www.digikey.com/resources/tariff-resources">DigiKey tariff updates</a>, <a href="https://www.eevblog.com/forum/manufacture/lcscglobal-direct-shipping-to-usa-tariff-question/">LCSC tariff reports (EEVblog)</a>, <a href="https://www.lcsc.com/product-detail/C411292.html">LCSC E22-400M30S</a>, <a href="https://www.ti.com/lit/ds/symlink/tps25947.pdf">TPS25947</a>, <a href="https://www.ti.com/lit/ds/symlink/tlv755p.pdf">TLV755P</a>, <a href="https://www.ti.com/lit/ds/symlink/tlv757p.pdf">TLV757P</a>, <a href="https://www.ti.com/lit/ds/symlink/tps7a20.pdf">TPS7A20</a>, <a href="https://www.ti.com/lit/ds/symlink/lp5907.pdf">LP5907</a>, <a href="https://www.st.com/resource/en/datasheet/asm330lhhx.pdf">ASM330LHHX</a>, <a href="https://www.st.com/resource/en/datasheet/h3lis331dl.pdf">H3LIS331DL</a>, <a href="https://invensense.tdk.com/wp-content/uploads/2022/07/DS-000330-ICM-40609-D-v1.2.pdf">ICM-40609-D</a>, <a href="https://www.ti.com/product/TPS63070">TPS63070</a>, <a href="https://www.infineon.com/dgdl/Infineon-CY15B104QN_CY15V104QN_Excelon(TM)_LP_4-Mbit_(512K_X_8)_Serial_(SPI)_F-RAM-DataSheet-v12_00-EN.pdf">CY15B104QN</a>, <a href="https://voltiq.ru/datasheets/ebyte/E22-400M30S-user-manual.pdf">E22-400M30S manual</a>.</p></footer>
+<footer><p>How the offers were checked: Mouser and Newark on their own US pages on 23 Dec 2026; DigiKey on its US pages through an automated summary, most lines on 22 Dec. Octopart was used to find sellers, not for prices. RobotShop's page blocks automated reading, so its price comes from a search listing. Specs for the alternatives come from the datasheets linked below, except the ICM-40609-D's, which come from TDK's product listings. Sources: <a href="https://www.digikey.com/en/help-support/delivery-information/delivery-time-and-cost">DigiKey US delivery</a>, <a href="https://www.digikey.com/resources/tariff-resources">DigiKey tariff updates</a>, <a href="https://www.mouser.com/en/best-2-day-shipping/">Mouser 2-day shipping</a>, <a href="https://www.mouser.com/en/section-301-tariff-updates/">Mouser tariff updates</a>, <a href="https://www.newark.com/help/delivery-information">Newark delivery</a>, <a href="https://www.ti.com/lit/ds/symlink/tps25947.pdf">TPS25947</a>, <a href="https://www.ti.com/lit/ds/symlink/tlv755p.pdf">TLV755P</a>, <a href="https://www.ti.com/lit/ds/symlink/tlv757p.pdf">TLV757P</a>, <a href="https://www.ti.com/lit/ds/symlink/tps7a20.pdf">TPS7A20</a>, <a href="https://www.ti.com/lit/ds/symlink/lp5907.pdf">LP5907</a>, <a href="https://invensense.tdk.com/documents/inertial-sensors/datasheet-product-brief/ds-000348-icm-42686-p-datasheet.pdf">ICM-42686-P</a>, <a href="https://invensense.tdk.com/documents/inertial-sensors/datasheet-product-brief/ds-000489-icm-45686-datasheet.pdf">ICM-45686</a>, <a href="https://www.st.com/resource/en/datasheet/lsm6dsv16x.pdf">LSM6DSV16X</a>, <a href="https://www.st.com/resource/en/datasheet/asm330lhhx.pdf">ASM330LHHX</a>, <a href="https://navspark.mybigcommerce.com/content/S1216V8_v0.10.pdf">SkyTraq S1216</a>, <a href="https://navspark.mybigcommerce.com/px1120s-l1-gnss/">PX1120S</a>, <a href="https://www.quectel.com/product/gnss-lg290p/">LG290P</a>, <a href="https://www.st.com/resource/en/datasheet/h3lis331dl.pdf">H3LIS331DL</a>, <a href="https://invensense.tdk.com/wp-content/uploads/2022/07/DS-000330-ICM-40609-D-v1.2.pdf">ICM-40609-D</a>, <a href="https://www.ti.com/product/TPS63070">TPS63070</a>, <a href="https://www.infineon.com/dgdl/Infineon-CY15B104QN_CY15V104QN_Excelon(TM)_LP_4-Mbit_(512K_X_8)_Serial_(SPI)_F-RAM-DataSheet-v12_00-EN.pdf">CY15B104QN</a>, <a href="https://voltiq.ru/datasheets/ebyte/E22-400M30S-user-manual.pdf">E22-400M30S manual</a>.</p></footer>
 </div></section>
 </body></html>
 """
 
 
-# ---------------------------------------------------------------- spreadsheet
+# ---------------------------------------------------------------- order list and spreadsheet
+def build_csv(path):
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["Seller", "Order code", "Manufacturer", "Quantity for one board", "Reference", "Link"])
+        for seller, lines in carts().items():
+            for x in lines:
+                w.writerow([seller, x["code"], x["maker"], x["n"], " ".join(x["keys"]), x["url"]])
+
+
 def build_xlsx(path):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter as L
     from openpyxl.worksheet.table import Table, TableStyleInfo
 
     wb = Workbook()
+    grey, bold = PatternFill("solid", fgColor="F3F3F3"), Font(bold=True)
+    style = TableStyleInfo(name="TableStyleLight1", showRowStripes=False)
+    wrap = Alignment(wrap_text=True, vertical="top")
+    money, count, pct = '"$"#,##0.000', "#,##0", "0%"
+
+    # Parts: one row per line, the cheapest allowed seller picked by formula
     ws = wb.active
     ws.title = "Parts"
-    H = 7  # header row
-    first = H + 1
-    last = H + len(ROWS)
-    head = ["Category", "Part", "MPN", "Maker", "Qty per board", "Best $/unit", "Best at", "Buy link",
-            "Line $", "DigiKey $ (qty 1)", "DigiKey $ (qty 10)", "DigiKey US stock", "Mouser $ (enter)",
-            "Other seller $", "In-stock alternative", "Alternative maker", "Alternative DigiKey $ (qty 1)",
-            "Alternative DigiKey $ (qty 10)", "Alternative stock", "Alternative fit", "What changes",
-            "Description", "Supporting parts / for", "Notes", "DigiKey link", "Mouser link",
-            "Other seller link", "Alternative link"]
-    ws["A1"] = "SpaceNav V2 parts list (US)"
+    top = [("SpaceNav V2 parts list (US)", None), ("Boards to build", 1), ("Buy from DigiKey (1 = yes, 0 = no)", 1),
+           ("Buy from Mouser (1 = yes, 0 = no)", 1), ("Buy from Newark (1 = yes, 0 = no)", 0)]
+    for r, (a, b) in enumerate(top, 1):
+        ws.cell(r, 1, a).font = bold
+        if b is not None:
+            ws.cell(r, 2, b)
     ws["A1"].font = Font(bold=True, size=14)
-    ws["A2"] = "Parts cost per board, $ (fitted parts that have a price)"
-    ws["B2"] = f"=SUM(I{first}:I{last})"
-    ws["A3"] = "Fitted parts still without a price"
-    ws["B3"] = f'=COUNTIFS(E{first}:E{last},">0",F{first}:F{last},"")'
-    ws["A4"] = "Use the in-stock alternative where a part is out of stock or not sold by DigiKey (1 = yes, 0 = no)"
-    ws["B4"] = 1
-    ws["A5"] = (f"DigiKey US prices in US dollars before sales tax, and US stock, read {CHECKED}. Mouser blocks "
-                "automated lookups: type its price in column M and that row uses Mouser if it is cheaper (and the "
-                "original part instead of the alternative). Qty 0 = optional, not fitted.")
-    for c in ("A2", "A3", "A4"):
-        ws[c].font = Font(bold=True)
-    ws["B2"].number_format = '"$"#,##0.00'
+    H = 9
+    first, last = H + 1, H + len(ROWS)
+    cols = ["Category", "Part", "Buy", "Maker", "Qty per board", "Qty needed", "Order qty", "Best seller",
+            "Unit $", "Line $ with tariff", "Buy link",
+            "DigiKey $ (qty 1)", "DigiKey $ (qty 10)", "DigiKey stock or due by 31 Dec", "DigiKey tariff (assumed)", "DigiKey line $",
+            "Mouser $ (qty 1)", "Mouser $ (qty 10)", "Mouser stock or due by 31 Dec", "Mouser tariff", "Mouser line $",
+            "Newark $ (qty 1)", "Newark $ (qty 10)", "Newark stock", "Newark order multiple", "Newark line $",
+            "Other seller", "Other seller $", "First choice, if this is a substitute", "Substitute fit", "What changes",
+            "Description", "Supporting parts / for", "Notes", "DigiKey link", "Mouser link", "Newark link", "Other seller link"]
+    c = {n: L(i) for i, n in enumerate(cols, 1)}
+    ws["A6"], ws["B6"] = "Parts and tariffs for all boards, $", f"=SUM({c['Line $ with tariff']}{first}:{c['Line $ with tariff']}{last})"
+    ws["A7"], ws["B7"] = "Fitted lines without a seller", f'=COUNTIF({c["Best seller"]}{first}:{c["Best seller"]}{last},"No seller")'
+    ws["A8"] = (f"US prices in US dollars before sales tax, read {CHECKED}. DigiKey doesn't show its tariff rate, so "
+                "Mouser's rate for the same part is assumed. Qty 0 = optional, not fitted. The Offers sheet lists every seller.")
+    ws["A6"].font = ws["A7"].font = bold
+    ws["B6"].number_format = '"$"#,##0.00'
     by_key = {p["key"]: p for p in ROWS}
-    lsm_row = first + ROWS.index(by_key["lsm"])
-    for i, h in enumerate(head, 1):
-        ws.cell(H, i, h)
+    for i, h in enumerate(cols, 1):
+        ws.cell(H, i, h).fill = grey
     for r, p in enumerate(ROWS, first):
+        b = PICKS.get(p["key"])
+        swapped = bool(b) and b["mpn"] != p["mpn"]
+        x = p["alt"] if swapped else p
+        have = dict(offers(x["mpn"]))
+        other = next(iter(OTHER.get(x["mpn"], [])), None) if not set(have) & set(SELLERS) else None
         parent = by_key[p["parent"]]["mpn"] if p["parent"] else ""
-        sup = ("for " + parent + ("; " if p["sup"] else "")) if parent else ""
-        sup += "; ".join(p["sup"])
-        a = p["alt"] or {}
-        qty_cell = (f"=IF(AND($B$4=1,ISNUMBER(L{lsm_row}),L{lsm_row}=0),{p['qty']},0)"
-                    if p["alt_only"] else p["qty"])
-        vals = [p["cat"], p["role"], p["mpn"], p["maker"], qty_cell, None, None, None, None,
-                p["dk1"], p["dk10"], p["stock"], None, p["usd"],
-                a.get("mpn"), a.get("maker"), a.get("dk1"), a.get("dk10"), a.get("stock"), a.get("fit"),
-                a.get("change"), p["desc"] + (". " + p["why"] if p["why"] else ""), sup, p["note"],
-                p["dk"], p["mouser"], p["other"] or "", a.get("url")]
+        row = {"Category": p["cat"], "Part": p["role"], "Buy": x["mpn"], "Maker": x["maker"], "Qty per board": p["qty"],
+               "First choice, if this is a substitute": p["mpn"] if swapped else None,
+               "Substitute fit": p["alt"]["fit"] if swapped else None,
+               "What changes": p["alt"]["change"] if swapped else None,
+               "Description": p["desc"] + (". " + p["why"] if p["why"] else ""),
+               "Supporting parts / for": "; ".join(([f"for {parent}"] if parent else []) + p["sup"]), "Notes": p["note"]}
+        if other:
+            row.update({"Other seller": other[0], "Other seller $": other[1]["p1"], "Other seller link": other[1]["url"]})
+        for name in SELLERS:
+            o = have.get(name)
+            if not o:
+                continue
+            due = int(o["eta"].split()[0].replace(",", "")) if (name, x["mpn"]) in SOON else 0
+            row.update({f"{name} $ (qty 1)": o["p1"], f"{name} $ (qty 10)": o["p10"], f"{name} link": o["url"],
+                        ("Newark stock" if name == "Newark" else f"{name} stock or due by 31 Dec"): o["stock"] + due})
+            if name == "Newark":
+                row["Newark order multiple"] = o["mult"]
+            else:
+                row["DigiKey tariff (assumed)" if name == "DigiKey" else "Mouser tariff"] = tariff(x["mpn"], name, o)
+        for n, v in row.items():
+            if v is not None and v != "":
+                ws[f"{c[n]}{r}"] = v
+        need = f"{c['Qty needed']}{r}"
+        ws[need] = f"={c['Qty per board']}{r}*$B$2"
+        for name, use in (("DigiKey", "$B$3"), ("Mouser", "$B$4"), ("Newark", "$B$5")):
+            p1, p10 = f"{c[name + ' $ (qty 1)']}{r}", f"{c[name + ' $ (qty 10)']}{r}"
+            stock = f"{c['Newark stock' if name == 'Newark' else name + ' stock or due by 31 Dec']}{r}"
+            if name == "Newark":
+                m = f"{c['Newark order multiple']}{r}"
+                n1, duty = f"ROUNDUP({need}/{m},0)*{m}", ""
+            else:
+                t = c["DigiKey tariff (assumed)" if name == "DigiKey" else "Mouser tariff"]
+                n1, duty = need, f"*(1+{t}{r})"
+            ws[f"{c[name + ' line $']}{r}"] = (
+                f'=IF({use}<>1,"",IF({need}=0,"",IF(NOT(ISNUMBER({p1})),"",IF({stock}<{need},"",'
+                f'IF(ISNUMBER({p10}),MIN({n1}*{p1},MAX({n1},10)*{p10}),{n1}*{p1}){duty}))))')
+        dk, mo, nw = (f"{c[n + ' line $']}{r}" for n in SELLERS)
+        best, qty_, unit, line = (f"{c[n]}{r}" for n in ("Best seller", "Order qty", "Unit $", "Line $ with tariff"))
+        osell, oprice = f"{c['Other seller']}{r}", f"{c['Other seller $']}{r}"
+        low = f"MIN({dk},{mo},{nw})"
+        ws[best] = (f'=IF({need}=0,"Not fitted",IF(COUNT({dk},{mo},{nw})=0,IF(ISNUMBER({oprice}),{osell},"No seller"),'
+                    f'IF(AND(ISNUMBER({dk}),{dk}={low}),"DigiKey",IF(AND(ISNUMBER({mo}),{mo}={low}),"Mouser","Newark"))))')
+
+        def by_seller(d, m, n, o):
+            return f'=IF({best}="DigiKey",{d},IF({best}="Mouser",{m},IF({best}="Newark",{n},IF({best}={osell},{o},""))))'
+        q, u = {}, {}
+        for name in SELLERS:
+            p1, p10 = f"{c[name + ' $ (qty 1)']}{r}", f"{c[name + ' $ (qty 10)']}{r}"
+            n1 = (f"ROUNDUP({need}/{c['Newark order multiple']}{r},0)*{c['Newark order multiple']}{r}" if name == "Newark" else need)
+            q[name] = f"IF(AND(ISNUMBER({p10}),{n1}<10,10*{p10}<{n1}*{p1}),10,{n1})"
+            u[name] = f"IF(AND(ISNUMBER({p10}),{qty_}>=10),{p10},{p1})"
+        ws[qty_] = by_seller(*q.values(), need)
+        ws[unit] = by_seller(*u.values(), oprice)
+        ws[line] = by_seller(dk, mo, nw, f"{need}*{oprice}")
+        ws[f"{c['Buy link']}{r}"] = by_seller(*(f'HYPERLINK({c[n + " link"]}{r},"{n}")' for n in SELLERS),
+                                              f'HYPERLINK({c["Other seller link"]}{r},{osell})')
+        for n in cols:
+            cell = ws[f"{c[n]}{r}"]
+            if "$" in n:
+                cell.number_format = money
+            elif "tariff" in n:
+                cell.number_format = pct
+            elif "stock" in n:
+                cell.number_format = count
+            if n in ("What changes", "Description", "Supporting parts / for", "Notes"):
+                cell.alignment = wrap
+    ws.add_table(Table(displayName="PartsList", ref=f"A{H}:{L(len(cols))}{last}", tableStyleInfo=style))
+    wide = {"Category": 260, "Part": 210, "Buy": 170, "Maker": 130, "Best seller": 95, "Buy link": 95, "Other seller": 100,
+            "First choice, if this is a substitute": 160, "Substitute fit": 110, "What changes": 380, "Description": 320,
+            "Supporting parts / for": 300, "Notes": 300, "DigiKey link": 160, "Mouser link": 160, "Newark link": 160,
+            "Other seller link": 160}
+    for n in cols:
+        ws.column_dimensions[c[n]].width = wide.get(n, 90) / 7
+    ws.freeze_panes = f"D{first}"
+
+    # Offers: every seller of every part number, bought or not
+    of = wb.create_sheet("Offers")
+    head = ["Part", "Part number", "Status", "Seller", "Order code", "$ (qty 1)", "$ (qty 10)", "In stock", "Next delivery",
+            "Tariff", "Link", "Checked", "Maker, if different"]
+    for i, h in enumerate(head, 1):
+        of.cell(1, i, h).fill = grey
+    lines, done = [], set()
+    for p in ROWS:
+        b = PICKS.get(p["key"])
+        for x in filter(None, (p, p["alt"])):
+            if x["mpn"] in done:
+                continue
+            done.add(x["mpn"])
+            status = ("Optional" if not p["qty"] else "Buy" if b and b["mpn"] == x["mpn"] else
+                      "First choice, out" if x is p else "Fallback")
+            lines += [(p["role"], x["mpn"], status, s_, o) for s_, o in offers(x["mpn"])] or [(p["role"], x["mpn"], status, "No seller found", None)]
+    for role, mpn in (("Primary IMU", "ICM-40609-D"), ("Second IMU, high-g", "ASM330LHHXTR"), ("GPS, apogee", "LG290P03AAMD"),
+                      ("22 µF 10 V X5R 0805", "LMK212BJ226MG-T")):
+        lines += [(role, mpn, "Fallback", s_, o) for s_, o in offers(mpn)]
+    for r, (role, mpn, status, seller, o) in enumerate(lines, 2):
+        o = o or O(None, None, None, seen=False)
+        tar = "included" if o["incl"] else o["tariff"] if o["tariff"] is not None else ("rate not shown" if seller == "DigiKey" else "")
+        chk = ("" if o["p1"] is None else "search listing only" if not o["seen"] else
+               "DigiKey page, 22–23 Dec 2026" if seller == "DigiKey" else "seller's page, 23 Dec 2026")
+        vals = [role, mpn, status, seller, o["code"] or mpn, o["p1"], o["p10"], o["stock"], o["eta"], tar,
+                f'=HYPERLINK("{o["url"]}","Open")' if o["url"] else "", chk, o["maker"]]
         for i, v in enumerate(vals, 1):
             if v is not None and v != "":
-                ws.cell(r, i, v)
-        dk = f"IF(AND(E{r}>=10,ISNUMBER(K{r})),K{r},J{r})"
-        alt = f"IF(AND(E{r}>=10,ISNUMBER(R{r})),R{r},Q{r})"
-        use = (f"AND($B$4=1,ISNUMBER(Q{r}),NOT(ISNUMBER(M{r})),"
-               f"OR(NOT(ISNUMBER(J{r})),AND(ISNUMBER(L{r}),L{r}=0)))")
-        ws.cell(r, 6, f'=IF({use},{alt},IF(COUNT(J{r},M{r},N{r})=0,"",MIN(IF(ISNUMBER(J{r}),{dk},1E9),'
-                      f'IF(ISNUMBER(M{r}),M{r},1E9),IF(ISNUMBER(N{r}),N{r},1E9))))')
-        ws.cell(r, 7, f'=IF(F{r}="","No price yet",IF({use},"DigiKey (alternative)",'
-                      f'IF(AND(ISNUMBER(J{r}),F{r}={dk}),"DigiKey",'
-                      f'IF(AND(ISNUMBER(M{r}),F{r}=M{r}),"Mouser","Other seller"))))')
-        ws.cell(r, 8, f'=IF(G{r}="DigiKey (alternative)",HYPERLINK(AB{r},"DigiKey: "&O{r}),'
-                      f'IF(G{r}="DigiKey",HYPERLINK(Y{r},"DigiKey"),IF(G{r}="Mouser",HYPERLINK(Z{r},"Mouser"),'
-                      f'IF(G{r}="Other seller",HYPERLINK(AA{r},"Other seller"),HYPERLINK(Z{r},"Search Mouser")))))')
-        ws.cell(r, 9, f'=IF(OR(F{r}="",E{r}=0),"",E{r}*F{r})')
-        for col in (6, 9, 10, 11, 13, 14, 17, 18):
-            ws.cell(r, col).number_format = '"$"#,##0.000'
-        for col in (12, 19):
-            ws.cell(r, col).number_format = "#,##0"
-        for col in (21, 22, 23, 24):
-            ws.cell(r, col).alignment = Alignment(wrap_text=True, vertical="top")
-    ncol = len(head)
-    tab = Table(displayName="Parts", ref=f"A{H}:AB{last}")
-    tab.tableStyleInfo = TableStyleInfo(name="TableStyleLight1", showRowStripes=False)
-    ws.add_table(tab)
-    for i in range(1, ncol + 1):
-        ws.cell(H, i).fill = PatternFill("solid", fgColor="F3F3F3")
-    widths = dict(A=120, B=210, C=170, D=120, E=70, F=90, G=130, H=150, I=80, J=95, K=95, L=95, M=95, N=95,
-                  O=160, P=130, Q=95, R=95, S=90, T=110, U=380, V=320, W=300, X=260, Y=200, Z=200, AA=200,
-                  AB=200)
-    for col, px in widths.items():
-        ws.column_dimensions[col].width = px / 7
-    ws.freeze_panes = f"A{first}"
+                of.cell(r, i, v)
+        of.cell(r, 6).number_format = of.cell(r, 7).number_format = money
+        of.cell(r, 8).number_format = count
+        of.cell(r, 10).number_format = pct
+    of.add_table(Table(displayName="OfferList", ref=f"A1:M{len(lines) + 1}", tableStyleInfo=style))
+    for col, px in zip("ABCDEFGHIJKLM", (240, 190, 120, 120, 220, 80, 80, 90, 190, 100, 60, 200, 150)):
+        of.column_dimensions[col].width = px / 7
+    of.freeze_panes = "C2"
 
+    # Order: totals per seller
     o = wb.create_sheet("Order")
     o["A1"] = "Order estimate (US)"
     o["A1"].font = Font(bold=True, size=14)
-    rows = [
-        ("Boards to build", 1, "0"),
-        ("Parts per board, $", "=Parts!B2", '"$"#,##0.00'),
-        ("Parts for all boards, $ (ignores price breaks)", "=B2*B3", '"$"#,##0.00'),
-        ("DigiKey shipping, $ (UPS or FedEx Ground $8.49; USPS Ground Advantage $4.99; no US free-shipping threshold stated)",
-         8.49, '"$"#,##0.00'),
-        ("Sales tax rate (enter your state's)", 0, "0.0%"),
-        ("Estimated total, $ (tax on the whole order; states differ on shipping; tariff charges not included)",
-         "=(B4+B5)*(1+B6)", '"$"#,##0.00'),
+    for i, h in enumerate(["Seller", "Lines", "Parts and tariffs, $", "Shipping, $", "Total, $", "Shipping and terms", "Source"], 1):
+        o.cell(3, i, h).fill = grey
+    bs, ln = (f"Parts!${c[n]}${first}:${c[n]}${last}" for n in ("Best seller", "Line $ with tariff"))
+    sellers = [
+        ("DigiKey", 8.49, "Ships from Minnesota. USPS $4.99, UPS or FedEx Ground $8.49, 2-day $13.99. Tariffs may be added at checkout.",
+         "https://www.digikey.com/en/help-support/delivery-information/delivery-time-and-cost"),
+        ("Mouser", 9.99, "Ships from Texas. 2-day from $9.99; ground rates only show in the cart. Tariff rate shown on each part.",
+         "https://www.mouser.com/en/best-2-day-shipping/"),
+        ("Newark", 9.99, "$9.99 under $150, free above, for US stock. UK stock adds a handling fee it doesn't publish and takes 4–6 business days. Prices include tariffs.",
+         "https://www.newark.com/help/delivery-information"),
+        ("RobotShop", 0, "Radio only. Shipping is shown at checkout: type it here.",
+         OTHER["E22-400M30S"][0][1]["url"]),
     ]
-    for i, (a, b, fmt) in enumerate(rows, 2):
-        o.cell(i, 1, a).font = Font(bold=True)
-        o.cell(i, 2, b).number_format = fmt
-    o["A9"] = "Buying in the US"
-    o["A9"].font = Font(bold=True)
-    terms = [("Seller", "Shipping", "Tax, duty and tariffs", "Source"),
-             ("DigiKey (ships from Minnesota)",
-              "USPS Ground Advantage $4.99; UPS or FedEx Ground $8.49; 2-day $13.99. No free-shipping threshold stated for US orders.",
-              "Sales tax by state. US orders can carry a tariff charge on 'Tariff products'; DigiKey's tariff page (updated 8 Sep 2026) lists Section 301 duties on Chinese-origin goods as still in force.",
-              "https://www.digikey.com/en/help-support/delivery-information/delivery-time-and-cost"),
-             ("Mouser (ships from Texas)",
-              "US page timed out; other Mouser country sites quote free shipping from $60–100 in US dollars. Check the cart.",
-              "Sales tax by state. Check the cart for any tariff charge.",
-              "https://www.mouser.com/en/help/orders-shipping/shipping-options-explained"),
-             ("LCSC (ships from China)", "Depends on weight and carrier.",
-              "Duty and a broker fee can be charged on delivery. Buyers in Dec 2025 reported LCSC won't prepay duties (DDP), with charges from none to several times the parts' value.",
-              "https://www.eevblog.com/forum/manufacture/lcscglobal-direct-shipping-to-usa-tariff-question/")]
-    for i, t in enumerate(terms, 10):
-        for j, v in enumerate(t, 1):
-            c = o.cell(i, j, v)
-            c.alignment = Alignment(wrap_text=True, vertical="top")
-    for j in range(1, 5):
-        o.cell(10, j).fill = PatternFill("solid", fgColor="F3F3F3")
-    o.add_table(Table(displayName="Terms", ref="A10:D13", tableStyleInfo=TableStyleInfo(name="TableStyleLight1")))
-    for col, px in dict(A=380, B=300, C=380, D=300).items():
+    for r, (name, ship, terms, src) in enumerate(sellers, 4):
+        o.cell(r, 1, name).font = bold
+        o.cell(r, 2, f'=COUNTIF({bs},A{r})')
+        o.cell(r, 3, f'=SUMIF({bs},A{r},{ln})')
+        o.cell(r, 4, ship)
+        o.cell(r, 5, f"=IF(B{r}=0,0,C{r}+D{r})")
+        o.cell(r, 6, terms).alignment = wrap
+        o.cell(r, 7, src).alignment = wrap
+    tail = [("Sales tax rate (enter your state's)", 0, "0.0%"),
+            ("Total for all boards, $", "=SUM(E4:E7)*(1+B9)", '"$"#,##0.00'),
+            ("Total per board, $", "=B10/Parts!B2", '"$"#,##0.00'),
+            ("Fitted lines still without a seller", "=Parts!B7", "0")]
+    for r, (a, b, fmt) in enumerate(tail, 9):
+        o.cell(r, 1, a).font = bold
+        o.cell(r, 2, b).number_format = fmt
+    for r in range(4, 8):
+        for col in (3, 4, 5):
+            o.cell(r, col).number_format = '"$"#,##0.00'
+    for col, px in dict(A=260, B=90, C=140, D=90, E=90, F=420, G=380).items():
         o.column_dimensions[col].width = px / 7
     wb.save(path)
 
 
 if __name__ == "__main__":
-    html_out = Path(__file__).with_name("v2-parts.html")
-    html_out.write_text(build_html(), encoding="utf-8")
+    here = Path(__file__)
+    here.with_name("v2-parts.html").write_text(build_html(), encoding="utf-8")
+    build_csv(here.with_name("v2-bom.csv"))
     if len(sys.argv) > 1:
         build_xlsx(Path(sys.argv[1]))
-    print(f"rows {len(ROWS)}  total {usd(TOTAL)} (originals {usd(TOTAL_ORIG)})  unpriced {[p['mpn'] for p in UNPRICED]}"
-          f"  unpriced-orig {[p['mpn'] for p in UNPRICED_ORIG]}  no-stock {[p['key'] for p in NO_STOCK]}")
+    print(f"rows {len(ROWS)}  parts {usd(PARTS)} + tariffs {usd(DUTY)} + shipping {usd(SHIP)} = {usd(TOTAL + SHIP)}"
+          f"  no seller {[p['mpn'] for p in UNPRICED]}  back-order {[p['key'] for p in BACKORDER]}")
