@@ -422,7 +422,7 @@ cat("power", "Power",
           why="A separate rail, so a stalled servo can't pull down the radio or the logic.",
           sup=["Enable from the pin expander, with a divider that cuts out near 5.5 V",
                "2 × 10 µF 25 V in, 2 × 22 µF and one 220 µF polymer out", "PWM on GPIO12/13 through a series resistor and ESD protection"],
-          note="Not fitted by default. Adds about 8 mm to the board. Needs a 2S or 3S battery, not 1S or USB."),
+          note="Not fitted by default, but the board has room for it. Needs a 2S or 3S battery, not 1S or USB."),
         P("servo_l", "Servo converter inductor (option)", "74438357047", "Würth Elektronik", 0, 1.69, 1.607, 4674,
           parent="servo", desc="4.7 µH, 6.4 A saturation, 4.1 × 4.1 mm"),
         P("servo_c", "Servo connectors (option)", "HTSW-103-08-G-S-RA", "Samtec", 0, 0.51, 0.431, 1576,
@@ -937,9 +937,9 @@ nav.scroll a{text-decoration:none;padding:8px 0}nav.scroll a:hover{color:var(--a
 .tree2 li{position:relative;padding:6px 0}
 .tree2 li::before{content:"";position:absolute;left:-22px;top:24px;width:20px;border-top:2px solid var(--ink)}
 .tree2 ul{margin:8px 0 0 18px}
-/* floor plan */
+/* board */
 .sides{display:flex;flex-wrap:wrap;gap:20px 36px;margin:4px 0 10px}
-.side{flex:1 1 280px;max-width:360px;margin:0}.side svg{display:block;width:100%;height:auto}
+.side{flex:1 1 300px;max-width:470px;margin:0}.side svg{display:block;width:100%;height:auto}
 .side figcaption{font-weight:600;margin-bottom:6px}
 .pcb{fill:var(--bg);stroke:var(--ink);stroke-width:2}.cat:nth-of-type(odd) .pcb{fill:var(--panel)}
 .b-hole{fill:none;stroke:var(--muted);stroke-width:2}
@@ -947,6 +947,9 @@ nav.scroll a{text-decoration:none;padding:8px 0}nav.scroll a:hover{color:var(--a
 .b-rf{fill:light-dark(#ffe0ae,#5a3c08);stroke:var(--acc)}
 .b-conn{fill:var(--navy);stroke:light-dark(#151b38,#8b93b8)}
 .b-keep{fill:none;stroke:var(--acc);stroke-dasharray:5 4;stroke-width:1.5}
+.b-small{fill:var(--line);stroke:none}.b-pin{fill:none;stroke:var(--muted);stroke-width:1}
+.shots{display:flex;flex-wrap:wrap;gap:20px 36px;margin:4px 0 10px}.shots img{flex:1 1 320px;max-width:560px;min-width:0;width:100%;height:auto}
+ul.why{max-width:75ch;margin:0 0 22px;padding-left:20px}ul.why li{margin:6px 0}
 .b-t{font:12px "IBM Plex Sans",system-ui,sans-serif;text-anchor:middle;fill:var(--ink)}
 .b-t.b-tc{fill:#fff!important}
 /* tables */
@@ -1027,9 +1030,18 @@ def board_section():
     w, h = v2_board.W, v2_board.H
     return f"""<section class="band cat" id="board"><div class="wrap">
 <h2>Board: about {w:.0f} × {h:.0f} mm, on 6 layers</h2>
-<p class="lede">That is about twice V1's {v2_board.V1_W:.0f} × {v2_board.V1_H} mm. The 1 W radio covers a quarter of one side, and the locking screw connectors and five large capacitors cover nearly half of the other. The plan below places every part at its real size with no overlaps and covers {v2_board.FILL:.0%} of both sides, which is dense but buildable. Drawing the traces may add 5–10 mm. The servo option adds about 8 mm.</p>
+<p class="lede">That is about twice the area of V1's {v2_board.V1_W:.0f} × {v2_board.V1_H} mm. The 1 W radio covers a quarter of one side, and the locking screw connectors and five large capacitors cover a quarter of the other. Every part is placed at its real size with no overlaps, including the optional servo parts, and {v2_board.FILL:.0%} of both sides is covered, which is dense but buildable. Drawing the traces may add 5–10 mm.</p>
+{v2_board.pictures()}
+<p class="cap">Drawn by KiCad from real footprints and 3D models. The S1216F8 GPS receiver is shown as a u-blox NEO-M8N of the same size, because nobody offers its model.</p>
+<h3>Where things are, and why</h3>
+<ul class="why">
+<li><b>Antenna end:</b> the LoRa connector sits on the edge with the radio right behind it, on the back. Each GPS receiver sits right below its own antenna socket, on the front.</li>
+<li><b>Laptop side:</b> USB-C, debug port, both buttons, the status light and Bluetooth, whose antenna must be at an edge.</li>
+<li><b>Wiring side:</b> I²C, breakwires, servos and the pyro battery.</li>
+<li><b>Middle:</b> the processor with its crystal and flight log beside it, and the sensors together on the centre line, away from the converters, the buzzer and the high currents.</li>
+<li><b>Aft end:</b> batteries, capacitors and e-matches. The high currents stay in this half. Each firing channel sits right above its own two pins, numbered 1 to 4 from the left.</li></ul>
 {v2_board.figure()}
-<p class="cap">To scale, both sides seen from the front, round marks for M2.5 screws. Orange: radio parts. Dark: connectors, all at the edges. The two unlabelled blocks are the buttons. Dashed: keep all copper out from under the Bluetooth antenna strip.</p>
+<p class="cap">To scale. The back is drawn as you see it when you turn the board over. Orange: radio parts. Dark: connectors, all at the edges. Dashed: no copper under the Bluetooth antenna. Point at a part to see its name. The layout is edited with the drag-and-drop tool in hardware/SpaceNav_V2, and this drawing follows it.</p>
 <div class="cols">
 <div><h3>Why 6 layers</h3><ul>
 <li>Order from the top: parts, ground, signals, power, ground, parts, 1.6 mm in all like V1.</li>
@@ -1042,8 +1054,6 @@ def board_section():
 <li>Flash inside the processor, and Bluetooth with its antenna inside.</li></ul></div>
 <div><h3>Ways to go smaller still</h3><ul>
 <li><b>Two stacked boards</b>, about 40 × 50 mm each: radio and power on one, the rest on the other. Costs a board-to-board connector, one more thing that can shake loose.</li>
-<li><b>Never fly 1S:</b> one hold-up capacitor instead of two saves about 1.5 mm.</li>
-<li><b>Share one backup cell</b> between the GPS receivers: about 1 mm.</li>
 <li><b>Narrower, not smaller:</b> at V1's 32 mm width it would be about {w * h / v2_board.V1_W:.0f} mm long.</li></ul></div>
 </div></div></section>"""
 
@@ -1074,7 +1084,7 @@ def build_html():
 <div class="hmap">{hero_map()}</div>
 <div class="hmore"><ul class="figs"><li><b>{usd(TOTAL)}</b><span>parts for one board, with about ${DUTY:,.0f} of tariffs</span></li>
 <li><b>{usd(SHIP)}</b><span>shipping for one DigiKey and one Mouser order</span></li>
-<li><b>{v2_board.W:.0f} × {v2_board.H:.0f} mm</b><span>estimated board size, 6 layers</span></li>
+<li><b>{v2_board.W:.0f} × {v2_board.H:.0f} mm</b><span>board size with every part placed, 6 layers</span></li>
 <li><b>{fitted}</b><span>fitted part lines</span></li>
 <li><b>{len(SWAPPED)}</b><span>lines bought as an in-stock alternative</span></li></ul>
 <div><p><b>Do first:</b></p><ol class="todo">

@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "SpaceNav_V2")(type "KiCad")(uri "${KIPRJMOD}/SpaceNav_V2.pretty")(options "")(descr "Every part on the SpaceNav V2 board"))
+)

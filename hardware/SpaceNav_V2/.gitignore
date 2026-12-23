@@ -1,0 +1,11 @@
+# Other people's 3D models and downloads: see "Where the parts come from" in README.md
+3dmodels/
+downloads/
+# KiCad's own working files
+*.kicad_prl
+*.lck
+*-backups/
+_autosave-*
+fp-info-cache
+__pycache__/
+.layout-*
