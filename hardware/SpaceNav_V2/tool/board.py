@@ -156,14 +156,15 @@ def apply():
             fp = pcbnew.FootprintLoad(LIB, info["fp"])
             fp.SetFPID(pcbnew.LIB_ID("SpaceNav_V2", info["fp"]))
             fp.SetReference(ref)
-            fp.SetValue(info["value"] or info["name"])
-            fp.SetLibDescription(info["name"])
             fp.Reference().SetVisible(False)
             fp.Value().SetVisible(False)
             board.Add(fp)
             added += 1
         else:
             moved += 1
+        fp.SetValue(info["value"] or info["name"])   # every time: a new part can use the old one's footprint
+        fp.SetLibDescription(info["name"])
+        fp.SetDNP(ref in parts.EMPTY)
         place(fp, p)
     gone = [f for r, f in have.items() if r not in layout["parts"] and (r in table or r in parts.RETIRED)]
     for f in gone:

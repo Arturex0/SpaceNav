@@ -22,6 +22,7 @@ FOOTPRINTS = {
     "JST_SM03B-SRSS": ("Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal", None, ""),
     "JST_SM04B-SRSS": ("Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal", None, ""),
     "JST_SM04B-GHS": ("Connector_JST:JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal", None, ""),
+    "JST_SM06B-GHS": ("Connector_JST:JST_GH_SM06B-GHS-TB_1x06-1MP_P1.25mm_Horizontal", None, ""),
     "ICM-45686": ("C1850418", "C1850418", "downloaded as ICM-42688-P, the same 2.5 x 3 mm LGA-14 outline"),
     "LSM6DSV320X": ("C22461202", "C22461202", "downloaded as LSM6DSV32X, which has the same footprint"),
     "H3LIS331DL": ("C2655074", "C2655074", ""),
@@ -54,7 +55,7 @@ FOOTPRINTS = {
     "Inductor_4030": ("Inductor_SMD:L_Wuerth_MAPI-4030", None, ""),
     "Servo_header_2x3": ("Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Horizontal", None, ""),
     "DMP3013SFV": ("C42412325", "C42412325", ""),
-    "TSSOP-24": ("Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm", None, ""),
+    "PCAL6524HE": ("C3000497", "C3000497", ""),
     "LED_APTF1616": ("C5360593", "C5360593", ""),
     "Buzzer_CMT-8540S": ("Buzzer_Beeper:MagneticBuzzer_CUI_CMT-8504-100-SMT", "C22359707", "land pattern equals the CMT-8540S datasheet's; 3D model of the CMT-8504"),
     "USON-10": ("Package_SON:USON-10_2.5x1.0mm_P0.5mm", None, ""),
@@ -103,10 +104,12 @@ MAIN = [
     ("U12", "S1216F8", "S1216F8-BD", "Apogee GPS", "gps", {"J4": 5}),
     ("J3", "U.FL", "U.FL-R-SMT-1(10)", "GPS antenna, u-blox", "gps", {}),
     ("J4", "U.FL", "U.FL-R-SMT-1(10)", "GPS antenna, apogee", "gps", {}),
-    ("BT1", "MS621FE-FL11E", "MS621FE-FL11E", "Backup cell, u-blox", "gps", {"U11": 12}),
-    ("BT2", "MS621FE-FL11E", "MS621FE-FL11E", "Backup cell, apogee", "gps", {"U12": 12}),
+    ("BT1", "MS621FE-FL11E", "MS621FE-FL11E", "Backup cell, both GPS", "gps", {"U11": 12}),
     ("U13", "E22-400M30S", "E22-400M30S", "1 W LoRa radio", "radio", {"J5": 6}),
     ("J5", "SMA_73251-1153", "73251-1153", "LoRa antenna SMA", "radio", {}),
+    ("R4", "R_0402", "0R", "Antenna tuning, link", "radio", {"J5": 4, "U13": 4}),
+    ("C6", "C_0402", "empty", "Antenna tuning, radio side", "radio", {"R4": 1}),
+    ("C7", "C_0402", "empty", "Antenna tuning, antenna side", "radio", {"R4": 1}),
     ("U14", "SOT-23-5", "SN74LVC1G04DBVR", "RXEN inverter", "radio", {"U13": 4}),
     ("C1", "Capacitor_3528_polymer", "6TPE220MAZB", "Radio 220 µF", "radio", {"U13": 6}),
     ("U15", "ANNA-B412", "ANNA-B412-00B", "Bluetooth", "bt", {}),
@@ -144,15 +147,17 @@ MAIN = [
     ("D9", "TVS_SMF", "SMF15A", "Channel 4 TVS", "pyro", {"J10": 5}),
     ("R3", "Shunt_2010", "WSL2010R0100FEA", "Firing shunt", "pyro", {"Q3": 8}),
     ("U24", "SOT-23-5", "INA180A2IDBVR", "Firing-current amplifier", "pyro", {"R3": 4}),
-    ("U25", "TSSOP-24", "TCA9555PWR", "Pin expander", "io", {"U1": 20}),
+    ("U25", "PCAL6524HE", "PCAL6524HEAZ", "Pin expander", "io", {"U1": 20}),
     ("BZ1", "Buzzer_CMT-8540S", "CMT-8540S-SMT-TR", "Buzzer", "io", {}),
     ("Q6", "SOT-23", "AO3400A", "Buzzer FET", "io", {"BZ1": 5}),
-    ("U26", "SOT-23-6", "TPS22918DBVR", "Switched output 1", "io", {}),
-    ("U27", "SOT-23-6", "TPS22918DBVR", "Switched output 2", "io", {"U26": 4}),
+    ("U26", "SOT-23-6", "AP22653W6-7", "5 V switch, terminal block", "io", {}),
+    ("U27", "SOT-23-6", "AP22653W6-7", "5 V switch, expansion port", "io", {"U26": 4}),
     ("J11", "JST_SM04B-SRSS", "SM04B-SRSS-TB", "I2C (Qwiic)", "io", {}),
     ("J12", "JST_SM04B-GHS", "SM04B-GHS-TB", "Breakwires", "io", {}),
     ("D10", "USON-10", "TPD4E05U06DQAR", "I2C ESD array", "io", {"J11": 4}),
     ("D11", "USON-10", "TPD4E05U06DQAR", "Breakwire ESD array", "io", {"J12": 4}),
+    ("J13", "JST_SM06B-GHS", "SM06B-GHS-TB", "Expansion port", "io", {}),
+    ("D13", "USON-10", "TPD4E05U06DQAR", "Expansion port ESD array", "io", {"J13": 4}),
     ("H1", "Hole_M2.5", "", "Mounting hole", "mech", {}),
     ("H2", "Hole_M2.5", "", "Mounting hole", "mech", {}),
     ("H3", "Hole_M2.5", "", "Mounting hole", "mech", {}),
@@ -160,7 +165,10 @@ MAIN = [
 ]
 
 # Reference names that earlier versions used. board.py takes these off an existing board.
-RETIRED = {"C4", "C5", "J8"}
+RETIRED = {"C4", "C5", "J8", "BT2"}
+
+# Pads that stay empty until the antenna is measured. KiCad marks them "do not populate".
+EMPTY = {"C6", "C7"}
 
 # Parts that must stay apart: ref, ref, millimetres between outlines, why
 APART = [
@@ -178,7 +186,7 @@ APART = [
 # Connectors that belong on a board edge: which way they face in the footprint's own coordinates,
 # and how far their origin sits from the edge when they are flush with it
 EDGE = {
-    "J1": (0, 1, 3.675), "J2": (0, 1, 3.0), "J11": (0, 1, 3.0), "J12": (0, 1, 2.95), "J5": (-1, 0, 4.75),
+    "J1": (0, 1, 3.675), "J2": (0, 1, 3.0), "J11": (0, 1, 3.0), "J12": (0, 1, 2.95), "J13": (0, 1, 2.95), "J5": (-1, 0, 4.75),
     "J7": (1, 0, 6.64), "J6": (0, 1, 3.125), "J9": (0, 1, 3.125), "J10": (0, 1, 3.125),
 }
 
@@ -191,20 +199,21 @@ SMALL = {
     "U4": (1, 1, 0, 0, 0, 0, 0), "U5": (2, 1, 0, 0, 0, 0, 0), "U6": (1, 1, 0, 0, 0, 0, 0),
     "U7": (1, 0, 1, 0, 0, 0, 0), "U8": (1, 0, 0, 0, 0, 0, 0), "U9": (2, 0, 0, 0, 0, 0, 0),
     "U10": (0, 2, 0, 0, 0, 0, 0), "U11": (1, 1, 1, 0, 0, 0, 0), "U12": (1, 0, 0, 1, 0, 0, 0),
-    "BT1": (0, 0, 0, 0, 0, 0, 1), "BT2": (0, 0, 0, 0, 0, 0, 1),
+    "BT1": (0, 0, 0, 0, 0, 0, 1),
     "U13": (1, 0, 0, 2, 0, 0, 2), "U14": (1, 0, 0, 0, 0, 0, 0), "U15": (1, 0, 1, 0, 0, 0, 1),
     "U16": (1, 1, 0, 0, 0, 0, 3), "U17": (1, 0, 0, 0, 0, 0, 2),
     "U18": (1, 0, 0, 2, 3, 0, 3), "U19": (1, 0, 0, 2, 3, 0, 3), "U20": (0, 2, 1, 0, 0, 0, 0),
     "U21": (1, 0, 0, 1, 0, 0, 0),
     "U23": (1, 1, 0, 0, 0, 0, 3), "Q1": (0, 0, 0, 0, 0, 0, 1), "D5": (2, 0, 0, 0, 0, 0, 2),
     "Q2": (0, 0, 0, 0, 0, 0, 4), "Q3": (0, 0, 0, 0, 0, 0, 4), "Q4": (0, 0, 0, 0, 0, 0, 4), "Q5": (0, 0, 0, 0, 0, 0, 4),
-    "U24": (1, 0, 0, 0, 0, 0, 0), "U25": (1, 0, 1, 0, 0, 0, 1), "Q6": (0, 0, 0, 0, 0, 0, 2),
-    "U26": (1, 1, 0, 1, 0, 0, 1), "U27": (1, 1, 0, 1, 0, 0, 1), "J12": (0, 0, 0, 0, 0, 0, 2),
+    "U24": (1, 0, 0, 0, 0, 0, 0), "U25": (2, 0, 1, 0, 0, 0, 2), "Q6": (0, 0, 0, 0, 0, 0, 2),
+    "U26": (1, 1, 0, 1, 0, 0, 2), "U27": (1, 1, 0, 1, 0, 0, 2), "J12": (0, 0, 0, 0, 0, 0, 2),
+    "J13": (0, 0, 0, 0, 0, 0, 4),
     "U22": (1, 0, 0, 2, 2, 0, 3),
 }
 KINDS = [("C", "C_0402", "100n"), ("C", "C_0402", "1u"), ("C", "C_0603", "4.7u"), ("C", "C_0805", "10u"),
          ("C", "C_0805", "22u"), ("C", "C_0402", "15p"), ("R", "R_0402", "R")]
-ORDERED = (40, 12, 8, 10, 6, 2, 60)
+ORDERED = (41, 12, 8, 10, 6, 2, 66)
 
 
 def build():

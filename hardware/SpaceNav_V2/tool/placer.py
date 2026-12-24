@@ -31,8 +31,10 @@ CENTRE = {
     "U13": (24.15, 27.05, 0, "back"),
     "J3": (9.6, 3.1, 90, "front"), "J4": (28.6, 3.1, 90, "front"),
     "U11": (5.6, 12.3, 90, "front"), "U12": (21.6, 15.75, 0, "front"),
-    "BT1": (4.6, 31.0, 0, "back"), "BT2": (33.5, 11.8, 0, "front"),
-    "BZ1": (5.3, 11.6, 0, "back"), "Q6": (9.0, 3.6, 0, "back"),
+    "BT1": (4.6, 31.0, 0, "back"),
+    "BZ1": (5.3, 11.6, 0, "back"), "Q6": (8.3, 3.6, 0, "back"),
+    # antenna tuning on the line from the radio to the SMA: each empty capacitor pad sits on one end of the link
+    "R4": (11.4, 6.99, 0, "back"), "C6": (10.89, 5.55, 90, "back"), "C7": (11.91, 5.55, 90, "back"),
     # left edge: everything you reach with a laptop on the bench
     "U15": (7.05, 22.1, 90, "front"),
     "SW1": (2.25, 49.8, 90, "front"), "SW2": (6.05, 49.8, 90, "front"), "D2": (8.6, 33.8, 0, "front"),
@@ -47,7 +49,7 @@ CENTRE = {
     # right edge: wiring to the rest of the rocket; the radio's capacitor right over its supply pins
     "C1": (36.0, 38.05, 90, "front"), "U14": (35.6, 43.0, 0, "front"),
     "U26": (32.35, 38.1, 90, "front"), "U27": (28.75, 38.1, 90, "front"),
-    "D10": (30.6, 21.6, 0, "front"), "D11": (30.1, 34.6, 90, "front"), "U25": (4.3, 51.0, 0, "back"),
+    "D13": (30.6, 12.0, 0, "front"), "D10": (30.6, 22.0, 0, "front"), "D11": (30.1, 34.6, 90, "front"), "U25": (4.3, 51.0, 0, "back"),
     # servo option beside its connector
     "U22": (24.0, 53.17, 0, "back"), "L4": (27.8, 52.3, 0, "back"), "R2": (26.9, 48.18, 0, "back"),
     # aft end, front: the two tall capacitors in the middle
@@ -71,7 +73,7 @@ ORIGIN = {
     "J5": (19.0, 4.75, 270, "back"),       # flange on the board edge, centre pin on the radio's side
     "J1": (3.675, 41.5, 270, "front"),     # shell flush with the edge
     "J2": (3.0, 31.3, 270, "front"),
-    "J11": (35.0, 21.3, 90, "front"), "J12": (35.05, 30.4, 90, "front"),
+    "J13": (35.05, 12.02, 90, "front"), "J11": (35.0, 22.0, 90, "front"), "J12": (35.05, 30.73, 90, "front"),
     "J7": (31.36, 47.9, 0, "front"),       # two servo plugs, one above the other
     "J6": (3.125, 57.33, 270, "front"),    # from the front of the board: switch, switch, battery -, battery +
     "J9": (34.875, 64.97, 90, "front"),    # from the front of the board: 5 V, ground, pyro -, pyro +
@@ -83,9 +85,9 @@ ROWS = [(round(9.37 + 2.02 * i, 2), round(y - (0.3 if i > 4 else 0), 2), 90) for
 ROWS += [(16.0, 55.95, 0), (25.8, 55.75, 0)]
 # Small parts that belong beside certain pins, or on a given side, rather than anywhere around the chip
 PINS = {"U13": ("9", "10")}
-SIDE = {"U13": "any", "Q2": "any", "Q3": "any", "Q4": "any", "Q5": "any", "J12": "any", "SW1": "any", "SW2": "any",
+SIDE = {"U13": "any", "Q2": "any", "Q3": "any", "Q4": "any", "Q5": "any", "J12": "any", "J13": "any", "SW1": "any", "SW2": "any",
         "D2": "any", "J1": "any", "D1": "any"}
-FIRST = ["J12", "U21", "U16", "U17", "U22", "U18", "U19", "U23", "D5", "U25", "U24", "U26", "U27",
+FIRST = ["J12", "J13", "U21", "U16", "U17", "U22", "U18", "U19", "U23", "D5", "U25", "U24", "U26", "U27",
          "U13", "Y1", "U1", "U4", "U5", "U6", "U7", "U9", "U8", "U11", "U12", "U15"]
 TEXTS = [
     {"text": "SWITCH", "x": 7.4, "y": 58.43, "size": 0.8, "rot": 90, "side": "front"},
@@ -100,7 +102,8 @@ TEXTS = [
     {"text": "BOOT", "x": 2.25, "y": 53.2, "size": 0.8, "side": "front"},
     {"text": "USER", "x": 6.05, "y": 53.2, "size": 0.8, "side": "front"},
     {"text": "SWD", "x": 8.0, "y": 31.3, "size": 0.8, "side": "front"},
-    {"text": "I2C", "x": 30.2, "y": 18.6, "size": 0.8, "side": "front"},
+    {"text": "IO", "x": 30.6, "y": 7.3, "size": 0.8, "side": "front"},
+    {"text": "I2C", "x": 30.2, "y": 19.2, "size": 0.8, "side": "front"},
     {"text": "SERVO", "x": 34.5, "y": 45.45, "size": 0.8, "side": "front"},
     {"text": "SpaceNav", "x": 28.6, "y": 2.2, "size": 0.85, "side": "back"},
     {"text": "V2", "x": 28.6, "y": 4.3, "size": 1.4, "side": "back"},

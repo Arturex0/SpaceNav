@@ -25,7 +25,8 @@ DK = "https://www.digikey.com/en/products/detail/"
 MOUSER = "https://www.mouser.com/c/?q={}"
 SHEET_URL = "https://claude.ai/artifact/1H6v2j9supbd36t16NUgY9"
 CHECKED = "23 Dec 2026"
-CHECKED_24 = ("1725672", "1725711", "6TPE220MAZB", "EEH-ZK1E101UP", "PMEG3010EJ-QX", "HTSW-103-08-G-D-RA")   # DigiKey, 24 Dec
+CHECKED_24 = ("1725672", "1725711", "6TPE220MAZB", "EEH-ZK1E101UP", "PMEG3010EJ-QX", "HTSW-103-08-G-D-RA",
+              "PCAL6524HEAZ", "AP22653W6-7", "SM06B-GHS-TB", "ERJ-2GE0R00X")   # DigiKey, 24 Dec
 
 
 def A(mpn, maker, dk1, dk10, stock, fit, change, url=None, q=None):
@@ -159,7 +160,7 @@ cat("inertial", "Inertial sensors",
           desc="3-axis, 18-bit, SET/RESET, 3 × 3 mm LGA-16",
           why="SET/RESET removes its own offset, so heading doesn't drift with temperature. It sets attitude on the pad and tracks roll in coast.",
           sup=["Decoupling and the SET/RESET capacitor per the datasheet",
-               "INT to GPIO29; chip-select GPIO31 on SPI1",
+               "Read on a timer, so its interrupt pin stays unused; chip-select GPIO31 on SPI1",
                "At least 10 mm from pyro traces, battery wires and the buzzer"]),
         P("sch", "Navigation-grade gyro (optional)", "SCH16T-K10", "Murata", 0, short="SCH16T (option)",
           desc="±2000 dps gyro (bias about 2 °/h) and ±16 g accelerometer, SafeSPI, SOIC-24, about $100",
@@ -219,10 +220,10 @@ cat("gps", "GPS",
           parent="maxm10", desc="Passive flexible patch, 1575 MHz, 100 mm U.FL cable, adhesive",
           why="Stuck inside a non-conductive section; the receivers' built-in LNA drives it directly.",
           note="Mouser writes the same part as 206560-0100."),
-        P("bkp", "GPS backup cells", "MS621FE-FL11E", "Seiko", 2, 2.66, 2.215, 30876, parent="maxm10",
+        P("bkp", "GPS backup cell, shared", "MS621FE-FL11E", "Seiko", 1, 2.66, 2.215, 30876, parent="maxm10",
           desc="3 V rechargeable lithium coin, 6.8 mm",
           why="Keeps the time and satellite data between power-ups, for fixes in seconds instead of minutes.",
-          sup=["Charged from 3V3 through a resistor and a Schottky diode"],
+          sup=["Charged from 3V3 through a resistor and a Schottky diode", "Feeds the backup pin of both receivers, so it runs down sooner than one cell each would"],
           note="Sold as a tray part at DigiKey US."),
     ])
 
@@ -241,7 +242,7 @@ cat("radio", "Radio",
           other="https://www.robotshop.com/products/ebyte-e22-400m30s-sx1262-30dbm-spi-12km-ebyte-400mhz-lora-smd-sx1268", other_name="RobotShop",
           desc="SX1268 + power amplifier + LNA + TCXO, 30 dBm, 410–493 MHz, 38.5 × 24 mm",
           why="It draws about 650 mA when transmitting and needs 5 V for full power, so it gets its own rail.",
-          sup=["5 V from the second TPS63070", "Chip-select GPIO17 on SPI0; BUSY, RESET, DIO1 on GPIO23, 24, 26",
+          sup=["5 V from the second TPS63070", "Chip-select GPIO17 on SPI0; BUSY and DIO1 on GPIO23 and 26; RESET from the pin expander",
                "50 Ω trace from its antenna pad to the SMA, as short as possible, over solid ground",
                "Never transmit without an antenna or a dummy load on the SMA: 1 W reflected back can damage the amplifier"],
           note="Not sold by DigiKey, Mouser or Newark, and LCSC has dropped it. RobotShop US lists it at $6.71 "
@@ -255,6 +256,10 @@ cat("radio", "Radio",
           why="A threaded coupling can't pop off at ejection, and it takes any common antenna or cable. MMCX is "
               "smaller but only snaps in, and U.FL is rated for 30 matings.",
           note="DigiKey writes the same part as 0732511153."),
+        P("match", "LoRa antenna tuning link", "ERJ-2GE0R00X", "Panasonic", 1, 0.10, 0.015, 17944017,
+          parent="e22", desc="0 Ω 0402 link between the radio and the SMA, with an empty 0402 spot on each side of it",
+          why="The radio and the SMA are both 50 Ω, so nothing more is needed to start. If a network analyzer shows "
+              "that the antenna is off once it sits in the airframe, these three spots take the coil and capacitors that correct it."),
         P("inv", "RXEN inverter", "SN74LVC1G04DBVR", "Texas Instruments", 1, 0.19, 0.127, 368659,
           DK + "texas-instruments/SN74LVC1G04DBVR/385716", parent="e22", desc="Single inverter, SOT-23-5",
           why="DIO2 drives TXEN directly and RXEN through the inverter, so the RF switch follows the radio with no extra pin."),
@@ -265,7 +270,7 @@ cat("radio", "Radio",
           why="It arrives with u-blox's firmware, so the flight computer sees a plain serial port. That can carry the "
               "same settings protocol as USB, from a phone, with the airframe closed. It draws about 1 mA while "
               "connected and 21 mA in short peaks.",
-          sup=["Serial at 115200 baud on GPIO40/41, through one of the RP2354B's PIO blocks, because both "
+          sup=["Serial at 115200 baud on GPIO24/29, through one of the RP2354B's PIO blocks, because both "
                "hardware UARTs serve the GPS receivers",
                "RESET_N and SWITCH_2 from the pin expander; join ANT to ANT_INT to use the antenna inside",
                "One board corner: 6.5 × 3.5 mm beside it carries only u-blox's antenna strip, no other copper on any layer. "
@@ -320,7 +325,7 @@ POWER_FLOW = """
         <li><div class="box">TPS7A2033P → 3V3 sensors<small>IMUs, magnetometer, baros; EN power-cycles them</small></div></li>
       </ul></li>
     <li><div class="box key">TPS63070 → 5.0 V</div>
-      <ul><li><div class="box">Radio, buzzer, switched outputs<small>about 1.2 A left after the radio and buzzer</small></div></li></ul></li>
+      <ul><li><div class="box">Radio, buzzer, two switched outputs<small>about 1.2 A left for the outputs, each limited to about 1 A</small></div></li></ul></li>
     <li><div class="box">TPS62933 → 5.0 V servo rail (option)<small>3 A for both servos, 2S or 3S only</small></div></li>
   </ul>
 </div>
@@ -330,7 +335,8 @@ POWER_FLOW = """
 <thead><tr><th>Supply</th><th>Limit</th><th>Set by</th><th>Expected use</th></tr></thead><tbody>
 <tr><td><b>Main battery</b></td><td>5.5 A continuous</td><td>The input eFuse, adjustable down to 0.5 A. The terminal block is rated 6 A.</td><td>About 0.6 A at 7.4 V while transmitting, 1.4 A on an empty 1S. With both servos at full load: 2.8 A at 7.4 V, 3.5 A on an empty 2S, or about 4.7 A if the 5 V output is fully loaded too.</td></tr>
 <tr><td><b>Pyro battery (optional)</b></td><td>About 5 A, then latches off</td><td>The ARM eFuse. The terminal block is rated 6 A.</td><td>1 mA for the continuity check, then one match at a time for tens of milliseconds. The battery supplies the pulse; the 100 µF capacitor takes the first spike.</td></tr>
-<tr><td><b>5 V rail</b></td><td>2 A, about 1.4 A on an empty 1S</td><td>The TPS63070</td><td>Radio 0.65 A, buzzer 0.15 A. The rest is for the switched outputs.</td></tr>
+<tr><td><b>5 V rail</b></td><td>2 A, about 1.4 A on an empty 1S</td><td>The TPS63070</td><td>Radio 0.65 A, buzzer 0.15 A. The rest is for the two switched outputs.</td></tr>
+<tr><td><b>Each switched 5 V output</b></td><td>About 1 A (0.91–1.13 A)</td><td>Its AP22653 switch and a 24.9 kΩ resistor</td><td>Camera, tracker or telemetry module. Both share what the 5 V rail has left, about 1.2 A.</td></tr>
 <tr><td><b>Servo rail (option)</b></td><td>3 A for both servos</td><td>The TPS62933, which cuts out and retries if a servo stalls</td><td>About 1.5 A each at 5 V. Needs 2S or 3S.</td></tr>
 <tr><td><b>3.3 V digital</b></td><td>1 A</td><td>The TLV75733P</td><td>About 0.2 A</td></tr>
 <tr><td><b>3.3 V sensors</b></td><td>250 mA</td><td>The LP5907</td><td>Under 20 mA</td></tr>
@@ -387,7 +393,7 @@ cat("power", "Power",
           desc="3 channels of voltage and current over I2C, 0–26 V, 4 mA steps with a 10 mΩ shunt, 4 × 4 mm",
           why="Shows remaining battery, a servo that stalls or a radio that draws too much, live and in the log.",
           sup=["Channel 1: main battery volts and amps. Channel 2: pyro battery volts. Channel 3: servo amps, if fitted",
-               "On I2C1 beside the pin expander, which frees GPIO40 and 41 for Bluetooth",
+               "On I2C1 beside the pin expander, which leaves GPIO40 and 41 for the expansion port",
                "Shunt after the input eFuse and pyro reading after the reverse-blocking FET, because its inputs can't go below −0.3 V"]),
         P("mon_sh", "Battery current shunt", "WSL2010R0100FEA", "Vishay Dale", 1, 0.75, 0.454, 204681,
           DK + "vishay-dale/WSL2010R0100FEA/712517", parent="mon", desc="10 mΩ, 1%, 0.5 W; loses 0.3 W at 5.5 A"),
@@ -550,11 +556,11 @@ GPIO_MAP = [
     ("12, 13", "Servo 1, 2 (PWM, one 50 Hz slice)", "out"), ("14", "ARM heartbeat (PWM)", "pyro"),
     ("15", "LSM6DSV320X chip-select", "cs"), ("16, 18, 19", "SPI0 radio and storage bus (MISO, SCK, MOSI)", "bus"),
     ("17", "Radio chip-select", "cs"), ("20", "Buzzer (PWM)", "out"), ("21", "NAND chip-select", "cs"),
-    ("22", "FRAM chip-select", "cs"), ("23, 24", "Radio BUSY, RESET", "in"),
+    ("22", "FRAM chip-select", "cs"), ("23", "Radio BUSY", "in"), ("24, 29", "Bluetooth serial, TX and RX (PIO)", "bus"),
     ("25", "IMU clock, 32.768 kHz (PWM)", "time"), ("26", "Radio DIO1 interrupt", "in"),
-    ("27, 28, 29", "ICM, LSM, MMC interrupts", "in"), ("30", "Pin expander interrupt", "in"),
+    ("27, 28", "ICM, LSM interrupts", "in"), ("30", "Pin expander interrupt", "in"),
     ("31, 32, 33", "MMC5983MA, MS5611, BMP581 chip-selects", "cs"), ("34–37", "FIRE 1–4", "pyro"),
-    ("38, 39", "Breakwire 1, 2", "in"), ("40, 41", "Bluetooth serial, TX and RX (PIO)", "bus"),
+    ("38, 39", "Breakwire 1, 2", "in"), ("40, 41", "Expansion port: TX and RX (PIO), analog inputs or plain I/O", "bus"),
     ("42", "ADC: pyro rail", "adc"), ("43–46", "ADC: continuity 1–4", "adc"),
     ("47", "ADC: firing current", "adc"),
 ]
@@ -568,46 +574,56 @@ GPIO_EXTRA = """
               for g, u, k in GPIO_MAP) + """
 </tbody></table></div>
 <ul class="rules">
-<li><b>On the expander:</b> RGB LED, button, USB-present sense, both GPS resets, sensor-rail and radio-rail enables, two switched outputs, servo-rail enable, antenna switch, Bluetooth reset and mode. 15 of its 16 pins; 1 spare.</li>
+<li><b>On the expander:</b> RGB LED, button, USB-present sense, both GPS resets, radio reset, sensor-rail and radio-rail enables, the two switched outputs and their fault signals, servo-rail enable, antenna switch, Bluetooth reset and mode, and two lines on the expansion port. 20 of its 24 pins; 4 spare.</li>
+<li><b>Expansion port</b>, a 6-pin JST GH plug: 5 V, TX, RX, IO1, IO2, ground, in the same order as a Pixhawk telemetry port, so ready-made cables fit. The firmware can use TX and RX as two analog inputs (0–3.3 V), PWM or plain I/O instead. IO1 and IO2 are slow lines from the expander, for buttons, status signals or switching something on. All four are 3.3 V signals, for logic and LEDs only.</li>
 <li><b>With the in-stock IMUs:</b> the ICM-42686-P and LSM6DSV32X take the ICM-45686 and LSM6DSV320X chip-selects and interrupts, and the H3LIS331DL goes on I2C1 beside the expander, because no chip-select pin is left.</li>
 <li><b>On I2C1:</b> the expander, the battery monitor, the H3LIS331DL and the expansion connector. Give each its own address.</li>
 <li><b>Never on the expander:</b> firing pins, ARM, chip-selects, interrupts, PPS or breakwires. They need the processor's own pins.</li>
 <li><b>Pull-downs and pull-ups:</b> 100 kΩ pull-downs on all firing pins and ARM; 10 kΩ pull-ups on every chip-select, so nothing fights over a bus during boot.</li>
-<li><b>Off-board lines:</b> a series resistor and ESD protection on breakwires, servos and outputs. The A4's 5 V-tolerant pins tolerate 5 V only while the chip is powered.</li>
-<li><b>Out of pins:</b> an RS-485 link between stages would take the two servo pins; six pyro channels would need an external ADC for continuity: six of the 8 analog pins measure pyro and the other two carry Bluetooth.</li>
+<li><b>Off-board lines:</b> a series resistor and ESD protection on the breakwires, servos and expansion port. The A4's 5 V-tolerant pins tolerate 5 V only while the chip is powered.</li>
+<li><b>Out of pins:</b> all 48 are in use. An RS-485 link between stages can run through the expansion port. Two more pyro channels would take its two analog pins for continuity and the two servo pins for firing.</li>
 <li><b>Before layout:</b> check every number against the RP2350 datasheet's pin function table.</li>
 </ul>
 """
 
 cat("gpio", "GPIO and I/O",
-    "GPIO: all 48 pins used, slow signals moved to an I2C expander",
+    "GPIO: all 48 pins used, slow signals on an I2C expander, and a port for your own additions",
     "Analog inputs exist only on GPIO40–47; SPI, UART and I2C appear only at fixed pins; PWM "
     "pins come in pairs that share one frequency. This map keeps every PWM function within "
     "GPIO0–29, where the mapping is the same as the RP2040's, and gives each sensor its own "
-    "chip-select and interrupt on a bus the radio doesn't share.",
+    "chip-select, and both IMUs their own interrupt, on a bus the radio doesn't share.",
     [
-        P("exp", "GPIO expander", "TCA9555PWR", "Texas Instruments", 1, 2.45, 1.815, 31911,
-          DK + "texas-instruments/TCA9555PWR/2094642", short="TCA9555",
-          desc="16-bit I2C expander with interrupt output, TSSOP-24",
-          sup=["4.7 kΩ I2C pull-ups; interrupt to GPIO30"],
-          note="The TCA9555RTWR is the same chip in 4 × 4 mm instead of 4.4 × 7.8. Mouser had none on 23 Dec, so it is a later saving."),
+        P("exp", "GPIO expander", "PCAL6524HEAZ", "NXP", 1, 2.20, 1.626, 44587,
+          DK + "nxp-usa-inc/PCAL6524HEAZ/5823391", short="PCAL6524",
+          desc="24-bit I2C expander with interrupt output, 1 MHz, 5 × 5 mm HUQFN-32",
+          why="Eight more lines than the usual 16-bit TCA9555, on less board and for less money. Pull-ups and pull-downs are inside, set by firmware.",
+          sup=["4.7 kΩ I2C pull-ups; interrupt to GPIO30", "100 nF on each of its two supply pins; 10 kΩ pull-up on RESET"]),
         P("led", "RGB status LED", "APTF1616SEEZGQBDC", "Kingbright", 1, 1.18, 0.827, 50379,
           parent="exp", desc="1.6 × 1.6 mm, common anode", sup=["3 resistors, driven by the expander"]),
         P("buz", "Buzzer", "CMT-8540S-SMT-TR", "Same Sky (CUI)", 1, 4.25, 3.241, 23626,
           short="CMT-8540S", desc="Magnetic, 5 V, 150 mA, 4 kHz, 8.5 mm",
           why="On the board this time (V1 had it off-board), for arming beeps and the recovery search.",
           sup=["PWM on GPIO20 through an AO3400A, with a flyback diode, from the 5 V rail"]),
-        P("lsw", "Switched 5 V outputs (camera and similar)", "TPS22918DBVR", "Texas Instruments", 2, 0.59, 0.414, 9402,
-          short="TPS22918 × 2", desc="5.5 V, 2 A load switch, SOT-23-6",
-          sup=["Enable from the expander", "Output 1 is the 5 V terminal next to the pyro battery. No current limit of its own: a short pulls down the 5 V rail"]),
+        P("lsw", "Switched 5 V outputs (camera and similar)", "AP22653W6-7", "Diodes Inc.", 2, 0.43, 0.30, 109634,
+          DK + "diodes-incorporated/AP22653W6-7/10481162", short="AP22653 × 2",
+          desc="Load switch with adjustable current limit, 3–5.5 V, SOT-23-6",
+          why="A shorted camera cable gets about 1 A and no more, so it can't take the radio's 5 V rail down with it. "
+              "The switch reports the fault and recovers by itself once the short is gone.",
+          sup=["Output 1 is the 5 V terminal next to the pyro battery, output 2 is on the expansion port",
+               "24.9 kΩ on ILIM sets the limit: 0.91 to 1.13 A", "Enable and fault signal on the expander; 100 kΩ pull-down on enable keeps both outputs off at power-up"],
+          note="TI's TPS2553DBVR has the same pins and does the same job, but DigiKey and Mouser are out of it."),
         P("qwiic", "I2C expansion connector", "SM04B-SRSS-TB", "JST", 1, 0.51, 0.433, 176615,
           short="JST SH 4-pin", desc="4-pin JST SH, Qwiic / STEMMA QT pinout"),
         P("bwc", "Breakwire connector", "SM04B-GHS-TB", "JST", 1, 0.39, 0.33, 44505,
           short="JST GH 4-pin", desc="4-pin JST GH, locking",
           sup=["1 kΩ series resistor and pull-up per line"]),
-        P("esd", "ESD arrays for off-board lines", "TPD4E05U06DQAR", "Texas Instruments", 2, 0.86, 0.531, 580511,
-          DK + "texas-instruments/TPD4E05U06DQAR/3996774", short="TPD4E05U06 × 2",
-          desc="4-channel, USON-10", why="Breakwires, servos and switched outputs."),
+        P("port", "Expansion port", "SM06B-GHS-TB", "JST", 1, 0.49, 0.416, 137684,
+          short="JST GH 6-pin", desc="6-pin JST GH, locking: 5 V, TX, RX, IO1, IO2, ground",
+          why="For a camera, a tracker, a telemetry module or your own sensor. The pin order is that of a Pixhawk telemetry port.",
+          sup=["Series resistor per signal line", "5 V from switched output 2"]),
+        P("esd", "ESD arrays for off-board lines", "TPD4E05U06DQAR", "Texas Instruments", 3, 0.86, 0.531, 580511,
+          DK + "texas-instruments/TPD4E05U06DQAR/3996774", short="TPD4E05U06 × 3",
+          desc="4-channel, USON-10", why="One each for I²C, breakwires and the expansion port."),
     ], extra=GPIO_EXTRA)
 
 cat("passives", "Passives",
@@ -615,7 +631,7 @@ cat("passives", "Passives",
     "Counts are estimates for the whole board; the schematic will settle them. Any equivalent "
     "part with the same value, voltage and dielectric works.",
     [
-        P("c100n", "100 nF 16 V X7R 0402", "GRM155R71C104KA88D", "Murata", 40, 0.1, 0.025, 11141182,
+        P("c100n", "100 nF 16 V X7R 0402", "GRM155R71C104KA88D", "Murata", 41, 0.1, 0.025, 11141182,
           desc="Decoupling at every IC supply pin"),
         P("c1u", "1 µF 25 V X5R 0402", "CL05A105KA5NQNC", "Samsung", 12, 0.19, 0.109, 1060395,
           desc="LDO inputs and outputs, sensor supplies"),
@@ -629,7 +645,7 @@ cat("passives", "Passives",
                 "Same maker, 22 µF, X5R, 0805, ±20%, but rated 16 V instead of 10 and automotive grade (AEC-Q200).")),
         P("c15p", "15 pF 50 V C0G 0402", "GRM1555C1H150JA01D", "Murata", 2, 0.1, 0.023, 54395,
           desc="Crystal load capacitors"),
-        P("res", "Resistors, 0402 1% (priced as 10 kΩ)", "RC0402FR-0710KL", "Yageo", 60, 0.1, 0.023, 11762561,
+        P("res", "Resistors, 0402 1% (priced as 10 kΩ)", "RC0402FR-0710KL", "Yageo", 66, 0.1, 0.023, 11762561,
           desc="Pull-ups, dividers, gate resistors, CC resistors"),
     ])
 
@@ -1042,7 +1058,7 @@ def board_section():
 <ul class="why">
 <li><b>Antenna end:</b> the LoRa connector sits on the edge with the radio right behind it, on the back. Each GPS receiver sits right below its own antenna socket, on the front.</li>
 <li><b>Laptop side:</b> USB-C, debug port, both buttons, the status light and Bluetooth, whose antenna must be at an edge.</li>
-<li><b>Wiring side:</b> I²C, breakwires, servos, the 5 V output and the pyro battery.</li>
+<li><b>Wiring side:</b> expansion port, I²C, breakwires, servos, the 5 V output and the pyro battery.</li>
 <li><b>Middle:</b> the processor with its crystal and flight log beside it, and the sensors together on the centre line, away from the converters, the buzzer and the high currents.</li>
 <li><b>Aft end:</b> three terminal blocks around the two tall capacitors: main battery and power switch on the left, 5 V output and pyro battery on the right, e-matches on the aft edge. The high currents stay in this half. Each firing channel sits right above its own two pins, numbered 1 to 4 from the left.</li></ul>
 {v2_board.figure()}
@@ -1056,6 +1072,7 @@ def board_section():
 <div><h3>What already made it smaller</h3><ul>
 <li>Three 2.54 mm terminal blocks instead of plug-in connectors: 40 × 97 mm became 38 × 82 mm. This arrangement can't get shorter: the servo pins come through the board just behind the radio, and the terminal block and mounting hole fill the rest of that edge.</li>
 <li>Three large capacitors instead of five, two of them smaller, and both servo plugs on one stacked header: 82 mm became {h:.0f} mm.</li>
+<li>One backup cell for both GPS receivers and a smaller pin expander: that made room for the expansion port without making the board longer.</li>
 <li>One 4 × 4 mm chip does all the battery measuring.</li>
 <li>Flash inside the processor, and Bluetooth with its antenna inside.</li></ul></div>
 <div><h3>Ways to go smaller still</h3><ul>
@@ -1097,7 +1114,7 @@ def build_html():
 <li>Order the ICM-42686-P from Mouser. It has 44, and no other seller checked has any.</li>
 <li>To get the first-choice second IMU, order the LSM6DSV320XTR from Newark, which quotes deliveries from 26 Dec. If that slips, the in-stock LSM6DSV32X fits the same footprint.</li>
 <li>Find an apogee GPS. No US seller has the S1216F8-BD, so use V1 stock or ask SkyTraq, and prove on a GPS signal simulator that it keeps a fix and a height above 80 km.</li>
-<li>Order the rest from DigiKey and Mouser. The two battery plugs and the ARM eFuse are back-orders due between 24 and 31 Dec.</li>
+<li>Order the rest from DigiKey and Mouser. The ARM eFuse is a back-order, due 28 Dec.</li>
 <li>To fly the 1 W 434 MHz radio in the US, get an amateur radio licence, or switch to the 915 MHz E22-900M30S.</li>
 <li>Check every GPIO number against the RP2350 datasheet before layout.</li></ol>
 <p><a href="{SHEET_URL}">Open the parts spreadsheet</a>: every seller, price and stock for each part, with totals that follow the number of boards and the sellers you allow.</p></div></div>
@@ -1287,7 +1304,8 @@ def build_xlsx(path):
         tar = "included" if o["incl"] else o["tariff"] if o["tariff"] is not None else ("rate not shown" if seller == "DigiKey" else "")
         chk = ("broker, Octopart listing only: don't fly" if o["broker"] else "Octopart listing only" if o["url"] and "octopart" in o["url"]
                else "" if o["p1"] is None else "search listing only" if not o["seen"] else
-               f"DigiKey page, {'24' if mpn in CHECKED_24 else '22–23'} Dec 2026" if seller == "DigiKey" else "seller's page, 23 Dec 2026")
+               f"DigiKey page, {'24' if mpn in CHECKED_24 else '22–23'} Dec 2026" if seller == "DigiKey" else
+               f"seller's page, {'24' if mpn in CHECKED_24 else '23'} Dec 2026")
         vals = [role, mpn, status, seller, o["code"] or mpn, o["p1"], o["p10"], o["stock"], o["eta"], tar,
                 f'=HYPERLINK("{o["url"]}","Open")' if o["url"] else "", chk, o["maker"]]
         for i, v in enumerate(vals, 1):

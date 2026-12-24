@@ -2,8 +2,10 @@
 
 Every offer is US stock or US delivery, in US dollars before sales tax, for exact order codes.
 Read 23 Dec 2026 unless noted: Mouser and Newark on their own US product pages, DigiKey on its
-US product and search pages (most lines 22 Dec; the radio and pyro capacitors, hold-up diode and
-servo header 24 Dec). Octopart's BOM Tool export was only used to
+US product and search pages (most lines 22 Dec; the radio and pyro capacitors, hold-up diode,
+servo header, pin expander, 5 V switches, expansion port and antenna link 24 Dec). On 24 Dec
+Mouser only showed euro prices here, so those later parts have no Mouser line, though Mouser had
+67,012 of the expander and 45,888 of the 5 V switch in stock. Octopart's BOM Tool export was only used to
 find sellers; an offer that the seller's own site did not confirm is left out.
 
 O(price at 1, price at 10, stock, ...):
@@ -81,10 +83,8 @@ MOUSER = {
     "SMF15A-TP": O(0.55, 0.386, 18358, .38, code="SMF15A", maker="Taiwan Semiconductor"),
     "INA180A2IDBVR": O(0.60, 0.418, 564, 0),
     "WSL2010R0100FEA": O(0.75, 0.454, 46740, .10),
-    "TCA9555PWR": O(2.48, 1.83, 113, 0),
     "APTF1616SEEZGQBDC": O(1.11, 0.791, 0, .22, eta="115,279 on order"),
     "CMT-8540S-SMT-TR": O(4.25, 3.25, 4005, .10),
-    "TPS22918DBVR": O(0.51, 0.408, 35176, 0),
     "SM04B-SRSS-TB": O(0.51, 0.433, 59205, .30, code="SM04B-SRSS-TB(LF)(SN)"),
     "SM04B-GHS-TB": O(0.39, 0.33, 0, .11, code="SM04B-GHS-TB(LF)(SN)", eta="490,968 on order"),
     "TPD4E05U06DQAR": O(0.91, 0.468, 478060, .38),
@@ -116,6 +116,10 @@ NEWARK = {
     "LSM6DSV32XTR": O(6.18, 6.18, 5016, incl=True, code="07AM7489",
                       url=NW + "stmicroelectronics/lsm6dsv32xtr/mems-mod-gyroscope-accelero-lga/dp/07AM7489"),
     "73251-1153": O(4.69, 4.69, 499, incl=True, code="81AK9294", url=NW + "search?st=73251-1153"),
+    "PCAL6524HEAZ": O(2.10, 2.10, 103, incl=True, code="25AM8764",
+                      url=NW + "nxp/pcal6524heaz/i-o-expander-24bit-i2c-smbus-huqfn/dp/25AM8764"),
+    "AP22653W6-7": O(0.39, 0.266, 59661, incl=True, mult=5, code="45AJ0632",
+                     url=NW + "diodes-inc/ap22653w6-7/power-load-sw-high-side-40-to/dp/45AJ0632"),
     "SMBJ14CA": O(0.573, 0.369, 647, incl=True, mult=5, maker="Littelfuse", url=NW + "search?st=SMBJ14CA"),
 }
 MOUSER["GXT21BR61C226ME13L"] = O(0.79, 0.48, 1583, .11, eta="9,000 due 29 Jan 2027")

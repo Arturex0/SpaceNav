@@ -2,12 +2,11 @@ Seller,Order code,Manufacturer,Quantity for one board,Reference,Link
 Mouser,SC1512(13)-A4,Raspberry Pi,1,mcu,https://www.mouser.com/c/?q=SC1512%2813%29-A4
 Mouser,PTS815SJM250SMTR LFS,C&K,2,btn,https://www.mouser.com/c/?q=PTS815SJM250SMTR%20LFS
 Mouser,ICM-42686-P,TDK InvenSense,1,icm,https://www.mouser.com/c/?q=ICM-42686-P
-Mouser,MS621FE-FL11E,Seiko,2,bkp,https://www.mouser.com/c/?q=MS621FE-FL11E
+Mouser,MS621FE-FL11E,Seiko,1,bkp,https://www.mouser.com/c/?q=MS621FE-FL11E
 Mouser,73251-1153,Molex,1,sma,https://www.mouser.com/c/?q=73251-1153
 Mouser,DMP3013SFV-13,Diodes Incorporated,1,pyro_rp,https://www.mouser.com/c/?q=DMP3013SFV-13
-Mouser,TPS22918DBVR,Texas Instruments,2,lsw,https://www.mouser.com/c/?q=TPS22918DBVR
 Mouser,GXT21BR61C226ME13L,Murata,6,c22u,https://www.mouser.com/c/?q=GXT21BR61C226ME13L
-Mouser,RC0402FR-0710KL,Yageo,60,res,https://www.mouser.com/c/?q=RC0402FR-0710KL
+Mouser,RC0402FR-0710KL,Yageo,66,res,https://www.mouser.com/c/?q=RC0402FR-0710KL
 DigiKey,ABM8-272-T3,Abracon,1,xtal,https://www.digikey.com/en/products/result?keywords=ABM8-272-T3
 DigiKey,AOTA-B201610S3R3-101-T,Abracon,1,vreg_l,https://www.digikey.com/en/products/result?keywords=AOTA-B201610S3R3-101-T
 DigiKey,USB4105-GF-A,GCT,1,usbc,https://www.digikey.com/en/products/detail/gct/USB4105-GF-A/11198441
@@ -21,6 +20,7 @@ DigiKey,BMP581,Bosch Sensortec,1,bmp581,https://www.digikey.com/en/products/deta
 DigiKey,MAX-M10S-00B,u-blox,1,maxm10,https://www.digikey.com/en/products/result?keywords=MAX-M10S-00B
 DigiKey,U.FL-R-SMT-1(10),Hirose,2,ufl,https://www.digikey.com/en/products/result?keywords=U.FL-R-SMT-1%2810%29
 DigiKey,2065600100,Molex,2,gnssant,https://www.digikey.com/en/products/result?keywords=2065600100
+DigiKey,ERJ-2GE0R00X,Panasonic,1,match,https://www.digikey.com/en/products/result?keywords=ERJ-2GE0R00X
 DigiKey,SN74LVC1G04DBVR,Texas Instruments,1,inv,https://www.digikey.com/en/products/detail/texas-instruments/SN74LVC1G04DBVR/385716
 DigiKey,6TPE220MAZB,Panasonic,1,e22cap,https://www.digikey.com/en/products/result?keywords=6TPE220MAZB
 DigiKey,ANNA-B412-00B,u-blox,1,bt,https://www.digikey.com/en/products/result?keywords=ANNA-B412-00B
@@ -45,13 +45,15 @@ DigiKey,AO3400A,Alpha & Omega,5,fet,https://www.digikey.com/en/products/detail/a
 DigiKey,SMF15A-TP,Micro Commercial (MCC),4,chtvs,https://www.digikey.com/en/products/result?keywords=SMF15A-TP
 DigiKey,INA180A2IDBVR,Texas Instruments,1,ina,https://www.digikey.com/en/products/result?keywords=INA180A2IDBVR
 DigiKey,1725711,Phoenix Contact,1,py_tb,https://www.digikey.com/en/products/detail/phoenix-contact/1725711/267468
-DigiKey,TCA9555PWR,Texas Instruments,1,exp,https://www.digikey.com/en/products/detail/texas-instruments/TCA9555PWR/2094642
+DigiKey,PCAL6524HEAZ,NXP,1,exp,https://www.digikey.com/en/products/detail/nxp-usa-inc/PCAL6524HEAZ/5823391
 DigiKey,APTF1616SEEZGQBDC,Kingbright,1,led,https://www.digikey.com/en/products/result?keywords=APTF1616SEEZGQBDC
 DigiKey,CMT-8540S-SMT-TR,Same Sky (CUI),1,buz,https://www.digikey.com/en/products/result?keywords=CMT-8540S-SMT-TR
+DigiKey,AP22653W6-7,Diodes Inc.,2,lsw,https://www.digikey.com/en/products/detail/diodes-incorporated/AP22653W6-7/10481162
 DigiKey,SM04B-SRSS-TB,JST,1,qwiic,https://www.digikey.com/en/products/result?keywords=SM04B-SRSS-TB
 DigiKey,SM04B-GHS-TB,JST,1,bwc,https://www.digikey.com/en/products/result?keywords=SM04B-GHS-TB
-DigiKey,TPD4E05U06DQAR,Texas Instruments,2,esd,https://www.digikey.com/en/products/detail/texas-instruments/TPD4E05U06DQAR/3996774
-DigiKey,GRM155R71C104KA88D,Murata,40,c100n,https://www.digikey.com/en/products/result?keywords=GRM155R71C104KA88D
+DigiKey,SM06B-GHS-TB,JST,1,port,https://www.digikey.com/en/products/result?keywords=SM06B-GHS-TB
+DigiKey,TPD4E05U06DQAR,Texas Instruments,3,esd,https://www.digikey.com/en/products/detail/texas-instruments/TPD4E05U06DQAR/3996774
+DigiKey,GRM155R71C104KA88D,Murata,41,c100n,https://www.digikey.com/en/products/result?keywords=GRM155R71C104KA88D
 DigiKey,CL05A105KA5NQNC,Samsung,12,c1u,https://www.digikey.com/en/products/result?keywords=CL05A105KA5NQNC
 DigiKey,CL10A475KA8NQNC,Samsung,10,c4u7,https://www.digikey.com/en/products/result?keywords=CL10A475KA8NQNC
 DigiKey,GRM21BR61E106KA73L,Murata,10,c10u,https://www.digikey.com/en/products/result?keywords=GRM21BR61E106KA73L
