@@ -85,7 +85,7 @@ def svg(side, title, aria):
 def figure():
     return ('<div class="sides">'
             + svg("front", "Front", "Front of the board: GPS receivers at the antenna end, processor and sensors in the middle, "
-                                    "batteries and e-matches at the aft end.")
+                                    "terminal blocks for the batteries, power switch, 5 V output and e-matches at the aft end.")
             + svg("back", "Back", "Back of the board: the 1 W radio behind its SMA connector, the converters and the battery "
                                   "and pyro protection at the aft end.")
             + "</div>")

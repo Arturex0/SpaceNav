@@ -101,7 +101,7 @@ tr.on td { background: color-mix(in srgb, var(--kapton) 20%, transparent); }
     <h2>Pick a size for each connector</h2>
     <div id="picks"></div>
     <div class="row">
-      <button id="best">Use the recommended set</button>
+      <button id="best">Back to what is on the board</button>
     </div>
     <p id="sum" class="quiet" style="margin-top:10px"></p>
     <p id="said" role="status" style="min-height:1.45em;margin-top:4px"></p>
@@ -109,7 +109,7 @@ tr.on td { background: color-mix(in srgb, var(--kapton) 20%, transparent); }
   <section id="card" aria-live="off"></section>
   <section>
     <h2>All sizes</h2>
-    <p class="quiet" style="margin-bottom:6px">Size on the board and height, for 2 wires. Prices are DigiKey US, for one.</p>
+    <p class="quiet" style="margin-bottom:6px">Size on the board and height, for 4 wires. Prices are DigiKey US, for one 4-way block.</p>
     <table><thead><tr><th>Block</th><th>mm</th><th>High</th><th>Amps</th><th>Price</th></tr></thead><tbody id="list"></tbody></table>
   </section>
 </aside>
@@ -119,7 +119,7 @@ const $ = id => document.getElementById(id), el = (tag, props = {}, ...kids) => 
 const money = v => v == null ? "–" : "$" + v.toFixed(2), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 let BOARD_X = 0;                   // where the board stands beside the comparison plate, in mm
-let S, block = {}, picked = "PT35", view = "all";
+let S, block = {}, picked = "MPT254", view = "all";
 
 /* ---------- 3D ---------- */
 const renderer = new T.WebGLRenderer({ canvas: $("view"), antialias: true, alpha: true });
@@ -219,18 +219,18 @@ function beside(id) {               // just off the board's edge, next to a chos
   return p.rot === 270 ? [BOARD_X - 1.5, tall, p.y + mid] : p.rot === 90 ? [BOARD_X + w + 1.5, tall, p.y - mid] : [BOARD_X + p.x + mid, 0, h + 4];
 }
 function select(key, look) {
-  picked = key; const b = block[key], k = `${key}-2`, [x, y] = S.plate[k], c = S.shapes[k];
+  picked = key; const b = block[key], k = `${key}-4`, [x, y] = S.plate[k], c = S.shapes[k];
   frame.position.set(x + (c[0] + c[2]) / 2, 1.6 + b.height / 2, y + (c[1] + c[3]) / 2); frame.scale.set(c[2] - c[0], b.height + .6, c[3] - c[1]);
   for (const tr of document.querySelectorAll("#list tr[data-key]")) tr.classList.toggle("on", tr.dataset.key === key);
-  const two = size(k), eight = b.ways.includes(8) ? size(`${key}-8`) : null, card = $("card"), dl = el("dl");
+  const four = size(k), eight = b.ways.includes(8) ? size(`${key}-8`) : null, card = $("card"), dl = el("dl");
   const line = (a, z) => dl.append(el("dt", { textContent: a }), el("dd", { textContent: z }));
-  line("2 wires", `${mm(two[0])} × ${mm(two[1])} mm`);
+  line("4 wires", `${mm(four[0])} × ${mm(four[1])} mm`);
   line("8 wires", eight ? `${mm(eight[0])} × ${mm(eight[1])} mm` : "Not compared");
   line("Height", `${mm(b.height)} mm above the board`);
   line("Current", b.amps ? `${b.amps} A per wire` : "Not found");
   line("Wire", b.awg ? `AWG ${b.awg}` : "Not found");
-  line("Order code", b.codes[0] ? b.codes[0] + (b.codes[1] ? `, 8-way ${b.codes[1]}` : "") : "Not looked up");
-  line("Price", b.price[0] == null ? "Not found in US dollars" : money(b.price[0]) + (b.price[1] ? `, 8-way ${money(b.price[1])}` : "") + (b.stock[0] ? `. ${b.stock[0].toLocaleString("en-US")} in stock` : ""));
+  line("Order code", [b.codes[0] && `4-way ${b.codes[0]}`, b.codes[1] && `8-way ${b.codes[1]}`, !b.codes[0] && b.two && `2-way ${b.two}`].filter(Boolean).join(", ") || "Not looked up");
+  line("Price", b.price[0] == null ? "Not looked up" : `4-way ${money(b.price[0])}` + (b.price[1] ? `, 8-way ${money(b.price[1])}` : "") + (b.stock[0] ? `. ${b.stock[0].toLocaleString("en-US")} of the 4-way in stock` : ""));
   const use = el("div", { className: "row" });
   for (const r of S.roles) if (b.ways.includes(r.ways)) use.append(el("button", { textContent: r.name, onclick: () => pick(r.id, key, true) }));
   card.replaceChildren(el("h2", { textContent: title(b) }), el("p", { className: "quiet", textContent: b.note }), dl, el("p", { textContent: "Use it for", style: "margin:10px 0 6px" }), use);
@@ -256,14 +256,14 @@ function fill() {
   for (const r of S.roles) {
     const s = $("p-" + r.id), [c, text] = fit(r.id), f = $("f-" + r.id);
     for (const o of s.querySelectorAll("option")) {
-      const b = block[o.value]; const say = [S.best[r.id] === b.key ? "recommended" : "", WORD[b.key === S.picks[r.id] ? { good: "yes", near: "nudge", bad: "no" }[c] : S.options[r.id][b.key]]].filter(Boolean).join(", ");
+      const b = block[o.value]; const say = [S.now[r.id] === b.key ? "on the board" : "", WORD[b.key === S.picks[r.id] ? { good: "yes", near: "nudge", bad: "no" }[c] : S.options[r.id][b.key]]].filter(Boolean).join(", ");
       o.textContent = title(b) + (say ? ` (${say})` : "");
     }
     s.value = S.picks[r.id];
     f.className = "fit " + c; f.textContent = text;
   }
   const cost = S.roles.map(r => block[S.picks[r.id]].price[r.ways === 8 ? 1 : 0]), known = cost.filter(v => v != null);
-  $("sum").textContent = `${known.length < cost.length ? "At least " : ""}${money(known.reduce((a, v) => a + v, 0))} for all five${known.length < cost.length ? ", with some prices not found" : ""}.`;
+  $("sum").textContent = `${known.length < cost.length ? "At least " : ""}${money(known.reduce((a, v) => a + v, 0))} for all three${known.length < cost.length ? ", with some prices not found" : ""}.`;
 }
 async function ask(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), d = await r.json();
@@ -280,7 +280,7 @@ function say(text, bad) { $("said").textContent = text; $("said").className = ba
 
 /* ---------- start ---------- */
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => show(b.dataset.view));
-$("best").onclick = () => { if (view === "all") show("board"); arrange({ ...S.best }); };
+$("best").onclick = () => { if (view === "all") show("board"); arrange({ ...S.now }); };
 $("save").onclick = async () => {
   try { await ask("/terminals/save", { picks: S.picks }); say("Saved. Tell Claude to put these on the board."); } catch (e) { say(e.message, true); }
 };
@@ -345,11 +345,11 @@ try {
   for (const k in S.kinds) {
     $("list").append(el("tr", { className: "kind" }, el("td", { colSpan: 5, textContent: S.kinds[k] })));
     for (const b of S.blocks) if (b.kind === k) {
-      const [w, d] = size(`${b.key}-2`), tr = el("tr"), first = el("td", {}, el("button", { textContent: title(b), onclick: () => select(b.key, true) }));
-      if (b.key === "PT35") first.append(el("span", { className: "mark", textContent: "best" }));
+      const [w, d] = size(`${b.key}-4`), tr = el("tr"), first = el("td", {}, el("button", { textContent: title(b), onclick: () => select(b.key, true) }));
+      if (b.key === "MPT254") first.append(el("span", { className: "mark", textContent: "on board" }));
       tr.dataset.key = b.key; tr.append(first, ...[`${mm(w)} × ${mm(d)}`, mm(b.height), b.amps ?? "–", money(b.price[0])].map(t => el("td", { textContent: t }))); $("list").append(tr);
-      const k2 = `${b.key}-2`, [x, y] = S.plate[k2], c = S.shapes[k2];
-      tag(`${b.name.split(",").length > 2 || b.name.includes("45") ? b.name.split(", w")[0] : b.name}, ${b.pitch} mm`, b.key === "PT35", () => [x + c[0] - 1.5, 2, y + (c[1] + c[3]) / 2], "all", "-100%");
+      const k2 = `${b.key}-4`, [x, y] = S.plate[k2], c = S.shapes[k2];
+      tag(`${b.name.split(",").length > 2 || b.name.includes("45") ? b.name.split(", w")[0] : b.name}, ${b.pitch} mm`, b.key === "MPT254", () => [x + c[0] - 1.5, 2, y + (c[1] + c[3]) / 2], "all", "-100%");
     }
   }
   tag("Your board", false, () => [BOARD_X + S.board.w / 2, 2, S.board.h + 6], "all");

@@ -1,7 +1,8 @@
 """Build SpaceNav_V2.pretty and 3dmodels/ from KiCad's own library and the downloaded files.
 
 Run with KiCad's Python (layout_tool.py --kicad-python prints its path):
-    <kicad python> tool/make_library.py
+    <kicad python> tool/make_library.py             everything
+    <kicad python> tool/make_library.py NAME ...    only these footprints, and drop the ones no longer in parts.py
 The pads are not redrawn. The only change to a downloaded footprint is its courtyard, the
 rectangle KiCad and the layout tool use to find overlaps: it now covers the pads and the body.
 """
@@ -107,16 +108,22 @@ def courtyard(fp, name, downloaded):
 
 def main():
     raw = {"v1": "S1216F8.kicad_mod"}
-    need = {raw.get(s, s if "." in s else s + ext) for f, m, _ in parts.FOOTPRINTS.values()
+    chosen = {n: parts.FOOTPRINTS[n] for n in sys.argv[1:]} or parts.FOOTPRINTS
+    need = {raw.get(s, s if "." in s else s + ext) for f, m, _ in chosen.values()
             for s, ext in ((f, ".kicad_mod"), (m, ".step")) if s and ":" not in s}
     missing = sorted(n for n in need if not os.path.exists(os.path.join(RAW, n)))
     if missing:   # stop before touching the library that is already there
         sys.exit("Nothing was changed. These files are missing from downloads/ (see README.md): " + ", ".join(missing))
-    shutil.rmtree(LIB, ignore_errors=True)
+    if chosen is parts.FOOTPRINTS:
+        shutil.rmtree(LIB, ignore_errors=True)
+    else:
+        for f in os.listdir(LIB):
+            if f[:-len(".kicad_mod")] not in parts.FOOTPRINTS:
+                os.remove(os.path.join(LIB, f))
     io = pcbnew.PCB_IO_MGR.FindPlugin(pcbnew.PCB_IO_MGR.KICAD_SEXP)
-    os.makedirs(LIB)
+    os.makedirs(LIB, exist_ok=True)
     os.makedirs(MODELS, exist_ok=True)
-    for name, (source, model_source, note) in parts.FOOTPRINTS.items():
+    for name, (source, model_source, note) in chosen.items():
         fp = load(source)
         assert fp, f"{name}: {source} not found"
         fp.SetFPID(pcbnew.LIB_ID("SpaceNav_V2", name))

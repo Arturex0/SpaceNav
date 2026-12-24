@@ -208,7 +208,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             elif url.path == "/terminals/state":
                 shape = terminals.shapes()
                 self.answer(200, {**terminal_state(), "blocks": terminals.BLOCKS, "kinds": terminals.KINDS, "roles": terminals.ROLES,
-                                  "best": terminals.recommended(), "shapes": {k: v["court"] for k, v in shape.items()},
+                                  "now": terminals.on_board(), "shapes": {k: v["court"] for k, v in shape.items()},
                                   "plate": terminals.plate(shape), "wide": terminals.PLATE_W, "names": {r: t["name"] for r, t in placer.TABLE.items()},
                                   "board": load()["board"], "saved": bool(load().get("terminals"))})
             elif url.path == "/terminals/model":

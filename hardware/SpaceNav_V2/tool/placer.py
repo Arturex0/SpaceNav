@@ -18,7 +18,7 @@ TOOL = os.path.dirname(os.path.abspath(__file__))
 LAYOUT = os.path.join(os.path.dirname(TOOL), "layout.json")
 GEO = json.load(open(os.path.join(TOOL, "geometry.json")))
 TABLE = parts.build()
-W, H, R = 40.0, 97.0, 2.0
+W, H, R = 38.0, 82.0, 2.0
 EPS = 0.011
 
 # u-blox's antenna strip beside the Bluetooth module, 6.5 x 3.5 mm in the module's own coordinates
@@ -28,70 +28,75 @@ KEEPOUT = {"U15": (-3.25, -6.75, 3.25, -3.25)}
 #   ref: (x, y, rotation, side)
 CENTRE = {
     # forward end: LoRa on the back behind its SMA, both GPS receivers under their antenna sockets
-    "U13": (26.2, 27.05, 0, "back"),
-    "J3": (9.9, 3.1, 90, "front"), "J4": (30.1, 3.1, 90, "front"),
-    "U11": (6.0, 12.7, 90, "front"), "U12": (24.0, 15.75, 0, "front"),
-    "BT1": (6.2, 32.0, 0, "back"), "BT2": (35.5, 11.8, 0, "front"),
-    "BZ1": (6.2, 11.8, 0, "back"), "Q6": (10.2, 19.4, 0, "back"),
+    "U13": (24.15, 27.05, 0, "back"),
+    "J3": (9.6, 3.1, 90, "front"), "J4": (28.6, 3.1, 90, "front"),
+    "U11": (5.6, 12.3, 90, "front"), "U12": (21.6, 15.75, 0, "front"),
+    "BT1": (4.6, 31.0, 0, "back"), "BT2": (33.5, 11.8, 0, "front"),
+    "BZ1": (5.3, 11.6, 0, "back"), "Q6": (6.4, 18.9, 0, "back"),
     # left edge: everything you reach with a laptop on the bench
-    "U15": (7.05, 22.9, 90, "front"),
-    "SW1": (3.0, 51.4, 0, "front"), "SW2": (3.0, 55.8, 0, "front"), "D2": (2.0, 59.6, 0, "front"),
-    "D1": (11.6, 43.0, 90, "front"), "U21": (10.4, 43.0, 90, "back"),
+    "U15": (7.05, 22.1, 90, "front"),
+    "SW1": (3.1, 50.0, 0, "front"), "SW2": (3.1, 54.6, 0, "front"), "D2": (2.0, 59.2, 0, "front"),
+    "D1": (10.4, 41.5, 90, "front"), "U21": (8.8, 41.5, 90, "back"),
     # processor in the middle, memory beside it
-    "U1": (19.6, 34.3, 180, "front"), "Y1": (19.4, 26.0, 0, "front"), "L1": (16.2, 41.4, 0, "front"),
-    "U2": (29.4, 30.5, 90, "front"), "U3": (17.5, 50.2, 0, "back"),
+    "U1": (18.0, 33.5, 180, "front"), "Y1": (17.8, 25.9, 0, "front"), "L1": (14.6, 40.6, 0, "front"),
+    "U2": (28.4, 28.95, 90, "front"), "U3": (12.6, 49.9, 0, "back"),
     # sensors on the centre line, away from converters, buzzer and pyro
-    "U4": (18.6, 47.0, 0, "front"), "U5": (23.4, 47.0, 0, "front"), "U6": (28.2, 47.0, 0, "front"),
-    "U7": (13.4, 48.8, 0, "front"), "U8": (20.2, 53.6, 0, "front"), "U9": (25.8, 53.6, 0, "front"),
-    "U10": (28.0, 58.6, 0, "front"),
+    "U7": (14.2, 44.6, 0, "front"), "U4": (18.8, 44.6, 0, "front"), "U5": (23.4, 44.6, 0, "front"),
+    "U8": (12.6, 49.9, 0, "front"), "U9": (18.0, 49.9, 0, "front"), "U6": (22.8, 49.9, 0, "front"),
+    "U10": (28.6, 48.6, 0, "front"),
     # right edge: wiring to the rest of the rocket
-    "C1": (35.3, 41.0, 90, "front"), "U14": (30.0, 48.6, 0, "back"),
-    "D10": (32.4, 21.4, 0, "front"), "D11": (29.1, 37.2, 90, "front"),
-    "U25": (8.6, 54.0, 0, "back"), "U26": (28.0, 53.0, 90, "back"), "U27": (23.6, 53.0, 90, "back"),
+    "C1": (32.4, 39.95, 0, "front"), "U14": (18.8, 48.6, 0, "back"),
+    "D10": (30.6, 21.6, 0, "front"), "D11": (30.1, 34.6, 90, "front"),
+    "U25": (4.3, 51.3, 0, "back"), "U26": (28.4, 49.2, 90, "back"), "U27": (23.4, 49.2, 90, "back"),
     # servo option beside its connectors
-    "U22": (22.0, 60.0, 0, "back"), "L4": (26.8, 60.0, 0, "back"), "R2": (31.4, 58.6, 90, "back"),
+    "U22": (24.4, 57.0, 0, "back"), "L4": (28.6, 57.0, 0, "back"), "R2": (29.0, 61.2, 0, "back"),
     # aft end: tall capacitors in the middle, main battery left, pyro battery right
-    "C2": (14.7, 68.6, 180, "front"), "C3": (14.7, 77.5, 180, "front"),
-    "C4": (25.3, 68.6, 0, "front"), "C5": (25.3, 77.5, 0, "front"),
-    "D3": (9.6, 73.0, 90, "back"), "U16": (9.6, 79.4, 0, "back"), "R1": (4.3, 82.4, 0, "back"), "U17": (10.4, 85.2, 0, "back"),
-    "U18": (17.0, 68.0, 0, "back"), "L2": (17.0, 72.6, 0, "back"), "U20": (12.0, 65.0, 0, "back"),
-    "U19": (23.4, 68.0, 0, "back"), "L3": (23.4, 72.6, 0, "back"),
-    "D4": (30.4, 73.0, 90, "back"), "Q1": (30.4, 79.4, 0, "back"), "U23": (30.4, 84.4, 0, "back"), "D5": (35.4, 80.0, 0, "back"),
-    "R3": (20.0, 87.0, 0, "back"), "U24": (20.0, 83.4, 0, "back"),
-    "H1": (3.0, 3.0, 0, "front"), "H2": (37.0, 3.0, 0, "front"),
-    "H3": (3.0, 85.5, 0, "front"), "H4": (37.0, 85.5, 0, "front"),
+    "C2": (13.65, 57.7, 180, "front"), "C3": (13.65, 66.55, 180, "front"),
+    "C4": (24.3, 57.7, 0, "front"), "C5": (24.3, 66.55, 0, "front"),
+    "D3": (6.95, 71.4, 90, "back"), "U16": (11.4, 69.95, 0, "back"), "R1": (12.7, 73.4, 0, "back"), "U17": (18.9, 72.1, 0, "back"),
+    "U18": (11.6, 61.3, 0, "back"), "L2": (11.6, 66.0, 0, "back"), "U20": (4.4, 60.2, 0, "back"),
+    "U19": (18.2, 61.3, 0, "back"), "L3": (18.2, 66.0, 0, "back"),
+    "D4": (31.1, 71.2, 90, "back"), "Q1": (30.4, 65.1, 0, "back"), "U23": (24.6, 64.7, 0, "back"), "D5": (23.4, 61.0, 0, "back"),
+    "R3": (25.3, 73.2, 0, "back"), "U24": (24.4, 69.8, 0, "back"),
+    "H1": (3.0, 3.0, 0, "front"), "H2": (35.0, 3.0, 0, "front"),
+    "H3": (3.0, 79.0, 0, "front"), "H4": (35.0, 79.0, 0, "front"),
 }
-for i, x in enumerate((9.5, 16.5, 23.5, 30.5)):   # one firing cell above each pair of e-match pins
-    CENTRE[f"Q{i + 2}"] = (x + 1.25, 85.3, 90, "front")
-    CENTRE[f"D{i + 6}"] = (x - 1.75, 85.3, 90, "front")
+for i in range(4):   # one firing cell per pair of e-match terminals: transistor in front, surge protector behind
+    x = 11.38 + 5.08 * i
+    CENTRE[f"Q{i + 2}"] = (x, 73.2, 90, "front")
+    CENTRE[f"D{i + 6}"] = (x, 76.3, 0, "back")
 ORIGIN = {
-    "J5": (20.0, 4.75, 270, "back"),       # flange on the board edge, centre pin on the radio's side
-    "J1": (3.675, 43.0, 270, "front"),     # shell flush with the edge
-    "J2": (3.0, 30.8, 270, "front"),
-    "J11": (37.0, 21.4, 90, "front"), "J12": (37.05, 30.6, 90, "front"),
-    "J7": (35.9, 48.5, 0, "front"), "J8": (35.9, 57.2, 0, "front"),
-    "J6": (4.9, 75.0, 90, "front"), "J9": (35.1, 71.5, 270, "front"),
-    "J10": (32.25, 92.15, 180, "front"),
+    "J5": (19.0, 4.75, 270, "back"),       # flange on the board edge, centre pin on the radio's side
+    "J1": (3.675, 41.5, 270, "front"),     # shell flush with the edge
+    "J2": (3.0, 31.3, 270, "front"),
+    "J11": (35.0, 21.3, 90, "front"), "J12": (35.05, 30.4, 90, "front"),
+    "J7": (33.9, 47.9, 0, "front"), "J8": (33.9, 56.65, 0, "front"),
+    "J6": (3.125, 66.2, 270, "front"),     # from the front of the board: switch, switch, battery -, battery +
+    "J9": (34.875, 73.8, 90, "front"),     # from the front of the board: 5 V, ground, pyro -, pyro +
+    "J10": (10.11, 78.875, 0, "front"),
 }
 # Small parts that belong beside certain pins, or on a given side, rather than anywhere around the chip
 PINS = {"U13": ("9", "10")}
-SIDE = {"U13": "any", "Q2": "back", "Q3": "back", "Q4": "back", "Q5": "back", "J12": "any", "SW1": "any", "SW2": "any",
+SIDE = {"U13": "any", "Q2": "any", "Q3": "any", "Q4": "any", "Q5": "any", "J12": "any", "SW1": "any", "SW2": "any",
         "D2": "any", "J1": "any", "D1": "any"}
-FIRST = ["U18", "U19", "U13", "Y1", "U1", "U4", "U5", "U6", "U7", "U9", "U8", "U11", "U12", "U15", "U22"]
+FIRST = ["D5", "U18", "U22", "U19", "U27", "U26", "U13", "Y1", "U1", "U4", "U5", "U6", "U7", "U9", "U8", "U11", "U12", "U15"]
 TEXTS = [
-    {"text": "SpaceNav V2", "x": 17.0, "y": 61.9, "size": 1.5, "side": "front"},
-    {"text": "MAIN BATTERY", "x": 8.95, "y": 73.2, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "PYRO BATTERY", "x": 31.05, "y": 73.2, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "1", "x": 6.15, "y": 84.0, "size": 0.8, "side": "front"},
-    {"text": "2", "x": 13.05, "y": 84.0, "size": 0.8, "side": "front"},
-    {"text": "3", "x": 20.05, "y": 84.0, "size": 0.8, "side": "front"},
-    {"text": "4", "x": 27.05, "y": 84.0, "size": 0.8, "side": "front"},
-    {"text": "BOOT", "x": 9.5, "y": 51.4, "size": 0.8, "side": "front"},
-    {"text": "USER", "x": 9.5, "y": 55.8, "size": 0.8, "side": "front"},
-    {"text": "SWD", "x": 8.2, "y": 30.8, "size": 0.8, "side": "front"},
-    {"text": "I2C", "x": 32.4, "y": 24.3, "size": 0.8, "side": "front"},
-    {"text": "SERVO", "x": 33.5, "y": 55.6, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "SpaceNav V2", "x": 20.0, "y": 95.4, "size": 1.3, "side": "back"},
+    {"text": "SWITCH", "x": 7.5, "y": 67.3, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "+BAT-", "x": 7.5, "y": 72.55, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "5V", "x": 30.5, "y": 66.0, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "GND", "x": 30.5, "y": 68.4, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "+PYRO-", "x": 30.5, "y": 72.6, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "1", "x": 8.85, "y": 74.4, "size": 0.8, "side": "front"},
+    {"text": "2", "x": 13.92, "y": 74.4, "size": 0.8, "side": "front"},
+    {"text": "3", "x": 19.0, "y": 74.4, "size": 0.8, "side": "front"},
+    {"text": "4", "x": 24.08, "y": 74.4, "size": 0.8, "side": "front"},
+    {"text": "BOOT", "x": 7.2, "y": 50.0, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "USER", "x": 7.2, "y": 54.6, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "SWD", "x": 8.0, "y": 31.3, "size": 0.8, "side": "front"},
+    {"text": "I2C", "x": 30.2, "y": 18.6, "size": 0.8, "side": "front"},
+    {"text": "SERVO", "x": 31.2, "y": 56.0, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "SpaceNav", "x": 28.6, "y": 2.2, "size": 0.85, "side": "back"},
+    {"text": "V2", "x": 28.6, "y": 4.3, "size": 1.4, "side": "back"},
 ]
 
 
@@ -173,6 +178,8 @@ class Taken:
         for ref, p in layout["parts"].items():
             if ref not in skip:
                 self.add(ref, p)
+        for t in layout.get("texts", []):     # so the labels stay readable
+            self.side[t["side"]].append(text_box(t))
 
     def add(self, ref, p):
         other = "back" if p["side"] == "front" else "front"

@@ -57,10 +57,6 @@ MOUSER = {
     "EEH-ZC1E221P": O(2.07, 1.46, 877, 0),
     "W25N04KVZEIR": O(34.50, None, 1910, 0),
     "CY15B104QN-50SXI": O(21.16, 19.62, 0, 0, eta="1,409 due 28 Jan 2027"),
-    "1843606": O(0.82, None, 5680, .35),
-    "1847055": O(2.37, None, 0, .04, eta="2,424 due 31 Dec 2026"),
-    "1843664": O(3.25, None, 109, .04),
-    "1847181": O(11.90, None, 1888, .04),
     "SMBJ14CA": O(0.60, 0.268, 16957, 0),
     "DMP3013SFV-13": O(1.13, 0.519, 693, 0),
     "INA3221AIRGVR": O(4.12, 3.11, 19325, 0),
@@ -102,10 +98,6 @@ MOUSER = {
 }
 
 NEWARK = {
-    "1847055": O(2.68, 2.21, 938, incl=True, code="69R9644",
-                 url=NW + "phoenix-contact/1847055/tb-pluggable-mc-1-5-2-stf-3-5/dp/69R9644"),
-    "1843606": O(0.774, 0.774, 7552, incl=True, code="71C4258", mult=10,
-                 url=NW + "phoenix-contact/1843606/connector-header-tht-3-5mm-2way/dp/71C4258"),
     "H3LIS331DLTR": O(12.15, 12.15, 617, incl=True, code="52AC4473",
                       url=NW + "stmicroelectronics/h3lis331dltr/mems-accelerometer-100-200-400g/dp/52AC4473"),
     "MS561101BA03-50": O(13.96, 13.96, 4617, incl=True, code="20X0212",
@@ -124,10 +116,6 @@ NEWARK = {
     "LSM6DSV32XTR": O(6.18, 6.18, 5016, incl=True, code="07AM7489",
                       url=NW + "stmicroelectronics/lsm6dsv32xtr/mems-mod-gyroscope-accelero-lga/dp/07AM7489"),
     "73251-1153": O(4.69, 4.69, 499, incl=True, code="81AK9294", url=NW + "search?st=73251-1153"),
-    "1843664": O(3.64, 3.03, 3723, incl=True, code="71C4263",
-                 url=NW + "phoenix-contact/1843664/header-vertical-3-5mm-8way/dp/71C4263"),
-    "1847181": O(10.68, 8.80, 253, incl=True, code="69R9663",
-                 url=NW + "phoenix-contact/1847181/terminal-block-pluggable-8pos/dp/69R9663"),
     "SMBJ14CA": O(0.573, 0.369, 647, incl=True, mult=5, maker="Littelfuse", url=NW + "search?st=SMBJ14CA"),
 }
 MOUSER["GXT21BR61C226ME13L"] = O(0.79, 0.48, 1583, .11, eta="9,000 due 29 Jan 2027")
@@ -139,8 +127,6 @@ DIGIKEY_EXTRA = {
 }
 
 DIGIKEY_DUE = {
-    "1847055": "250 due 24 Dec 2026",
-    "1843664": "100 due 8 Feb 2027",
     "TPS259470LRPWR": "2,864 due 28 Dec 2026",
     "TPS259470ARPWR": "3,000 due 8 Jul 2027",
     "TLV75533PDBVR": "3,000 due 27 May 2027",
@@ -153,7 +139,7 @@ DIGIKEY_DUE = {
 DIGIKEY_CODE = {"73251-1153": ("0732511153", None)}
 
 # Due within about a week of the check, in quantity: worth a back-order instead of a substitute.
-SOON = {("DigiKey", "1847055"), ("Mouser", "1847055"), ("DigiKey", "TPS259470LRPWR")}
+SOON = {("DigiKey", "TPS259470LRPWR")}
 
 # Sellers beyond the big three. seen=False: the seller's own page could not be read.
 OTHER = {

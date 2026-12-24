@@ -38,8 +38,8 @@ FOOTPRINTS = {
     "ANNA-B412": ("C6124130", "C6124130", "downloaded as ANNA-B402, the same module outline"),
     "W25N04KV": ("C5342170", "C5342170", ""),
     "SOIC-8": ("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", None, ""),
-    "Phoenix_1843606": ("Connector_Phoenix_MC:PhoenixContact_MCV_1,5_2-GF-3.5_1x02_P3.50mm_Vertical_ThreadedFlange", None, ""),
-    "Phoenix_1843664": ("Connector_Phoenix_MC:PhoenixContact_MCV_1,5_8-GF-3.5_1x08_P3.50mm_Vertical_ThreadedFlange", None, ""),
+    "Phoenix_1725672": ("TerminalBlock_Phoenix:TerminalBlock_Phoenix_MPT-0,5-4-2.54_1x04_P2.54mm_Horizontal", None, ""),
+    "Phoenix_1725711": ("TerminalBlock_Phoenix:TerminalBlock_Phoenix_MPT-0,5-8-2.54_1x08_P2.54mm_Horizontal", None, ""),
     "TVS_SMB": ("Diode_SMD:D_SMB", None, ""),
     "TVS_SMF": ("Diode_SMD:D_SMF", None, ""),
     "TPS25947": ("C3662789", "C3662789", "downloaded as TPS259472A, the same RPW package"),
@@ -107,7 +107,7 @@ MAIN = [
     ("U14", "SOT-23-5", "SN74LVC1G04DBVR", "RXEN inverter", "radio", {"U13": 4}),
     ("C1", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Radio 220 µF", "radio", {"U13": 12}),
     ("U15", "ANNA-B412", "ANNA-B412-00B", "Bluetooth", "bt", {}),
-    ("J6", "Phoenix_1843606", "1843606", "Main battery", "power", {}),
+    ("J6", "Phoenix_1725672", "1725672", "Main battery and switch", "power", {}),
     ("D3", "TVS_SMB", "SMBJ14CA", "Input TVS", "power", {"J6": 10}),
     ("U16", "TPS25947", "TPS259470ARPWR", "Input eFuse", "power", {"D3": 6}),
     ("R1", "Shunt_2010", "WSL2010R0100FEA", "Battery shunt", "power", {"U16": 6}),
@@ -125,14 +125,14 @@ MAIN = [
     ("R2", "Shunt_2010", "WSL2010R0100FEA", "Servo shunt", "servo", {"L4": 8}),
     ("J7", "Servo_header", "HTSW-103-08-G-S-RA", "Servo 1", "servo", {"L4": 16}),
     ("J8", "Servo_header", "HTSW-103-08-G-S-RA", "Servo 2", "servo", {"L4": 16}),
-    ("J9", "Phoenix_1843606", "1843606", "Pyro battery", "pyro", {}),
+    ("J9", "Phoenix_1725672", "1725672", "Pyro battery and 5 V out", "pyro", {}),
     ("D4", "TVS_SMB", "SMBJ14CA", "Pyro TVS", "pyro", {"J9": 10}),
     ("Q1", "DMP3013SFV", "DMP3013SFV-13", "Pyro reverse-battery FET", "pyro", {"D4": 6}),
     ("C4", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Pyro 220 µF", "pyro", {"Q1": 16}),
     ("C5", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Pyro 220 µF", "pyro", {"Q1": 16}),
     ("U23", "TPS25947", "TPS259470LRPWR", "ARM eFuse", "pyro", {"Q1": 12}),
     ("D5", "SOT-23", "BAT54S,215", "ARM heartbeat pump", "pyro", {"U23": 6}),
-    ("J10", "Phoenix_1843664", "1843664", "E-matches 1–4", "pyro", {}),
+    ("J10", "Phoenix_1725711", "1725711", "E-matches 1–4", "pyro", {}),
     ("Q2", "SOT-23", "AO3400A", "Fire 1", "pyro", {"J10": 5}),
     ("Q3", "SOT-23", "AO3400A", "Fire 2", "pyro", {"J10": 5}),
     ("Q4", "SOT-23", "AO3400A", "Fire 3", "pyro", {"J10": 5}),
@@ -175,7 +175,7 @@ APART = [
 # and how far their origin sits from the edge when they are flush with it
 EDGE = {
     "J1": (0, 1, 3.675), "J2": (0, 1, 3.0), "J11": (0, 1, 3.0), "J12": (0, 1, 2.95), "J5": (-1, 0, 4.75),
-    "J7": (1, 0, 4.1), "J8": (1, 0, 4.1), "J6": (0, -1, 4.9), "J9": (0, -1, 4.9), "J10": (0, -1, 4.85),
+    "J7": (1, 0, 4.1), "J8": (1, 0, 4.1), "J6": (0, 1, 3.125), "J9": (0, 1, 3.125), "J10": (0, 1, 3.125),
 }
 
 # Small parts per chip: 100 nF, 1 µF, 4.7 µF, 10 µF, 22 µF, 15 pF, resistors.

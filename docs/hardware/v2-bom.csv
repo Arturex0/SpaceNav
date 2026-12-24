@@ -5,7 +5,6 @@ Mouser,ICM-42686-P,TDK InvenSense,1,icm,https://www.mouser.com/c/?q=ICM-42686-P
 Mouser,MS621FE-FL11E,Seiko,2,bkp,https://www.mouser.com/c/?q=MS621FE-FL11E
 Mouser,73251-1153,Molex,1,sma,https://www.mouser.com/c/?q=73251-1153
 Mouser,DMP3013SFV-13,Diodes Incorporated,1,pyro_rp,https://www.mouser.com/c/?q=DMP3013SFV-13
-Mouser,1843664,Phoenix Contact,1,py_hdr,https://www.mouser.com/c/?q=1843664
 Mouser,TPS22918DBVR,Texas Instruments,2,lsw,https://www.mouser.com/c/?q=TPS22918DBVR
 Mouser,GXT21BR61C226ME13L,Murata,6,c22u,https://www.mouser.com/c/?q=GXT21BR61C226ME13L
 Mouser,RC0402FR-0710KL,Yageo,60,res,https://www.mouser.com/c/?q=RC0402FR-0710KL
@@ -27,8 +26,7 @@ DigiKey,EEH-ZC1E221P,Panasonic,5,e22cap holdup resv,https://www.digikey.com/en/p
 DigiKey,ANNA-B412-00B,u-blox,1,bt,https://www.digikey.com/en/products/result?keywords=ANNA-B412-00B
 DigiKey,W25N04KVZEIR,Winbond,1,nand,https://www.digikey.com/en/products/detail/winbond-electronics/W25N04KVZEIR/15182086
 DigiKey,CY15B104QN-50SXI,Infineon,1,fram,https://www.digikey.com/en/products/detail/infineon-technologies/CY15B104QN-50SXI/10378294
-DigiKey,1843606,Phoenix Contact,2,pwr_hdr pyb_hdr,https://www.digikey.com/en/products/result?keywords=1843606
-DigiKey,1847055,Phoenix Contact,2,pwr_plug pyb_plug,https://www.digikey.com/en/products/detail/phoenix-contact/1847055/2527924
+DigiKey,1725672,Phoenix Contact,2,pwr_tb pyb_tb,https://www.digikey.com/en/products/detail/phoenix-contact/1725672/267464
 DigiKey,SMBJ14CA,Bourns,2,pwr_tvs pyro_tvs,https://www.digikey.com/en/products/detail/bourns-inc/SMBJ14CA/2254638
 DigiKey,TPS259472ARPWR,Texas Instruments,1,efuse,https://www.digikey.com/en/products/result?keywords=TPS259472ARPWR
 DigiKey,LM66100DCKR,Texas Instruments,1,usbdiode,https://www.digikey.com/en/products/result?keywords=LM66100DCKR
@@ -43,7 +41,7 @@ DigiKey,BAT54SLT1G,onsemi,1,hb,https://www.digikey.com/en/products/detail/onsemi
 DigiKey,AO3400A,Alpha & Omega,5,fet,https://www.digikey.com/en/products/detail/alpha-omega-semiconductor-inc/AO3400A/1855772
 DigiKey,SMF15A-TP,Micro Commercial (MCC),4,chtvs,https://www.digikey.com/en/products/result?keywords=SMF15A-TP
 DigiKey,INA180A2IDBVR,Texas Instruments,1,ina,https://www.digikey.com/en/products/result?keywords=INA180A2IDBVR
-DigiKey,1847181,Phoenix Contact,1,py_plug,https://www.digikey.com/en/products/detail/phoenix-contact/1847181/2527990
+DigiKey,1725711,Phoenix Contact,1,py_tb,https://www.digikey.com/en/products/detail/phoenix-contact/1725711/267468
 DigiKey,TCA9555PWR,Texas Instruments,1,exp,https://www.digikey.com/en/products/detail/texas-instruments/TCA9555PWR/2094642
 DigiKey,APTF1616SEEZGQBDC,Kingbright,1,led,https://www.digikey.com/en/products/result?keywords=APTF1616SEEZGQBDC
 DigiKey,CMT-8540S-SMT-TR,Same Sky (CUI),1,buz,https://www.digikey.com/en/products/result?keywords=CMT-8540S-SMT-TR

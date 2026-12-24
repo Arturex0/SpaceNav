@@ -1,6 +1,6 @@
 # SpaceNav V2 board
 
-The V2 flight computer board in KiCad 10, with every part placed at its real size: 224 parts on 40 × 97 mm, both sides used. There is no schematic and there are no traces yet. The point of this stage is to agree on where things go.
+The V2 flight computer board in KiCad 10, with every part placed at its real size: 224 parts on 38 × 82 mm, both sides used. There is no schematic and there are no traces yet. The point of this stage is to agree on where things go.
 
 ![Front of the board](../../docs/hardware/v2-board-front.webp)
 
@@ -19,13 +19,23 @@ Double-click **Layout tool.command**. A page opens in your browser with the fron
 
 The tool runs only on your computer, at http://127.0.0.1:8642. Close its Terminal window to stop it.
 
-## Choose the terminal blocks
+## Terminal blocks
 
-In the layout tool, press **Choose screw terminals** (or open http://127.0.0.1:8642/terminals). It compares 17 types of terminal block in 3D and shows any of them standing on this board, for five connectors: main battery, power switch, pyro battery, 5 V output and e-matches.
+Every battery, power and e-match wire goes into a Phoenix MPT 0,5 screw terminal block with 2.54 mm between wires. There are three:
 
-- **All sizes** shows every type next to the board, each as a 2-way and an 8-way block. Click one for its size, current, wire range, order code and price.
+| Where | Part | Order code | Wires, starting from the antenna end |
+| --- | --- | --- | --- |
+| Left edge | J6 | 1725672 (4-way) | Switch, switch, main battery −, main battery + |
+| Right edge | J9 | 1725672 (4-way) | 5 V output, ground, pyro battery −, pyro battery + |
+| Aft edge | J10 | 1725711 (8-way) | E-matches 1 to 4 from the left, two wires each |
+
+They take wire from AWG 30 to AWG 20 and carry up to 6 A per wire. Tighten the screws to 0.12–0.15 Nm.
+
+To compare other types, press **Choose screw terminals** in the layout tool (or open http://127.0.0.1:8642/terminals). It shows 17 types in 3D and puts any of them on this board.
+
+- **All sizes** shows every type next to the board, each as a 4-way and an 8-way block. Click one for its size, current, wire range, order code and price.
 - **On your board** puts your choice in place. The text under each connector says whether it fits, or which part is in the way and by how many millimetres.
-- **Save my choice** writes the choice to `layout.json`. It doesn't change the KiCad board yet: the board still has the earlier plug-in connectors until the new footprints are added to `tool/parts.py`.
+- **Save my choice** writes the choice to `layout.json`. It doesn't change the KiCad board: for that, the new footprint has to be added to `tool/parts.py`.
 
 The first time, and after each change to the board, KiCad needs about half a minute to make the 3D files. They go in `view3d/`, which isn't in this repository.
 
@@ -43,10 +53,12 @@ To use these parts in other KiCad projects, quit KiCad and double-click **Add li
 
 - **Antenna end:** the LoRa connector is on the edge with the radio right behind it on the back. Each GPS receiver sits right below its own antenna socket on the front.
 - **Left edge, the laptop side:** Bluetooth, debug port, USB-C, the two buttons and the status light. The Bluetooth antenna must be at an edge.
-- **Right edge, the wiring side:** I2C, breakwires, two optional servo connectors and the pyro battery.
+- **Right edge, the wiring side:** I2C, breakwires, two optional servo connectors, the 5 V output and the pyro battery.
 - **Middle:** the processor, with its crystal and flight log beside it. The sensors are together on the centre line, away from the converters, the buzzer and the high currents.
-- **Aft end:** batteries, large capacitors and e-matches, so the high currents stay in this half. Each firing channel sits above its own two pins, 1 to 4 from the left.
+- **Aft end:** the three terminal blocks around the large capacitors, so the high currents stay in this half. Each firing channel sits above its own two pins, 1 to 4 from the left.
 - The tall parts are all on the front, so the back stays low.
+- 82 mm is the shortest this arrangement allows. The servo pins come through the board just behind the radio, which covers most of the back.
+- The mounting holes are 32 × 76 mm apart, centre to centre.
 
 ## Where the parts come from
 
@@ -89,11 +101,10 @@ EasyEDA stops answering after about 20 parts in a row, so spread them out. The b
 | `Terminal blocks.kicad_pcb`, `.kicad_pro` | The comparison board, made by `terminals.py` |
 | `tool/three.min.js` | three.js, the 3D library for that page (MIT licence) |
 | `tool/board.py` | Moves positions between `layout.json` and the KiCad board |
-| `tool/make_library.py` | Builds the footprint library from KiCad's library and `downloads/` |
+| `tool/make_library.py` | Builds the footprint library from KiCad's library and `downloads/`. Add footprint names to build only those |
 | `tool/install_library.py` | Adds the library to KiCad for all projects |
 
 ## Not done yet
 
 - Schematic, traces, copper areas and the 6-layer stack-up details.
 - KiCad's design check still reports 8 errors, all on the USB-C connector, where two pads of the same net share one spot. They go away once a schematic names the nets. The remaining warnings are about printed lines near pads and edges.
-- The battery and e-match connectors on the board are the earlier plug-in ones, waiting for the choice of terminal blocks (see above). Don't order them: the parts list gives 1843606 and 1843664, which are the headers without screw flanges, so the listed plugs can't be screwed to them. The flanged ones are 1843224 and 1843282.

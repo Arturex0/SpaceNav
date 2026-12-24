@@ -198,10 +198,8 @@ def strip():
     """The /terminals page puts other connectors in their place."""
     import terminals
     board = pcbnew.LoadBoard(BOARD)
-    gone = [f for f in board.GetFootprints() if f.GetReference() in terminals.REPLACED]
-    gone += [t for t in board.GetDrawings() if isinstance(t, pcbnew.PCB_TEXT) and t.GetText() in ("MAIN BATTERY", "PYRO BATTERY")]
-    for item in gone:
-        board.Remove(item)
+    for f in [f for f in board.GetFootprints() if f.GetReference() in terminals.REPLACED]:
+        board.Remove(f)
     os.makedirs(os.path.join(HERE, "view3d"), exist_ok=True)
     pcbnew.SaveBoard(os.path.join(HERE, "view3d", "board.kicad_pcb"), board)
 

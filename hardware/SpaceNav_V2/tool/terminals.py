@@ -1,4 +1,4 @@
-"""Terminal blocks for the batteries, e-matches, 5 V output and power switch, to compare in 3D.
+"""Terminal blocks for the batteries, power switch, 5 V output and e-matches, to compare in 3D.
 
     <KiCad's python> tool/terminals.py    measure the footprints  -> tool/terminals.json
                                           draw the comparison board -> Terminal blocks.kicad_pcb
@@ -21,7 +21,7 @@ TOOL = os.path.dirname(os.path.abspath(__file__))
 HERE = os.path.dirname(TOOL)
 SHAPES = os.path.join(TOOL, "terminals.json")
 PLATE = os.path.join(HERE, "Terminal blocks.kicad_pcb")
-WAYS = (2, 8)
+WAYS = (4, 8)                                     # wires per block on the board
 PLATE_W = 246.0                                   # width of the comparison board
 
 PX, MC, MSTB, SPT = ("TerminalBlock_Phoenix:TerminalBlock_Phoenix_", "Connector_Phoenix_MC:PhoenixContact_",
@@ -33,78 +33,76 @@ KINDS = {
 }
 
 
-def B(key, kind, name, pitch, height, fp, codes, amps, awg, price=(None, None), stock=(None, None), ways=WAYS, note=""):
+def B(key, kind, name, pitch, height, fp, codes, amps, awg, price=(None, None), stock=(None, None), ways=WAYS, note="", two=None):
     return dict(key=key, kind=kind, name=name, pitch=pitch, height=height, fp=fp, codes=codes, amps=amps, awg=awg,
-                price=price, stock=stock, ways=ways, note=note)
+                price=price, stock=stock, ways=ways, note=note, two=two)
 
 
-# height: above the board, measured on the 3D model. codes, price, stock: for 2 and for 8 ways.
+# height: above the board, measured on the 3D model. codes, price, stock: for 4 and for 8 ways.
+# two: the order code of the 2-way version, shown when the 4-way one was not looked up.
 BLOCKS = [
     B("MPT254", "screw", "MPT 0,5", 2.54, 8.5, PX + "MPT-0,5-{n}-2.54_1x{n:02d}_P2.54mm_Horizontal",
-      ("1725656", "1725711"), 6, "26-20", (1.44, 5.72), (30963, 2852),
-      note="The smallest. Only takes thin wire, up to 20 AWG."),
+      ("1725672", "1725711"), 6, "30-20", (2.86, 5.72), (10791, 6613),
+      note="On the board. The smallest, for thin wire up to 20 AWG. 0.12 to 0.15 Nm."),
     B("PT35", "screw", "PT 1,5", 3.5, 9.2, PX + "PT-1,5-{n}-3.5-H_1x{n:02d}_P3.50mm_Horizontal",
-      ("1984617", "1984675"), 10, "26-16", (0.59, 2.27), (46502, 5111),
-      note="The best size for this board. M2 screws, 0.22 Nm."),
+      ("1984633", "1984675"), 10, "26-16", (1.15, 2.27), (None, 5111),
+      note="The step up for thicker wire and more current. M2 screws, 0.22 Nm."),
     B("MKDS381", "screw", "MKDS 1", 3.81, 8.5, PX + "MKDS-1-{n}-3.81_1x{n:02d}_P3.81mm_Horizontal",
-      ("1727010", "1727078"), 10, None, (1.12, 4.54), (7312, None),
+      ("1727036", "1727078"), 10, None, (2.26, 4.54), (None, None),
       note="Almost the same size as the PT 1,5 at 3.5 mm, for twice the price."),
     B("PT50", "screw", "PT 1,5", 5.0, 11.4, PX + "PT-1,5-{n}-5.0-H_1x{n:02d}_P5.00mm_Horizontal",
-      ("1935161", "1935226"), 18, "26-12", (0.53, 2.03), (47279, 2881),
-      note="The step up for thicker wire. Bigger M2.6 screws, 0.35 Nm."),
+      ("1935187", "1935226"), 18, "26-12", (1.03, 2.03), (None, 2881),
+      note="Bigger M2.6 screws, 0.35 Nm."),
     B("MKDS508", "screw", "MKDS 1,5", 5.08, 13.8, PX + "MKDS-1,5-{n}-5.08_1x{n:02d}_P5.08mm_Horizontal",
-      ("1715721", "1715789"), 15, "30-14", (1.16, 4.59), (30097, None),
+      ("1715747", "1715789"), 15, "30-14", (2.28, 4.59), (None, None),
       note="The common green block. M3 screws, 0.5 Nm. Also made with 5.00 mm spacing."),
     B("AK300", "screw", "Altech AK300, wires at 45°", 5.0, 12.6, "TerminalBlock_Altech:Altech_AK300_1x{n:02d}_P5.00mm_45-Degree",
-      ("30.602", None), 15, "22-12", stock=(95, None), note="Wires come in from above at 45°. Few in stock."),
+      (None, None), 15, "22-12", two="30.602", note="Wires come in from above at 45°. Few in stock."),
     B("MKDS3", "screw", "MKDS 3", 5.08, 18.0, PX + "MKDS-3-{n}-5.08_1x{n:02d}_P5.08mm_Horizontal",
-      ("1711725", None), 15, "30-12", (1.81, None), (1154, None), note="For thick wire. Twice as tall as the PT 1,5 at 3.5 mm."),
+      (None, None), 15, "30-12", two="1711725", note="For thick wire. Twice as tall as the PT 1,5 at 3.5 mm."),
     B("HB95", "screw", "Barrier strip HB9500", 9.5, 14.2, "TerminalBlock_Ningbo-Kagnex:TerminalBlock_Ningbo-Kagnex_HB9500_1x{n:02d}_P9.5mm",
-      (None, None), None, None, ways=(2,), note="For ring terminals. Only here for scale: far too big for this board."),
+      (None, None), None, None, ways=(4,), note="For ring terminals. Only here for scale: far too big for this board."),
     B("MC35H", "plug", "MC 1,5 sideways", 3.5, 7.5, MC + "MC_1,5_{n}-G-3.5_1x{n:02d}_P3.50mm_Horizontal",
-      ("1844210 + plug 1840366", None), 8, "30-14", (3.17, None), (30774, None),
+      (None, None), 8, "30-14", two="1844210 + plug 1840366",
       note="The plug isn't drawn: it sticks out past the board edge. Held by friction only."),
     B("MC35V", "plug", "MC 1,5 upright", 3.5, 9.2, MC + "MCV_1,5_{n}-G-3.5_1x{n:02d}_P3.50mm_Vertical",
-      ("1843606 + plug 1840366", None), 8, "30-14", (3.16, None), (6662, None),
+      (None, None), 8, "30-14", two="1843606 + plug 1840366",
       note="The plug isn't drawn: it goes in from above and adds height. Held by friction only."),
     B("MC35HF", "plug", "MC 1,5 sideways, locking", 3.5, 7.5, MC + "MC_1,5_{n}-GF-3.5_1x{n:02d}_P3.50mm_Horizontal_ThreadedFlange",
-      ("1843790 + plug 1847055", None), 8, "30-14",
-      note="The plug isn't drawn: it sticks out past the board edge. Two screws hold it. The plug is on back-order."),
+      (None, None), 8, "30-14", two="1843790 + plug 1847055",
+      note="The plug isn't drawn: it sticks out past the board edge. Two screws hold it."),
     B("MC35VF", "plug", "MC 1,5 upright, locking", 3.5, 9.2, MC + "MCV_1,5_{n}-GF-3.5_1x{n:02d}_P3.50mm_Vertical_ThreadedFlange",
-      ("1843224 + plug 1847055", "1843282 + plug 1847181"), 8, "30-14",
-      note="What is on the board now. The plug isn't drawn. The 2-way plug is on back-order."),
+      (None, "1843282 + plug 1847181"), 8, "30-14", two="1843224 + plug 1847055",
+      note="The plug isn't drawn: it goes in from above and adds height. Two screws hold it."),
     B("MC381H", "plug", "MC 1,5 sideways", 3.81, 7.5, MC + "MC_1,5_{n}-G-3.81_1x{n:02d}_P3.81mm_Horizontal",
-      ("1803277", None), 8, None, note="The plug isn't drawn: it sticks out past the board edge."),
+      (None, None), 8, None, two="1803277", note="The plug isn't drawn: it sticks out past the board edge."),
     B("MSTB508H", "plug", "MSTB 2,5 sideways", 5.08, 8.6, MSTB + "MSTBA_2,5_{n}-G-5,08_1x{n:02d}_P5.08mm_Horizontal",
-      ("1757242 + plug 1757019", None), 15, "30-12", (2.37, None), (47205, None),
+      (None, None), 15, "30-12", two="1757242 + plug 1757019",
       note="The plug isn't drawn: it sticks out past the board edge. Held by friction only."),
     B("MSTB508V", "plug", "MSTB 2,5 upright", 5.08, 12.0, MSTB + "MSTBVA_2,5_{n}-G-5,08_1x{n:02d}_P5.08mm_Vertical",
-      ("1755736 + plug 1757019", None), 15, "30-12",
+      (None, None), 15, "30-12", two="1755736 + plug 1757019",
       note="The plug isn't drawn: it goes in from above and adds height."),
     B("SPT35", "spring", "SPT 1,5", 3.5, 13.5, SPT + "SPT_1.5_{n}-H-3.5_1x{n:02d}_P3.5mm_Horizontal",
-      ("1990737", None), 10, "24-16", (1.12, None),
+      ("1990753", None), 10, "24-16", (2.21, None),
       note="A spring can't shake loose the way a screw can, but the block is 14 mm deep."),
     B("SPT50", "spring", "SPT 2,5", 5.0, 13.5, SPT + "SPT_2.5_{n}-H-5.0_1x{n:02d}_P5.0mm_Horizontal",
-      ("1990973", None), 24, None, note="The larger spring block, also 14 mm deep."),
+      (None, None), 24, None, two="1990973", note="The larger spring block, also 14 mm deep."),
 ]
 BLOCK = {b["key"]: b for b in BLOCKS}
 
 # The connectors to choose for. need: the most current it has to carry, in amps. edge: where it sits.
+# now: what is on the board. ref: the part it stands in for.
 ROLES = [
-    dict(id="main", name="Main battery", ways=2, edge="left", need=5.5, best="PT35",
-         about="Up to 1.9 A without servos and 4.7 A with them. The input protection trips at 5.5 A."),
-    dict(id="switch", name="Power switch", ways=2, edge="left", need=0.1, best="PT35",
-         about="Two wires to the on/off switch. Carries almost no current."),
-    dict(id="pyro", name="Pyro battery", ways=2, edge="right", need=5.0, best="PT35",
-         about="Short pulses of up to 5 A when a match fires."),
-    dict(id="out5v", name="5 V output", ways=2, edge="right", need=1.0, best="PT35",
-         about="For a camera or other device, up to 1 A."),
-    dict(id="match", name="E-matches 1 to 4", ways=8, edge="aft", need=5.0, best="PT35",
+    dict(id="power", ref="J6", name="Main battery and switch", ways=4, edge="left", need=5.5, now="MPT254",
+         about="Battery: up to 1.9 A without servos and 4.7 A with them. The input protection trips at 5.5 A."),
+    dict(id="pyro", ref="J9", name="Pyro battery and 5 V output", ways=4, edge="right", need=5.0, now="MPT254",
+         about="Pyro: short pulses of up to 5 A when a match fires. 5 V: for a camera or other device, up to 1 A."),
+    dict(id="match", ref="J10", name="E-matches 1 to 4", ways=8, edge="aft", need=5.0, now="MPT254",
          about="Two wires per match, one match at a time."),
 ]
-REPLACED = ("J6", "J9", "J10")                    # today's battery and e-match connectors
+REPLACED = tuple(r["ref"] for r in ROLES)
 FACE = {"left": 270, "right": 90, "aft": 0}       # turns the wire side to that board edge
-REACH = {"left": (50.0, 82.5), "right": (46.0, 82.5)}
+REACH = 26.0                                      # mm above the aft mounting holes where a side block may stand
 SMALL = 16.0                                      # mm2: a part this size can move out of the way
 SHIFT = 1.0                                       # mm: a larger part can still move this far
 STEP = 0.25
@@ -173,46 +171,25 @@ class Arranger:
             self.seen[k] = (body, hit)
         return self.seen[k]
 
-    def side(self, edge, keys):
-        """Best places for the blocks sharing one edge, in order from the front of the board."""
-        lo, hi = REACH[edge]
-        size = [self.shape[k]["court"][2] - self.shape[k]["court"][0] for k in keys]
-        spots = [[round(lo + w / 2 + i * STEP, 3) for i in range(max(1, int((hi - lo - w) / STEP) + 1))] for w in size]
-        score = [{at: self.clash(k, edge, at)[1] for at in s} for k, s in zip(keys, spots)]
-        cost = lambda i, at: sum((5 if easy else 200) + 10 * far for far, easy in score[i][at].values())
-        best = None
-        if len(keys) == 1:
-            best = (min(spots[0], key=lambda at: cost(0, at)),)
-        else:
-            gap, tail, pick = (size[0] + size[1]) / 2, {}, None
-            for at in reversed(spots[1]):                # cheapest place for the second block from here on
-                if pick is None or cost(1, at) <= cost(1, pick):
-                    pick = at
-                tail[at] = pick
-            found = None
-            for at in spots[0]:
-                nxt = next((s for s in spots[1] if s >= at + gap - 1e-6), None)
-                if nxt is None:
-                    break
-                c = cost(0, at) + cost(1, tail[nxt])
-                if found is None or c < found[0]:
-                    found = (c, (at, tail[nxt]))
-            best = found[1] if found else (spots[0][0], spots[1][-1])
-        return best
+    def side(self, edge, key):
+        """The best place along one side: nothing in the way if possible, and close to the aft end."""
+        c, hi = self.shape[key]["court"], self.h - 6.0
+        half = (c[2] - c[0]) / 2
+        spots = [round(hi - half - i * STEP, 3) for i in range(max(1, int((REACH - 2 * half) / STEP) + 1))]
+        cost = lambda at: sum((5 if easy else 200) + 10 * far for far, easy in self.clash(key, edge, at)[1].values())
+        return min(spots, key=cost)
 
     def arrange(self, picks):
         out = {}
-        for edge in ("left", "right", "aft"):
-            roles = [r for r in ROLES if r["edge"] == edge]
-            keys = [f"{picks[r['id']]}-{r['ways']}" for r in roles]
-            places = (self.w / 2,) if edge == "aft" else self.side(edge, keys)
-            for r, key, at in zip(roles, keys, places):
-                body, hit = self.clash(key, edge, at)
-                wide = body[2] - body[0] - 1.0 if edge == "aft" else 0
-                out[r["id"]] = {**self.spot(key, edge, at), "block": key,
-                                "wide": round(wide, 1) if wide > self.w else None,
-                                "blocked": {k: v[0] for k, v in sorted(hit.items()) if not v[1]},
-                                "move": {k: v[0] for k, v in sorted(hit.items()) if v[1]}}
+        for r in ROLES:
+            edge, key = r["edge"], f"{picks[r['id']]}-{r['ways']}"
+            at = self.w / 2 if edge == "aft" else self.side(edge, key)
+            body, hit = self.clash(key, edge, at)
+            wide = body[2] - body[0] - 1.0 if edge == "aft" else 0
+            out[r["id"]] = {**self.spot(key, edge, at), "block": key,
+                            "wide": round(wide, 1) if wide > self.w else None,
+                            "blocked": {k: v[0] for k, v in sorted(hit.items()) if not v[1]},
+                            "move": {k: v[0] for k, v in sorted(hit.items()) if v[1]}}
         return out
 
     def options(self, picks):
@@ -221,24 +198,22 @@ class Arranger:
         for r in ROLES:
             out[r["id"]] = {}
             for b in BLOCKS:
-                if r["ways"] not in b["ways"]:
-                    continue
-                now = self.arrange({**picks, r["id"]: b["key"]})
-                mine = [now[q["id"]] for q in ROLES if q["edge"] == r["edge"]]
-                weak = b["amps"] is not None and b["amps"] < r["need"]
-                out[r["id"]][b["key"]] = ("weak" if weak else "no" if any(m["blocked"] or m["wide"] for m in mine)
-                                          else "nudge" if any(m["move"] for m in mine) else "yes")
+                if r["ways"] in b["ways"]:
+                    m = self.arrange({**picks, r["id"]: b["key"]})[r["id"]]
+                    weak = b["amps"] is not None and b["amps"] < r["need"]
+                    out[r["id"]][b["key"]] = ("weak" if weak else "no" if m["blocked"] or m["wide"]
+                                              else "nudge" if m["move"] else "yes")
         return out
 
 
-def recommended():
-    return {r["id"]: r["best"] for r in ROLES}
+def on_board():
+    return {r["id"]: r["now"] for r in ROLES}
 
 
 def chosen(layout):
-    """What was saved, with the recommendation for anything missing or no longer offered."""
+    """What was saved, or what is on the board for anything missing or no longer offered."""
     saved = layout.get("terminals") or {}
-    return {r["id"]: saved[r["id"]] if saved.get(r["id"]) in BLOCK and r["ways"] in BLOCK[saved[r["id"]]]["ways"] else r["best"]
+    return {r["id"]: saved[r["id"]] if saved.get(r["id"]) in BLOCK and r["ways"] in BLOCK[saved[r["id"]]]["ways"] else r["now"]
             for r in ROLES}
 
 
@@ -300,10 +275,10 @@ def draw():
         board.Add(fp)
         c = shape[key]["court"]
         bottom = max(bottom, y + c[3])
-        if key.endswith("-2"):
+        if key.endswith("-4"):
             mid = y + (c[1] + c[3]) / 2
             text(b["name"].split(",  ")[0].replace(", wires at 45°", "").replace("Barrier strip ", ""), x + c[0] - 2, mid - 1.6, 1.6, True)
-            text(f"{b['pitch']:g} mm" + ("  (best)" if b["key"] == "PT35" else ""), x + c[0] - 2, mid + 1.4, 1.6, True)
+            text(f"{b['pitch']:g} mm" + ("  (on the board)" if b["key"] == "MPT254" else ""), x + c[0] - 2, mid + 1.4, 1.6, True)
     edge = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_RECT)
     edge.SetStart(pcbnew.VECTOR2I(0, 0)), edge.SetEnd(pcbnew.VECTOR2I(MM(PLATE_W), MM(round(bottom + 6))))
     edge.SetLayer(pcbnew.Edge_Cuts), edge.SetWidth(MM(0.1))
