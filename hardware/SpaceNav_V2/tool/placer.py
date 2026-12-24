@@ -18,7 +18,7 @@ TOOL = os.path.dirname(os.path.abspath(__file__))
 LAYOUT = os.path.join(os.path.dirname(TOOL), "layout.json")
 GEO = json.load(open(os.path.join(TOOL, "geometry.json")))
 TABLE = parts.build()
-W, H, R = 38.0, 82.0, 2.0
+W, H, R = 38.0, 73.0, 2.0
 EPS = 0.011
 
 # u-blox's antenna strip beside the Bluetooth module, 6.5 x 3.5 mm in the module's own coordinates
@@ -32,69 +32,76 @@ CENTRE = {
     "J3": (9.6, 3.1, 90, "front"), "J4": (28.6, 3.1, 90, "front"),
     "U11": (5.6, 12.3, 90, "front"), "U12": (21.6, 15.75, 0, "front"),
     "BT1": (4.6, 31.0, 0, "back"), "BT2": (33.5, 11.8, 0, "front"),
-    "BZ1": (5.3, 11.6, 0, "back"), "Q6": (6.4, 18.9, 0, "back"),
+    "BZ1": (5.3, 11.6, 0, "back"), "Q6": (9.0, 3.6, 0, "back"),
     # left edge: everything you reach with a laptop on the bench
     "U15": (7.05, 22.1, 90, "front"),
-    "SW1": (3.1, 50.0, 0, "front"), "SW2": (3.1, 54.6, 0, "front"), "D2": (2.0, 59.2, 0, "front"),
-    "D1": (10.4, 41.5, 90, "front"), "U21": (8.8, 41.5, 90, "back"),
-    # processor in the middle, memory beside it
+    "SW1": (2.25, 49.8, 90, "front"), "SW2": (6.05, 49.8, 90, "front"), "D2": (8.6, 33.8, 0, "front"),
+    "D1": (10.4, 41.5, 90, "front"), "U21": (8.7, 39.6, 90, "back"),
+    # processor in the middle, its memory and 3.3 V supply beside it
     "U1": (18.0, 33.5, 180, "front"), "Y1": (17.8, 25.9, 0, "front"), "L1": (14.6, 40.6, 0, "front"),
-    "U2": (28.4, 28.95, 90, "front"), "U3": (12.6, 49.9, 0, "back"),
+    "U2": (28.4, 28.95, 90, "front"), "U3": (7.6, 21.2, 90, "back"), "U20": (3.2, 41.4, 90, "back"),
     # sensors on the centre line, away from converters, buzzer and pyro
-    "U7": (14.2, 44.6, 0, "front"), "U4": (18.8, 44.6, 0, "front"), "U5": (23.4, 44.6, 0, "front"),
+    "U7": (14.2, 44.1, 0, "front"), "U4": (18.8, 44.6, 0, "front"), "U5": (23.4, 44.6, 0, "front"),
     "U8": (12.6, 49.9, 0, "front"), "U9": (18.0, 49.9, 0, "front"), "U6": (22.8, 49.9, 0, "front"),
-    "U10": (28.6, 48.6, 0, "front"),
-    # right edge: wiring to the rest of the rocket
-    "C1": (32.4, 39.95, 0, "front"), "U14": (18.8, 48.6, 0, "back"),
-    "D10": (30.6, 21.6, 0, "front"), "D11": (30.1, 34.6, 90, "front"),
-    "U25": (4.3, 51.3, 0, "back"), "U26": (28.4, 49.2, 90, "back"), "U27": (23.4, 49.2, 90, "back"),
-    # servo option beside its connectors
-    "U22": (24.4, 57.0, 0, "back"), "L4": (28.6, 57.0, 0, "back"), "R2": (29.0, 61.2, 0, "back"),
-    # aft end: tall capacitors in the middle, main battery left, pyro battery right
-    "C2": (13.65, 57.7, 180, "front"), "C3": (13.65, 66.55, 180, "front"),
-    "C4": (24.3, 57.7, 0, "front"), "C5": (24.3, 66.55, 0, "front"),
-    "D3": (6.95, 71.4, 90, "back"), "U16": (11.4, 69.95, 0, "back"), "R1": (12.7, 73.4, 0, "back"), "U17": (18.9, 72.1, 0, "back"),
-    "U18": (11.6, 61.3, 0, "back"), "L2": (11.6, 66.0, 0, "back"), "U20": (4.4, 60.2, 0, "back"),
-    "U19": (18.2, 61.3, 0, "back"), "L3": (18.2, 66.0, 0, "back"),
-    "D4": (31.1, 71.2, 90, "back"), "Q1": (30.4, 65.1, 0, "back"), "U23": (24.6, 64.7, 0, "back"), "D5": (23.4, 61.0, 0, "back"),
-    "R3": (25.3, 73.2, 0, "back"), "U24": (24.4, 69.8, 0, "back"),
+    "U10": (27.7, 48.3, 90, "front"),
+    # right edge: wiring to the rest of the rocket; the radio's capacitor right over its supply pins
+    "C1": (36.0, 38.05, 90, "front"), "U14": (35.6, 43.0, 0, "front"),
+    "U26": (32.35, 38.1, 90, "front"), "U27": (28.75, 38.1, 90, "front"),
+    "D10": (30.6, 21.6, 0, "front"), "D11": (30.1, 34.6, 90, "front"), "U25": (4.3, 51.0, 0, "back"),
+    # servo option beside its connector
+    "U22": (24.0, 53.17, 0, "back"), "L4": (27.8, 52.3, 0, "back"), "R2": (26.9, 48.18, 0, "back"),
+    # aft end, front: the two tall capacitors in the middle
+    "C2": (13.45, 57.8, 180, "front"), "D12": (21.0, 53.9, 0, "front"),
+    "C3": (23.55, 58.65, 0, "front"), "D5": (27.0, 53.2, 0, "front"),
+    # aft end, back: main battery left, converters in the middle, pyro battery right
+    "D3": (7.0, 62.4, 90, "back"), "U16": (7.6, 56.75, 0, "back"), "R1": (12.65, 64.45, 0, "back"),
+    "U17": (17.12, 60.05, 0, "back"),
+    "U18": (11.95, 56.45, 0, "back"), "L2": (11.95, 60.52, 0, "back"),
+    "U19": (21.95, 56.2, 0, "back"), "L3": (22.3, 60.17, 0, "back"),
+    "D4": (31.1, 62.4, 90, "back"), "Q1": (26.6, 60.2, 0, "back"), "U23": (30.9, 57.0, 0, "back"),
+    "R3": (19.25, 64.45, 0, "back"), "U24": (24.75, 64.33, 0, "back"),
     "H1": (3.0, 3.0, 0, "front"), "H2": (35.0, 3.0, 0, "front"),
-    "H3": (3.0, 79.0, 0, "front"), "H4": (35.0, 79.0, 0, "front"),
+    "H3": (3.0, 70.0, 0, "front"), "H4": (35.0, 70.0, 0, "front"),
 }
 for i in range(4):   # one firing cell per pair of e-match terminals: transistor in front, surge protector behind
     x = 11.38 + 5.08 * i
-    CENTRE[f"Q{i + 2}"] = (x, 73.2, 90, "front")
-    CENTRE[f"D{i + 6}"] = (x, 76.3, 0, "back")
+    CENTRE[f"Q{i + 2}"] = (x, 64.25, 90, "front")
+    CENTRE[f"D{i + 6}"] = (x, 67.3, 0, "back")
 ORIGIN = {
     "J5": (19.0, 4.75, 270, "back"),       # flange on the board edge, centre pin on the radio's side
     "J1": (3.675, 41.5, 270, "front"),     # shell flush with the edge
     "J2": (3.0, 31.3, 270, "front"),
     "J11": (35.0, 21.3, 90, "front"), "J12": (35.05, 30.4, 90, "front"),
-    "J7": (33.9, 47.9, 0, "front"), "J8": (33.9, 56.65, 0, "front"),
-    "J6": (3.125, 66.2, 270, "front"),     # from the front of the board: switch, switch, battery -, battery +
-    "J9": (34.875, 73.8, 90, "front"),     # from the front of the board: 5 V, ground, pyro -, pyro +
-    "J10": (10.11, 78.875, 0, "front"),
+    "J7": (31.36, 47.9, 0, "front"),       # two servo plugs, one above the other
+    "J6": (3.125, 57.33, 270, "front"),    # from the front of the board: switch, switch, battery -, battery +
+    "J9": (34.875, 64.97, 90, "front"),    # from the front of the board: 5 V, ground, pyro -, pyro +
+    "J10": (10.11, 69.875, 0, "front"),
 }
+# The converters' large ceramic capacitors stand in rows above them, on the back: x, y, rotation
+ROW_CHIPS = ("U18", "U19", "U22")
+ROWS = [(round(9.37 + 2.02 * i, 2), round(y - (0.3 if i > 4 else 0), 2), 90) for i in range(7) for y in (52.98, 49.48)]
+ROWS += [(16.0, 55.95, 0), (25.8, 55.75, 0)]
 # Small parts that belong beside certain pins, or on a given side, rather than anywhere around the chip
 PINS = {"U13": ("9", "10")}
 SIDE = {"U13": "any", "Q2": "any", "Q3": "any", "Q4": "any", "Q5": "any", "J12": "any", "SW1": "any", "SW2": "any",
         "D2": "any", "J1": "any", "D1": "any"}
-FIRST = ["D5", "U18", "U22", "U19", "U27", "U26", "U13", "Y1", "U1", "U4", "U5", "U6", "U7", "U9", "U8", "U11", "U12", "U15"]
+FIRST = ["J12", "U21", "U16", "U17", "U22", "U18", "U19", "U23", "D5", "U25", "U24", "U26", "U27",
+         "U13", "Y1", "U1", "U4", "U5", "U6", "U7", "U9", "U8", "U11", "U12", "U15"]
 TEXTS = [
-    {"text": "SWITCH", "x": 7.5, "y": 67.3, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "+BAT-", "x": 7.5, "y": 72.55, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "5V", "x": 30.5, "y": 66.0, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "GND", "x": 30.5, "y": 68.4, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "+PYRO-", "x": 30.5, "y": 72.6, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "1", "x": 8.85, "y": 74.4, "size": 0.8, "side": "front"},
-    {"text": "2", "x": 13.92, "y": 74.4, "size": 0.8, "side": "front"},
-    {"text": "3", "x": 19.0, "y": 74.4, "size": 0.8, "side": "front"},
-    {"text": "4", "x": 24.08, "y": 74.4, "size": 0.8, "side": "front"},
-    {"text": "BOOT", "x": 7.2, "y": 50.0, "size": 0.8, "rot": 90, "side": "front"},
-    {"text": "USER", "x": 7.2, "y": 54.6, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "SWITCH", "x": 7.4, "y": 58.43, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "+BAT-", "x": 7.4, "y": 63.68, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "5V", "x": 30.6, "y": 57.2, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "GND", "x": 30.6, "y": 59.7, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "+PYRO-", "x": 30.6, "y": 63.8, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "1", "x": 8.85, "y": 65.4, "size": 0.8, "side": "front"},
+    {"text": "2", "x": 13.92, "y": 65.4, "size": 0.8, "side": "front"},
+    {"text": "3", "x": 19.0, "y": 65.4, "size": 0.8, "side": "front"},
+    {"text": "4", "x": 24.08, "y": 65.4, "size": 0.8, "side": "front"},
+    {"text": "BOOT", "x": 2.25, "y": 53.2, "size": 0.8, "side": "front"},
+    {"text": "USER", "x": 6.05, "y": 53.2, "size": 0.8, "side": "front"},
     {"text": "SWD", "x": 8.0, "y": 31.3, "size": 0.8, "side": "front"},
     {"text": "I2C", "x": 30.2, "y": 18.6, "size": 0.8, "side": "front"},
-    {"text": "SERVO", "x": 31.2, "y": 56.0, "size": 0.8, "rot": 90, "side": "front"},
+    {"text": "SERVO", "x": 34.5, "y": 45.45, "size": 0.8, "side": "front"},
     {"text": "SpaceNav", "x": 28.6, "y": 2.2, "size": 0.85, "side": "back"},
     {"text": "V2", "x": 28.6, "y": 4.3, "size": 1.4, "side": "back"},
 ]
@@ -165,7 +172,14 @@ def start():
         else:
             placed[ref] = from_centre(ref, *CENTRE[ref])
     layout = {"board": {"w": W, "h": H, "r": R}, "texts": TEXTS, "parts": placed}
-    tidy(layout)
+    free = [{"x": x, "y": y, "rot": rot, "side": "back"} for x, y, rot in ROWS]
+    caps = [r for r, t in TABLE.items() if t["parent"] in ROW_CHIPS and t["fp"] == "C_0805"]
+    for r in caps:
+        home = outline(TABLE[r]["parent"], placed[TABLE[r]["parent"]])
+        placed[r] = min(free, key=lambda s: apart(outline(r, s), home))
+        free.remove(placed[r])
+    settle(layout, caps, free)
+    tidy(layout, keep=caps)
     return layout
 
 
@@ -197,11 +211,11 @@ class Taken:
         return not any(hit(b, o) for o in self.side[side])
 
 
-def tidy(layout, only=None):
+def tidy(layout, only=None, keep=()):
     """Place small parts in rows around the chip they belong to, nearest free spot first."""
     children = {}
     for ref, info in TABLE.items():
-        if info["parent"] and (only is None or info["parent"] in only):
+        if info["parent"] and ref not in keep and (only is None or info["parent"] in only):
             children.setdefault(info["parent"], []).append(ref)
     taken = Taken(layout, skip={r for rs in children.values() for r in rs})
     failed = []
@@ -219,8 +233,62 @@ def tidy(layout, only=None):
                 spot = {"x": round(layout["board"]["w"] + 4, 3), "y": round(2 + 2.2 * len(failed), 3), "rot": 0, "side": "front"}
             layout["parts"][ref] = spot
             taken.add(ref, spot)
+    settle(layout, [r for rs in children.values() for r in rs] + list(keep))
     layout["parts"] = {r: layout["parts"][r] for r in TABLE if r in layout["parts"]}
     return failed
+
+
+def goal(parent, layout):
+    """What a chip's small parts should be close to: its outline, or certain pins."""
+    p = layout["parts"][parent]
+    return [(x, y, x, y) for x, y in (pad(parent, p, n) for n in PINS.get(parent, ()))] or [outline(parent, p)]
+
+
+def settle(layout, refs, spots=None):
+    """Chips take turns in tidy(), so a late one may find its best spots gone. This repairs that:
+    parts of equal size trade places when that brings them closer, then the far ones look for a free spot.
+    Distances count squared, so one far part matters more than several near ones.
+    With `spots`, a part may only move to one of those."""
+    ps = layout["parts"]
+    parent = {r: TABLE[r]["parent"] for r in refs}
+    goals = {q: goal(q, layout) for q in set(parent.values())}
+    sides = {q: ("front", "back") if SIDE.get(q) == "any" else (ps[q]["side"],) for q in goals}
+    at = {r: outline(r, ps[r]) for r in refs}
+    cost = lambda q, b: min(apart(b, g) for g in goals[q]) ** 2
+    same = {}
+    for r in refs:
+        same.setdefault(TABLE[r]["fp"], []).append(r)
+    for _ in range(4):
+        changed = False
+        for group in same.values():
+            now = {r: cost(parent[r], at[r]) for r in group}
+            for i, a in enumerate(group):
+                for b in group[i + 1:]:
+                    qa, qb = parent[a], parent[b]
+                    if qa == qb or now[a] + now[b] < 0.05 or ps[b]["side"] not in sides[qa] or ps[a]["side"] not in sides[qb]:
+                        continue
+                    new = cost(qa, at[b]), cost(qb, at[a])
+                    if sum(new) < now[a] + now[b] - 0.05:
+                        ps[a], ps[b], at[a], at[b] = ps[b], ps[a], at[b], at[a]
+                        now[a], now[b] = new
+                        changed = True
+        for r in sorted(refs, key=lambda r: -cost(parent[r], at[r])):
+            q, d = parent[r], math.sqrt(cost(parent[r], at[r]))
+            if d < 2:   # close enough
+                break
+            if spots is not None:   # only these spots may be used
+                best = min(spots, key=lambda s: cost(q, outline(r, s)), default=None)
+                if best and cost(q, outline(r, best)) < d * d - 0.05:
+                    spots.remove(best)
+                    spots.append(ps[r])
+                    ps[r], at[r], changed = best, outline(r, best), True
+                continue
+            target = [g[:2] for g in goals[q]] if q in PINS else []
+            spot = search(r, outline(q, ps[q]), target, sides[q], ps[q]["side"], Taken(layout, skip={r}), {}, 61 if target else int(d / 0.25) + 1)
+            if spot and cost(q, outline(r, spot)) < d * d - 0.05:
+                ps[r], at[r], changed = spot, outline(r, spot), True
+        if not changed:
+            break
 
 
 def size(ref):
@@ -240,11 +308,12 @@ def search(ref, home, target, sides, own, taken, crowd, rings):
     long, short = c[2] - c[0], c[3] - c[1]
     cx, cy = (home[0] + home[2]) / 2, (home[1] + home[3]) / 2
     options = []
+    far = int((max(home[2] - home[0], home[3] - home[1]) / 2 + 6) / 0.25) + 1
     for rot in (0, 90):
         w, h = (long, short) if rot == 0 else (short, long)
         for ring in range(0, rings):
             d = 0.05 + ring * 0.25
-            for k in range(-60, 61):
+            for k in range(-far, far + 1):
                 t = k * 0.25
                 for name, x, y, off, reach in (
                         ("up", cx + t, home[1] - d - h / 2, t, (home[2] - home[0]) / 2), ("down", cx + t, home[3] + d + h / 2, t, (home[2] - home[0]) / 2),
@@ -328,6 +397,9 @@ def dump(layout):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] not in ([], ["--check"]):
+        sys.exit("placer.py          place every part afresh and overwrite layout.json\n"
+                 "placer.py --check  only check layout.json")
     if "--check" in sys.argv:
         layout = json.load(open(LAYOUT))
     else:

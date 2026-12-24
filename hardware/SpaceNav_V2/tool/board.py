@@ -165,7 +165,7 @@ def apply():
         else:
             moved += 1
         place(fp, p)
-    gone = [f for r, f in have.items() if r not in layout["parts"] and r in table]
+    gone = [f for r, f in have.items() if r not in layout["parts"] and (r in table or r in parts.RETIRED)]
     for f in gone:
         board.Remove(f)
     outline(board, layout)

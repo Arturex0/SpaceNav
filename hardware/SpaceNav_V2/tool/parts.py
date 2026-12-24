@@ -35,6 +35,9 @@ FOOTPRINTS = {
     "E22-400M30S": ("C411292", "C411292", ""),
     "SMA_73251-1153": ("Connector_Coaxial:SMA_Molex_73251-1153_EdgeMount_Horizontal", None, ""),
     "Capacitor_8x10_polymer": ("Capacitor_SMD:CP_Elec_8x10", None, ""),
+    "Capacitor_6.3x5.8_polymer": ("Capacitor_SMD:CP_Elec_6.3x5.8", None, ""),
+    "Capacitor_3528_polymer": ("Capacitor_Tantalum_SMD:CP_EIA-3528-21_Kemet-B", None, ""),
+    "Diode_SOD-323F": ("Diode_SMD:D_SOD-323F", None, ""),
     "ANNA-B412": ("C6124130", "C6124130", "downloaded as ANNA-B402, the same module outline"),
     "W25N04KV": ("C5342170", "C5342170", ""),
     "SOIC-8": ("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", None, ""),
@@ -49,7 +52,7 @@ FOOTPRINTS = {
     "Inductor_XFL4020": ("Inductor_SMD:L_Coilcraft_XxL4020", "Inductor_SMD:L_Coilcraft_XAL4020-XXX", "3D model of the XAL4020, the same 4 x 4 x 2.1 mm size"),
     "TPS62933": ("Package_TO_SOT_SMD:SOT-583-8", None, ""),
     "Inductor_4030": ("Inductor_SMD:L_Wuerth_MAPI-4030", None, ""),
-    "Servo_header": ("Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Horizontal", None, ""),
+    "Servo_header_2x3": ("Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Horizontal", None, ""),
     "DMP3013SFV": ("C42412325", "C42412325", ""),
     "TSSOP-24": ("Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm", None, ""),
     "LED_APTF1616": ("C5360593", "C5360593", ""),
@@ -105,31 +108,29 @@ MAIN = [
     ("U13", "E22-400M30S", "E22-400M30S", "1 W LoRa radio", "radio", {"J5": 6}),
     ("J5", "SMA_73251-1153", "73251-1153", "LoRa antenna SMA", "radio", {}),
     ("U14", "SOT-23-5", "SN74LVC1G04DBVR", "RXEN inverter", "radio", {"U13": 4}),
-    ("C1", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Radio 220 µF", "radio", {"U13": 12}),
+    ("C1", "Capacitor_3528_polymer", "6TPE220MAZB", "Radio 220 µF", "radio", {"U13": 6}),
     ("U15", "ANNA-B412", "ANNA-B412-00B", "Bluetooth", "bt", {}),
     ("J6", "Phoenix_1725672", "1725672", "Main battery and switch", "power", {}),
     ("D3", "TVS_SMB", "SMBJ14CA", "Input TVS", "power", {"J6": 10}),
     ("U16", "TPS25947", "TPS259470ARPWR", "Input eFuse", "power", {"D3": 6}),
     ("R1", "Shunt_2010", "WSL2010R0100FEA", "Battery shunt", "power", {"U16": 6}),
     ("U17", "INA3221", "INA3221AIRGVR", "Battery monitor", "power", {"R1": 6}),
-    ("C2", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Hold-up 220 µF", "power", {"R1": 16}),
-    ("C3", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Hold-up 220 µF", "power", {"R1": 16}),
+    ("D12", "Diode_SOD-323F", "PMEG3010EJ-QX", "Hold-up diode", "power", {"C2": 6}),
+    ("C2", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Hold-up 220 µF", "power", {"U18": 8}),
     ("U18", "TPS63070", "TPS63070RNMR", "3.6 V converter", "power", {"L2": 2}),
     ("L2", "Inductor_XFL4020", "XFL4020-152MEC", "3.6 V inductor", "power", {}),
     ("U19", "TPS63070", "TPS63070RNMR", "5 V converter", "power", {"L3": 2}),
     ("L3", "Inductor_XFL4020", "XFL4020-152MEC", "5 V inductor", "power", {}),
-    ("U20", "SOT-23-5", "TLV75533PDBVR", "Digital 3.3 V LDO", "power", {"U18": 14}),
+    ("U20", "SOT-23-5", "TLV75533PDBVR", "Digital 3.3 V LDO", "power", {"U1": 12, "U18": 18}),
     ("U21", "SC-70-6", "LM66100DCKR", "USB ideal diode", "power", {"J1": 16}),
     ("U22", "TPS62933", "TPS62933DRLR", "Servo converter", "servo", {"L4": 2}),
     ("L4", "Inductor_4030", "74438357047", "Servo inductor", "servo", {}),
     ("R2", "Shunt_2010", "WSL2010R0100FEA", "Servo shunt", "servo", {"L4": 8}),
-    ("J7", "Servo_header", "HTSW-103-08-G-S-RA", "Servo 1", "servo", {"L4": 16}),
-    ("J8", "Servo_header", "HTSW-103-08-G-S-RA", "Servo 2", "servo", {"L4": 16}),
+    ("J7", "Servo_header_2x3", "HTSW-103-08-G-D-RA", "Servos 1 and 2", "servo", {"L4": 16}),
     ("J9", "Phoenix_1725672", "1725672", "Pyro battery and 5 V out", "pyro", {}),
     ("D4", "TVS_SMB", "SMBJ14CA", "Pyro TVS", "pyro", {"J9": 10}),
     ("Q1", "DMP3013SFV", "DMP3013SFV-13", "Pyro reverse-battery FET", "pyro", {"D4": 6}),
-    ("C4", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Pyro 220 µF", "pyro", {"Q1": 16}),
-    ("C5", "Capacitor_8x10_polymer", "EEH-ZC1E221P", "Pyro 220 µF", "pyro", {"Q1": 16}),
+    ("C3", "Capacitor_6.3x5.8_polymer", "EEH-ZK1E101UP", "Pyro 100 µF", "pyro", {"U23": 8}),
     ("U23", "TPS25947", "TPS259470LRPWR", "ARM eFuse", "pyro", {"Q1": 12}),
     ("D5", "SOT-23", "BAT54S,215", "ARM heartbeat pump", "pyro", {"U23": 6}),
     ("J10", "Phoenix_1725711", "1725711", "E-matches 1–4", "pyro", {}),
@@ -158,6 +159,9 @@ MAIN = [
     ("H4", "Hole_M2.5", "", "Mounting hole", "mech", {}),
 ]
 
+# Reference names that earlier versions used. board.py takes these off an existing board.
+RETIRED = {"C4", "C5", "J8"}
+
 # Parts that must stay apart: ref, ref, millimetres between outlines, why
 APART = [
     ("U7", "BZ1", 15, "the buzzer's magnet disturbs the magnetometer"),
@@ -175,7 +179,7 @@ APART = [
 # and how far their origin sits from the edge when they are flush with it
 EDGE = {
     "J1": (0, 1, 3.675), "J2": (0, 1, 3.0), "J11": (0, 1, 3.0), "J12": (0, 1, 2.95), "J5": (-1, 0, 4.75),
-    "J7": (1, 0, 4.1), "J8": (1, 0, 4.1), "J6": (0, 1, 3.125), "J9": (0, 1, 3.125), "J10": (0, 1, 3.125),
+    "J7": (1, 0, 6.64), "J6": (0, 1, 3.125), "J9": (0, 1, 3.125), "J10": (0, 1, 3.125),
 }
 
 # Small parts per chip: 100 nF, 1 µF, 4.7 µF, 10 µF, 22 µF, 15 pF, resistors.

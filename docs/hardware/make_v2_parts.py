@@ -25,6 +25,7 @@ DK = "https://www.digikey.com/en/products/detail/"
 MOUSER = "https://www.mouser.com/c/?q={}"
 SHEET_URL = "https://claude.ai/artifact/1H6v2j9supbd36t16NUgY9"
 CHECKED = "23 Dec 2026"
+CHECKED_24 = ("1725672", "1725711", "6TPE220MAZB", "EEH-ZK1E101UP", "PMEG3010EJ-QX", "HTSW-103-08-G-D-RA")   # DigiKey, 24 Dec
 
 
 def A(mpn, maker, dk1, dk10, stock, fit, change, url=None, q=None):
@@ -257,8 +258,8 @@ cat("radio", "Radio",
         P("inv", "RXEN inverter", "SN74LVC1G04DBVR", "Texas Instruments", 1, 0.19, 0.127, 368659,
           DK + "texas-instruments/SN74LVC1G04DBVR/385716", parent="e22", desc="Single inverter, SOT-23-5",
           why="DIO2 drives TXEN directly and RXEN through the inverter, so the RF switch follows the radio with no extra pin."),
-        P("e22cap", "Radio bulk capacitor", "EEH-ZC1E221P", "Panasonic", 1, 1.19, 0.761, 5131,
-          parent="e22", desc="220 µF 25 V hybrid polymer, at the module's supply pin"),
+        P("e22cap", "Radio bulk capacitor", "6TPE220MAZB", "Panasonic", 1, 1.97, 1.32, 74472,
+          parent="e22", desc="220 µF 6.3 V tantalum polymer, 35 mΩ, 3.5 × 2.8 mm and 2 mm tall, right over the module's supply pins"),
         P("bt", "Bluetooth, for configuration", "ANNA-B412-00B", "u-blox", 1, 8.42, None, 742, short="ANNA-B412",
           desc="Bluetooth LE 5.1 module with its antenna inside, 6.5 × 6.5 mm, 1.7–3.6 V, FCC certified",
           why="It arrives with u-blox's firmware, so the flight computer sees a plain serial port. That can carry the "
@@ -309,11 +310,11 @@ POWER_FLOW = """
     <div class="box">SMBJ14CA<small>two-way TVS</small></div><i></i>
     <div class="box key">TPS259470A eFuse<small>5.5 A, reverse polarity, blocks backflow</small></div><i></i>
     <div class="box">10 mΩ shunt<small>INA3221 reads battery volts and amps</small></div><i></i>
-    <div class="box bus">VSYS<small>2 × 220 µF hold-up</small></div>
+    <div class="box bus">VSYS<small>feeds all three converters</small></div>
   </div>
   <div class="row"><div class="box">USB 5 V<small>bench</small></div><i></i><div class="box">LM66100<small>ideal diode</small></div><i></i><div class="box bus">VSYS</div></div>
   <ul class="tree2">
-    <li><div class="box key">TPS63070 → 3.6 V</div>
+    <li><div class="box key">Diode + 220 µF → TPS63070 → 3.6 V<small>the diode keeps the hold-up charge for the logic</small></div>
       <ul>
         <li><div class="box">TLV75533P → 3V3 digital<small>processor, NAND, FRAM, GPS, expander</small></div></li>
         <li><div class="box">TPS7A2033P → 3V3 sensors<small>IMUs, magnetometer, baros; EN power-cycles them</small></div></li>
@@ -323,12 +324,12 @@ POWER_FLOW = """
     <li><div class="box">TPS62933 → 5.0 V servo rail (option)<small>3 A for both servos, 2S or 3S only</small></div></li>
   </ul>
 </div>
-<p class="cap">A buck can't make 3.6 V from a 3.3 V cell and a boost can't take 12.6 V, so the converter is a buck-boost. Hold-up needed for 10 ms at 0.5 W: C = 2·P·t / (V₁² − V₂²), about 1 mF on 1S but only 85 µF on 3S.</p>
+<p class="cap">A buck can't make 3.6 V from a 3.3 V cell and a boost can't take 12.6 V, so the converter is a buck-boost. If the battery drops out, the 220 µF hold-up capacitor runs the logic for t = C·(V₁² − V₂²) / (2·P): about 9 ms on 2S, 22 ms on 3S, but only 1 ms on 1S (calculated at 0.5 W, down to 2.2 V). Behind its diode, the radio can't drain it. The radio itself may restart after a longer dropout.</p>
 <h3>How much current each part can give</h3>
 <div class="scroll"><table class="stack">
 <thead><tr><th>Supply</th><th>Limit</th><th>Set by</th><th>Expected use</th></tr></thead><tbody>
 <tr><td><b>Main battery</b></td><td>5.5 A continuous</td><td>The input eFuse, adjustable down to 0.5 A. The terminal block is rated 6 A.</td><td>About 0.6 A at 7.4 V while transmitting, 1.4 A on an empty 1S. With both servos at full load: 2.8 A at 7.4 V, 3.5 A on an empty 2S, or about 4.7 A if the 5 V output is fully loaded too.</td></tr>
-<tr><td><b>Pyro battery (optional)</b></td><td>About 5 A, then latches off</td><td>The ARM eFuse. The terminal block is rated 6 A.</td><td>1 mA for the continuity check, then one match at a time for tens of milliseconds. The reservoir capacitors supply the first spike.</td></tr>
+<tr><td><b>Pyro battery (optional)</b></td><td>About 5 A, then latches off</td><td>The ARM eFuse. The terminal block is rated 6 A.</td><td>1 mA for the continuity check, then one match at a time for tens of milliseconds. The battery supplies the pulse; the 100 µF capacitor takes the first spike.</td></tr>
 <tr><td><b>5 V rail</b></td><td>2 A, about 1.4 A on an empty 1S</td><td>The TPS63070</td><td>Radio 0.65 A, buzzer 0.15 A. The rest is for the switched outputs.</td></tr>
 <tr><td><b>Servo rail (option)</b></td><td>3 A for both servos</td><td>The TPS62933, which cuts out and retries if a servo stalls</td><td>About 1.5 A each at 5 V. Needs 2S or 3S.</td></tr>
 <tr><td><b>3.3 V digital</b></td><td>1 A</td><td>The TLV75733P</td><td>About 0.2 A</td></tr>
@@ -415,10 +416,14 @@ cat("power", "Power",
                 "Noise is slightly lower (under 6.5 against 7 µVrms); supply rejection at 1 kHz is lower (82 "
                 "against 95 dB); it gives 250 mA instead of 300 and needs at least 2.2 V in. The sensors draw "
                 "far less than 250 mA from the 3.6 V rail, so none of that limits it.")),
-        P("holdup", "Hold-up capacitors", "EEH-ZC1E221P", "Panasonic", 2, 1.19, 0.761, 5131,
+        P("holdup", "Hold-up capacitor", "EEH-ZC1E221P", "Panasonic", 1, 1.19, 0.761, 5131,
           desc="220 µF 25 V hybrid polymer, 27 mΩ",
-          why="Carry the logic through a voltage dip or a connector bounce.",
-          sup=["Fit about 1 mF in total (5 of these) if you fly 1S"]),
+          why="Carries the logic through a voltage dip or a loose wire: about 9 ms on 2S. On 1S it lasts only "
+              "about 1 ms, so fly 2S or 3S."),
+        P("holdup_d", "Hold-up diode", "PMEG3010EJ-QX", "Nexperia", 1, 0.43, 0.263, 1473,
+          parent="holdup", desc="30 V, 1 A Schottky, SOD-323F, between VSYS and the hold-up capacitor",
+          why="Keeps the hold-up charge for the 3.6 V converter, so the radio's 1 W bursts can't use it up. "
+              "That is why one capacitor now does better than two did."),
         P("servo", "Servo converter (option)", "TPS62933DRLR", "Texas Instruments", 0, 1.70, 1.242, 48265,
           short="TPS62933 (option)", desc="3.8–30 V in, 5 V out, 3 A, 1.6 × 2.1 mm SOT-583",
           why="A separate rail, so a stalled servo can't pull down the radio or the logic.",
@@ -427,19 +432,19 @@ cat("power", "Power",
           note="Not fitted by default, but the board has room for it. Needs a 2S or 3S battery, not 1S or USB."),
         P("servo_l", "Servo converter inductor (option)", "74438357047", "Würth Elektronik", 0, 1.69, 1.607, 4674,
           parent="servo", desc="4.7 µH, 6.4 A saturation, 4.1 × 4.1 mm"),
-        P("servo_c", "Servo connectors (option)", "HTSW-103-08-G-S-RA", "Samtec", 0, 0.51, 0.431, 1576,
-          parent="servo", desc="3-pin 2.54 mm right-angle header, the standard servo plug, one per servo"),
+        P("servo_c", "Servo connector (option)", "HTSW-103-08-G-D-RA", "Samtec", 0, 1.03, 0.873, 28,
+          parent="servo", desc="Two rows of 3 pins, 2.54 mm, right angle, gold: two standard servo plugs, one above the other"),
         P("servo_sh", "Servo current shunt (option)", "WSL2010R0100FEA", "Vishay Dale", 0, 0.75, 0.454, 204681,
           DK + "vishay-dale/WSL2010R0100FEA/712517", parent="servo", desc="10 mΩ, to the battery monitor's channel 3"),
     ], extra=POWER_FLOW)
 
 PYRO_FLOW = """
-<div class="flow" role="img" aria-label="Pyro chain: pyro battery, physical arm switch, TVS and reverse-blocking FET, reservoir capacitors, ARM eFuse, pyro rail, e-match, firing FET, shunt to pyro ground.">
+<div class="flow" role="img" aria-label="Pyro chain: pyro battery, physical arm switch, TVS and reverse-blocking FET, reservoir capacitor, ARM eFuse, pyro rail, e-match, firing FET, shunt to pyro ground.">
   <div class="row">
     <div class="box">Pyro battery<small>optional, 2S recommended</small></div><i></i>
     <div class="box key">Arm switch<small>off-board, switch 1</small></div><i></i>
     <div class="box">SMBJ14CA + P-FET<small>spikes and reversed battery · volts to the INA3221</small></div><i></i>
-    <div class="box">2 × 220 µF<small>reservoir, 10 kΩ bleed</small></div><i></i>
+    <div class="box">100 µF<small>reservoir, 10 kΩ bleed</small></div><i></i>
     <div class="box key">TPS259470L ARM<small>switch 2 · ≈5 A latch-off · EN from heartbeat</small></div>
   </div>
   <div class="row">
@@ -456,7 +461,7 @@ PYRO_FLOW = """
 <thead><tr><th>Setup</th><th>How</th><th>When</th></tr></thead>
 <tbody>
 <tr><td><b>Separate batteries (default)</b></td><td>The pyro battery feeds only pyro. Logic runs from the main battery or USB.</td><td>Two-stage flights, and anything that matters. A shorted match or a 2–5 A firing dip can't touch the logic, and the avionics can be powered with pyro physically dead.</td></tr>
-<tr><td><b>Single battery</b></td><td>Split the main battery's lead: one branch to the main battery terminals, the other through the arm switch to the pyro terminals. There is no jumper on the board for this, because it would bypass the arm switch. The logic eFuse blocks backflow and the hold-up capacitors carry the logic through the firing dip.</td><td>Simple flights.</td></tr>
+<tr><td><b>Single battery</b></td><td>Split the main battery's lead: one branch to the main battery terminals, the other through the arm switch to the pyro terminals. There is no jumper on the board for this, because it would bypass the arm switch. The logic eFuse blocks backflow and the hold-up capacitor carries the logic through the firing dip.</td><td>Simple flights.</td></tr>
 <tr><td><b>Backup logic power (option)</b></td><td>A third TPS25947 as an ideal diode from the pyro side, before the ARM eFuse, into VSYS. The logic runs from whichever battery is higher.</td><td>Redundancy if a main battery wire comes loose at ejection. Needs the arm switch on, and drains the pyro battery.</td></tr>
 </tbody></table></div>
 <p class="cap">Never automatic: you choose by wiring. The pyro voltage is read after the arm switch, so it also tells the firmware whether that switch is on. If it is low, the board refuses to arm.</p>
@@ -468,7 +473,7 @@ cat("pyro", "Pyro",
     "current, so a shorted match can't collapse the battery, and its enable comes from a charge "
     "pump fed by a PWM heartbeat: if the processor crashes or its pin sticks high or low, ARM "
     "drops within milliseconds. The firing FETs sit on the low side, so once a pulse ends, a "
-    "match that burned through to a short is disconnected. Reservoir capacitors go before the "
+    "match that burned through to a short is disconnected. The reservoir capacitor goes before the "
     "ARM eFuse, never after it: 200 µF at 12 V stores enough to fire a match after disarming.",
     [
         P("arm", "ARM eFuse (latch-off)", "TPS259470LRPWR", "Texas Instruments", 1, 1.95, 1.434, 0,
@@ -494,12 +499,13 @@ cat("pyro", "Pyro",
           DK + "bourns-inc/SMBJ14CA/2254638", parent="arm", desc="Two-way, across the pyro input"),
         P("pyro_rp", "Pyro reverse-battery FET", "DMP3013SFV-13", "Diodes Incorporated", 1, 1.11, 0.693, 0,
           parent="arm", desc="P-channel, 30 V, 9.5 mΩ, ±25 V gate, 3.3 × 3.3 mm",
-          why="The reservoir capacitors sit before the ARM eFuse, so without this a reversed pyro battery would "
-              "destroy them. Drops about 50 mV at 5 A.",
-          sup=["Drain to the arm switch, source to the capacitors, gate to ground through 100 kΩ"]),
-        P("resv", "Reservoir capacitors", "EEH-ZC1E221P", "Panasonic", 2, 1.19, 0.761, 5131,
-          parent="arm", desc="220 µF 25 V polymer, battery side of the ARM eFuse, with a 10 kΩ bleed",
-          why="Supply the firing spike and hide the battery wire's resistance."),
+          why="The reservoir capacitor sits before the ARM eFuse, so without this a reversed pyro battery would "
+              "destroy it. Drops about 50 mV at 5 A.",
+          sup=["Drain to the arm switch, source to the capacitor, gate to ground through 100 kΩ"]),
+        P("resv", "Reservoir capacitor", "EEH-ZK1E101UP", "Panasonic", 1, 1.09, 0.692, 336,
+          parent="arm", desc="100 µF 25 V hybrid polymer, 6.3 mm wide and 6 mm tall, battery side of the ARM eFuse, with a 10 kΩ bleed",
+          why="Takes the first firing spike and the battery wire's ringing. The battery itself must give the 5 A pulse, "
+              "which a LiPo does easily."),
         P("fet", "Firing FETs", "AO3400A", "Alpha & Omega", 5, 0.52, 0.322, 7553,
           DK + "alpha-omega-semiconductor-inc/AO3400A/1855772",
           desc="30 V, 5.7 A, logic-level N-channel, SOT-23",
@@ -1029,7 +1035,7 @@ def board_section():
     w, h = v2_board.W, v2_board.H
     return f"""<section class="band cat" id="board"><div class="wrap">
 <h2>Board: about {w:.0f} × {h:.0f} mm, on 6 layers</h2>
-<p class="lede">That is about {w * h / v2_board.V1_W / v2_board.V1_H:.1f} times the area of V1's {v2_board.V1_W:.0f} × {v2_board.V1_H} mm. The 1 W radio covers a third of one side, and the terminal blocks and five large capacitors cover a quarter of the other. Every part is placed at its real size with no overlaps, including the optional servo parts, and {v2_board.FILL:.0%} of both sides is covered, which is dense. Drawing the traces may add 5–10 mm.</p>
+<p class="lede">That is about {w * h / v2_board.V1_W / v2_board.V1_H:.1f} times the area of V1's {v2_board.V1_W:.0f} × {v2_board.V1_H} mm. The 1 W radio covers a third of one side, and the two GPS receivers and three terminal blocks cover about a quarter of the other. Every part is placed at its real size with no overlaps, including the optional servo parts, and {v2_board.FILL:.0%} of both sides is covered, which is dense. Drawing the traces may add 5–10 mm.</p>
 {v2_board.pictures()}
 <p class="cap">Drawn by KiCad from real footprints and 3D models. The S1216F8 GPS receiver is shown as a u-blox NEO-M8N of the same size, because nobody offers its model.</p>
 <h3>Where things are, and why</h3>
@@ -1038,7 +1044,7 @@ def board_section():
 <li><b>Laptop side:</b> USB-C, debug port, both buttons, the status light and Bluetooth, whose antenna must be at an edge.</li>
 <li><b>Wiring side:</b> I²C, breakwires, servos, the 5 V output and the pyro battery.</li>
 <li><b>Middle:</b> the processor with its crystal and flight log beside it, and the sensors together on the centre line, away from the converters, the buzzer and the high currents.</li>
-<li><b>Aft end:</b> three terminal blocks around the capacitors: main battery and power switch on the left, 5 V output and pyro battery on the right, e-matches on the aft edge. The high currents stay in this half. Each firing channel sits right above its own two pins, numbered 1 to 4 from the left.</li></ul>
+<li><b>Aft end:</b> three terminal blocks around the two tall capacitors: main battery and power switch on the left, 5 V output and pyro battery on the right, e-matches on the aft edge. The high currents stay in this half. Each firing channel sits right above its own two pins, numbered 1 to 4 from the left.</li></ul>
 {v2_board.figure()}
 <p class="cap">To scale. The back is drawn as you see it when you turn the board over. Orange: radio parts. Dark: connectors, all at the edges. Dashed: no copper under the Bluetooth antenna. Point at a part to see its name. The layout is edited with the drag-and-drop tool in hardware/SpaceNav_V2, and this drawing follows it.</p>
 <div class="cols">
@@ -1048,7 +1054,8 @@ def board_section():
 <li>Two ground layers stand between the 1 W transmitter on the back and the GPS receivers and sensors on the front.</li>
 <li>The inner layers carry power and slow signals, which is what lets parts sit on both sides. On 4 layers this board would have to grow.</li></ul></div>
 <div><h3>What already made it smaller</h3><ul>
-<li>Three 2.54 mm terminal blocks instead of plug-in connectors: 40 × 97 mm became {w:.0f} × {h:.0f} mm. This arrangement can't get shorter: the servo pins come through the board just behind the radio.</li>
+<li>Three 2.54 mm terminal blocks instead of plug-in connectors: 40 × 97 mm became 38 × 82 mm. This arrangement can't get shorter: the servo pins come through the board just behind the radio, and the terminal block and mounting hole fill the rest of that edge.</li>
+<li>Three large capacitors instead of five, two of them smaller, and both servo plugs on one stacked header: 82 mm became {h:.0f} mm.</li>
 <li>One 4 × 4 mm chip does all the battery measuring.</li>
 <li>Flash inside the processor, and Bluetooth with its antenna inside.</li></ul></div>
 <div><h3>Ways to go smaller still</h3><ul>
@@ -1118,7 +1125,7 @@ def build_html():
 <li><b>Sales tax</b> depends on your state and is added at checkout.</li></ul></div>
 </div>
 <p><a class="btn" href="{SHEET_URL}">Open the parts spreadsheet</a></p>
-<footer><p>How the offers were checked: Mouser and Newark on their own US pages on 23 Dec 2026; DigiKey on its US pages through an automated summary, most lines on 22 Dec and the terminal blocks on 24 Dec. Octopart was used to find sellers; only the brokers' prices come from it. RobotShop's page blocks automated reading, so its price comes from a search listing. Specs for the alternatives come from the datasheets linked below, except the ICM-40609-D's, which come from TDK's product listings. Sources: <a href="https://www.digikey.com/en/help-support/delivery-information/delivery-time-and-cost">DigiKey US delivery</a>, <a href="https://www.digikey.com/resources/tariff-resources">DigiKey tariff updates</a>, <a href="https://www.mouser.com/en/best-2-day-shipping/">Mouser 2-day shipping</a>, <a href="https://www.mouser.com/en/section-301-tariff-updates/">Mouser tariff updates</a>, <a href="https://www.newark.com/help/delivery-information">Newark delivery</a>, <a href="https://www.ti.com/lit/ds/symlink/tps25947.pdf">TPS25947</a>, <a href="https://www.ti.com/lit/ds/symlink/tlv755p.pdf">TLV755P</a>, <a href="https://www.ti.com/lit/ds/symlink/tlv757p.pdf">TLV757P</a>, <a href="https://www.ti.com/lit/ds/symlink/tps7a20.pdf">TPS7A20</a>, <a href="https://www.ti.com/lit/ds/symlink/lp5907.pdf">LP5907</a>, <a href="https://invensense.tdk.com/documents/inertial-sensors/datasheet-product-brief/ds-000348-icm-42686-p-datasheet.pdf">ICM-42686-P</a>, <a href="https://invensense.tdk.com/documents/inertial-sensors/datasheet-product-brief/ds-000489-icm-45686-datasheet.pdf">ICM-45686</a>, <a href="https://www.st.com/resource/en/datasheet/lsm6dsv32x.pdf">LSM6DSV32X</a>, <a href="https://www.st.com/resource/en/datasheet/lsm6dsv320x.pdf">LSM6DSV320X</a>, <a href="https://navspark.mybigcommerce.com/content/S1216V8_v0.10.pdf">SkyTraq S1216</a>, <a href="https://navspark.mybigcommerce.com/px1120s-l1-gnss/">PX1120S</a>, <a href="https://www.quectel.com/product/gnss-lg290p/">LG290P</a>, <a href="https://www.st.com/resource/en/datasheet/h3lis331dl.pdf">H3LIS331DL</a>, <a href="https://invensense.tdk.com/wp-content/uploads/2022/07/DS-000330-ICM-40609-D-v1.2.pdf">ICM-40609-D</a>, <a href="https://www.ti.com/lit/ds/symlink/tps63070.pdf">TPS63070</a>, <a href="https://www.ti.com/lit/ds/symlink/ina3221.pdf">INA3221</a>, <a href="https://www.ti.com/lit/ds/symlink/tps62933.pdf">TPS62933</a>, <a href="https://content.u-blox.com/sites/default/files/ANNA-B412_DataSheet_UBX-21028698.pdf">ANNA-B412</a> and its <a href="https://content.u-blox.com/sites/default/files/ANNA-B4_SIM_UBX-21000517.pdf">integration manual</a>, <a href="https://www.hirose.com/product/series/U.FL">Hirose U.FL</a>, <a href="https://www.hirose.com/en/product/series/MMCX">Hirose MMCX</a>, <a href="https://www.infineon.com/dgdl/Infineon-CY15B104QN_CY15V104QN_Excelon(TM)_LP_4-Mbit_(512K_X_8)_Serial_(SPI)_F-RAM-DataSheet-v12_00-EN.pdf">CY15B104QN</a>, <a href="https://voltiq.ru/datasheets/ebyte/E22-400M30S-user-manual.pdf">E22-400M30S manual</a>.</p></footer>
+<footer><p>How the offers were checked: Mouser and Newark on their own US pages on 23 Dec 2026; DigiKey on its US pages through an automated summary, most lines on 22 Dec and the terminal blocks, smaller capacitors, hold-up diode and servo header on 24 Dec. Octopart was used to find sellers; only the brokers' prices come from it. RobotShop's page blocks automated reading, so its price comes from a search listing. Specs for the alternatives come from the datasheets linked below, except the ICM-40609-D's, which come from TDK's product listings. Sources: <a href="https://www.digikey.com/en/help-support/delivery-information/delivery-time-and-cost">DigiKey US delivery</a>, <a href="https://www.digikey.com/resources/tariff-resources">DigiKey tariff updates</a>, <a href="https://www.mouser.com/en/best-2-day-shipping/">Mouser 2-day shipping</a>, <a href="https://www.mouser.com/en/section-301-tariff-updates/">Mouser tariff updates</a>, <a href="https://www.newark.com/help/delivery-information">Newark delivery</a>, <a href="https://www.ti.com/lit/ds/symlink/tps25947.pdf">TPS25947</a>, <a href="https://www.ti.com/lit/ds/symlink/tlv755p.pdf">TLV755P</a>, <a href="https://www.ti.com/lit/ds/symlink/tlv757p.pdf">TLV757P</a>, <a href="https://www.ti.com/lit/ds/symlink/tps7a20.pdf">TPS7A20</a>, <a href="https://www.ti.com/lit/ds/symlink/lp5907.pdf">LP5907</a>, <a href="https://invensense.tdk.com/documents/inertial-sensors/datasheet-product-brief/ds-000348-icm-42686-p-datasheet.pdf">ICM-42686-P</a>, <a href="https://invensense.tdk.com/documents/inertial-sensors/datasheet-product-brief/ds-000489-icm-45686-datasheet.pdf">ICM-45686</a>, <a href="https://www.st.com/resource/en/datasheet/lsm6dsv32x.pdf">LSM6DSV32X</a>, <a href="https://www.st.com/resource/en/datasheet/lsm6dsv320x.pdf">LSM6DSV320X</a>, <a href="https://navspark.mybigcommerce.com/content/S1216V8_v0.10.pdf">SkyTraq S1216</a>, <a href="https://navspark.mybigcommerce.com/px1120s-l1-gnss/">PX1120S</a>, <a href="https://www.quectel.com/product/gnss-lg290p/">LG290P</a>, <a href="https://www.st.com/resource/en/datasheet/h3lis331dl.pdf">H3LIS331DL</a>, <a href="https://invensense.tdk.com/wp-content/uploads/2022/07/DS-000330-ICM-40609-D-v1.2.pdf">ICM-40609-D</a>, <a href="https://www.ti.com/lit/ds/symlink/tps63070.pdf">TPS63070</a>, <a href="https://www.ti.com/lit/ds/symlink/ina3221.pdf">INA3221</a>, <a href="https://www.ti.com/lit/ds/symlink/tps62933.pdf">TPS62933</a>, <a href="https://content.u-blox.com/sites/default/files/ANNA-B412_DataSheet_UBX-21028698.pdf">ANNA-B412</a> and its <a href="https://content.u-blox.com/sites/default/files/ANNA-B4_SIM_UBX-21000517.pdf">integration manual</a>, <a href="https://www.hirose.com/product/series/U.FL">Hirose U.FL</a>, <a href="https://www.hirose.com/en/product/series/MMCX">Hirose MMCX</a>, <a href="https://www.infineon.com/dgdl/Infineon-CY15B104QN_CY15V104QN_Excelon(TM)_LP_4-Mbit_(512K_X_8)_Serial_(SPI)_F-RAM-DataSheet-v12_00-EN.pdf">CY15B104QN</a>, <a href="https://voltiq.ru/datasheets/ebyte/E22-400M30S-user-manual.pdf">E22-400M30S manual</a>.</p></footer>
 </div></section>
 </body></html>
 """
@@ -1280,7 +1287,7 @@ def build_xlsx(path):
         tar = "included" if o["incl"] else o["tariff"] if o["tariff"] is not None else ("rate not shown" if seller == "DigiKey" else "")
         chk = ("broker, Octopart listing only: don't fly" if o["broker"] else "Octopart listing only" if o["url"] and "octopart" in o["url"]
                else "" if o["p1"] is None else "search listing only" if not o["seen"] else
-               f"DigiKey page, {'24' if mpn in ('1725672', '1725711') else '22–23'} Dec 2026" if seller == "DigiKey" else "seller's page, 23 Dec 2026")
+               f"DigiKey page, {'24' if mpn in CHECKED_24 else '22–23'} Dec 2026" if seller == "DigiKey" else "seller's page, 23 Dec 2026")
         vals = [role, mpn, status, seller, o["code"] or mpn, o["p1"], o["p10"], o["stock"], o["eta"], tar,
                 f'=HYPERLINK("{o["url"]}","Open")' if o["url"] else "", chk, o["maker"]]
         for i, v in enumerate(vals, 1):

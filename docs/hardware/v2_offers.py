@@ -2,7 +2,8 @@
 
 Every offer is US stock or US delivery, in US dollars before sales tax, for exact order codes.
 Read 23 Dec 2026 unless noted: Mouser and Newark on their own US product pages, DigiKey on its
-US product and search pages (most lines 22 Dec). Octopart's BOM Tool export was only used to
+US product and search pages (most lines 22 Dec; the radio and pyro capacitors, hold-up diode and
+servo header 24 Dec). Octopart's BOM Tool export was only used to
 find sellers; an offer that the seller's own site did not confirm is left out.
 
 O(price at 1, price at 10, stock, ...):
@@ -62,7 +63,6 @@ MOUSER = {
     "INA3221AIRGVR": O(4.12, 3.11, 19325, 0),
     "TPS62933DRLR": O(1.83, 1.34, 26534, 0),
     "74438357047": O(1.69, 1.61, 22482, 0),
-    "HTSW-103-08-G-S-RA": O(0.43, None, 4232, .11),
     "TPS259470ARPWR": O(2.02, 1.49, 0, None, eta="50,816 due 31 Jan 2028"),
     "TPS259472ARPWR": O(1.95, 1.44, 13556, 0),
     "TPS259470LRPWR": O(1.95, 1.44, 0, None, eta="8,891 due 13 Aug 2027"),

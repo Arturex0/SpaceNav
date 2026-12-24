@@ -22,7 +22,7 @@ DigiKey,MAX-M10S-00B,u-blox,1,maxm10,https://www.digikey.com/en/products/result?
 DigiKey,U.FL-R-SMT-1(10),Hirose,2,ufl,https://www.digikey.com/en/products/result?keywords=U.FL-R-SMT-1%2810%29
 DigiKey,2065600100,Molex,2,gnssant,https://www.digikey.com/en/products/result?keywords=2065600100
 DigiKey,SN74LVC1G04DBVR,Texas Instruments,1,inv,https://www.digikey.com/en/products/detail/texas-instruments/SN74LVC1G04DBVR/385716
-DigiKey,EEH-ZC1E221P,Panasonic,5,e22cap holdup resv,https://www.digikey.com/en/products/result?keywords=EEH-ZC1E221P
+DigiKey,6TPE220MAZB,Panasonic,1,e22cap,https://www.digikey.com/en/products/result?keywords=6TPE220MAZB
 DigiKey,ANNA-B412-00B,u-blox,1,bt,https://www.digikey.com/en/products/result?keywords=ANNA-B412-00B
 DigiKey,W25N04KVZEIR,Winbond,1,nand,https://www.digikey.com/en/products/detail/winbond-electronics/W25N04KVZEIR/15182086
 DigiKey,CY15B104QN-50SXI,Infineon,1,fram,https://www.digikey.com/en/products/detail/infineon-technologies/CY15B104QN-50SXI/10378294
@@ -36,8 +36,11 @@ DigiKey,TPS63070RNMR,Texas Instruments,2,buckboost,https://www.digikey.com/en/pr
 DigiKey,74438357015,Würth Elektronik,2,bbl,https://www.digikey.com/en/products/result?keywords=74438357015
 DigiKey,TLV75733PDBVR,Texas Instruments,1,ldo_d,https://www.digikey.com/en/products/result?keywords=TLV75733PDBVR
 DigiKey,LP5907MFX-3.3/NOPB,Texas Instruments,1,ldo_s,https://www.digikey.com/en/products/result?keywords=LP5907MFX-3.3/NOPB
+DigiKey,EEH-ZC1E221P,Panasonic,1,holdup,https://www.digikey.com/en/products/result?keywords=EEH-ZC1E221P
+DigiKey,PMEG3010EJ-QX,Nexperia,1,holdup_d,https://www.digikey.com/en/products/result?keywords=PMEG3010EJ-QX
 DigiKey,TPS259470LRPWR,Texas Instruments,1,arm,https://www.digikey.com/en/products/result?keywords=TPS259470LRPWR
 DigiKey,BAT54SLT1G,onsemi,1,hb,https://www.digikey.com/en/products/detail/onsemi/BAT54SLT1G/918317
+DigiKey,EEH-ZK1E101UP,Panasonic,1,resv,https://www.digikey.com/en/products/result?keywords=EEH-ZK1E101UP
 DigiKey,AO3400A,Alpha & Omega,5,fet,https://www.digikey.com/en/products/detail/alpha-omega-semiconductor-inc/AO3400A/1855772
 DigiKey,SMF15A-TP,Micro Commercial (MCC),4,chtvs,https://www.digikey.com/en/products/result?keywords=SMF15A-TP
 DigiKey,INA180A2IDBVR,Texas Instruments,1,ina,https://www.digikey.com/en/products/result?keywords=INA180A2IDBVR

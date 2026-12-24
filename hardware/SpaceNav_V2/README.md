@@ -1,6 +1,6 @@
 # SpaceNav V2 board
 
-The V2 flight computer board in KiCad 10, with every part placed at its real size: 224 parts on 38 × 82 mm, both sides used. There is no schematic and there are no traces yet. The point of this stage is to agree on where things go.
+The V2 flight computer board in KiCad 10, with every part placed at its real size: 222 parts on 38 × 73 mm, both sides used. There is no schematic and there are no traces yet. The point of this stage is to agree on where things go.
 
 ![Front of the board](../../docs/hardware/v2-board-front.webp)
 
@@ -52,13 +52,15 @@ To use these parts in other KiCad projects, quit KiCad and double-click **Add li
 ## Why the parts are where they are
 
 - **Antenna end:** the LoRa connector is on the edge with the radio right behind it on the back. Each GPS receiver sits right below its own antenna socket on the front.
-- **Left edge, the laptop side:** Bluetooth, debug port, USB-C, the two buttons and the status light. The Bluetooth antenna must be at an edge.
-- **Right edge, the wiring side:** I2C, breakwires, two optional servo connectors, the 5 V output and the pyro battery.
+- **Left edge, the laptop side:** Bluetooth, debug port with the status light beside it, USB-C and the two buttons. The Bluetooth antenna must be at an edge.
+- **Right edge, the wiring side:** I2C, breakwires, one optional header for two servo plugs (one above the other), the 5 V output and the pyro battery.
 - **Middle:** the processor, with its crystal and flight log beside it. The sensors are together on the centre line, away from the converters, the buzzer and the high currents.
-- **Aft end:** the three terminal blocks around the large capacitors, so the high currents stay in this half. Each firing channel sits above its own two pins, 1 to 4 from the left.
+- **Aft end:** the three terminal blocks around the two tall capacitors, so the high currents stay in this half. Each firing channel sits above its own two pins, 1 to 4 from the left.
 - The tall parts are all on the front, so the back stays low.
-- 82 mm is the shortest this arrangement allows. The servo pins come through the board just behind the radio, which covers most of the back.
-- The mounting holes are 32 × 76 mm apart, centre to centre.
+- 73 mm is the shortest this arrangement allows. The servo pins come through the board just behind the radio, which covers most of the back, and the terminal block and mounting hole fill the rest of that edge.
+- **Three large capacitors, not more:** C2 (220 µF) keeps the logic running through a short battery dropout, and the diode D12 stops the radio from draining it. C3 (100 µF) takes the first spike when an e-match fires. C1 (220 µF, flat) feeds the radio's transmit bursts and sits right over its supply pins.
+- The converters' ceramic capacitors stand in two rows on the back (`ROWS` in `tool/placer.py`).
+- The mounting holes are 32 × 67 mm apart, centre to centre.
 
 ## Where the parts come from
 
