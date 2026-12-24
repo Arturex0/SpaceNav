@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceNav V2 terminal blocks</title>
+<style>
+/* The same ESD mat, gold and Kapton amber as the layout tool. */
+:root {
+  --mat: #b7c6cd; --slab: #dfe7ea; --panel: #eef2f3; --line: #cbd5d9; --ink: #13262d; --quiet: #4c626b;
+  --field: #fff; --kapton: #e79a13; --kapton-ink: #2b1b00; --bad: #b3261e; --near: #8a5a00; --good: #17714f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --mat: #24353c; --slab: #3a4d55; --panel: #17242a; --line: #30434b; --ink: #e6eef0; --quiet: #9db1b9;
+    --field: #0f1a1f; --bad: #ff8a80; --near: #f0b64a; --good: #6fd0a5;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 392px; background: var(--mat); color: var(--ink);
+  font: 14px/1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+header {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+h1 { font-size: 16px; font-weight: 600; margin: 0; }
+h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0; }
+a { color: inherit; }
+.set { display: flex; align-items: center; gap: 6px; }
+.end { margin-left: auto; gap: 14px; }
+button, select { font: inherit; color: inherit; }
+button { background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:hover { border-color: var(--quiet); }
+button.main, button[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--kapton); outline-offset: 2px; }
+select { width: 100%; padding: 6px 8px; background: var(--field); border: 1px solid var(--line); border-radius: 6px; }
+main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+#tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#tags span {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; line-height: 1.25; will-change: transform;
+  padding: 2px 6px; border-radius: 4px; background: var(--panel); color: var(--ink);
+}
+#tags span.best { background: var(--kapton); color: var(--kapton-ink); font-weight: 600; }
+#tags span.off { visibility: hidden; }
+#wait {
+  position: absolute; left: 14px; bottom: 12px; margin: 0; padding: 5px 10px; border-radius: 6px; background: var(--panel); max-width: calc(100% - 28px);
+}
+#wait:empty { display: none; }
+aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
+aside section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.quiet { color: var(--quiet); }
+.good { color: var(--good); } .near { color: var(--near); } .bad { color: var(--bad); }
+.pick { margin-bottom: 9px; }
+.pick label { font-weight: 600; display: block; margin-bottom: 4px; }
+.pick p { font-size: 13px; }
+.pick .fit { min-height: 2.9em; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+#card { min-height: 252px; }
+#card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 8px 0; }
+#card dt { color: var(--quiet); } #card dd { margin: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: right; font-weight: 500; color: var(--quiet); padding: 3px 0 5px 8px; vertical-align: bottom; }
+td { text-align: right; padding: 4px 0 4px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+tr.kind td { font-weight: 600; padding-top: 12px; border: 0; }
+tbody button { border: 0; background: none; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+tr.on td { background: color-mix(in srgb, var(--kapton) 20%, transparent); }
+.mark { background: var(--kapton); color: var(--kapton-ink); border-radius: 4px; padding: 0 5px; font-size: 12px; font-weight: 600; margin-left: 5px; }
+@media (max-width: 820px) {
+  body { grid-template: auto 62vh auto / minmax(0, 1fr); height: auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  .end { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Terminal blocks for the V2 board</h1>
+  <div class="set" role="group" aria-label="View">
+    <button data-view="all" aria-pressed="true">All sizes</button>
+    <button data-view="board" aria-pressed="false">On your board</button>
+    <button data-view="top" aria-pressed="false">Board from above</button>
+  </div>
+  <div class="set end">
+    <a href="/">Layout tool</a>
+    <button id="save" class="main">Save my choice</button>
+  </div>
+</header>
+<main>
+  <canvas id="view" aria-label="3D view of the terminal blocks and the board. Drag to turn, scroll to zoom, right-drag to move."></canvas>
+  <div id="tags" aria-hidden="true"></div>
+  <p id="wait" role="status"></p>
+</main>
+<aside>
+  <section>
+    <h2>Pick a size for each connector</h2>
+    <div id="picks"></div>
+    <div class="row">
+      <button id="best">Use the recommended set</button>
+    </div>
+    <p id="sum" class="quiet" style="margin-top:10px"></p>
+    <p id="said" role="status" style="min-height:1.45em;margin-top:4px"></p>
+  </section>
+  <section id="card" aria-live="off"></section>
+  <section>
+    <h2>All sizes</h2>
+    <p class="quiet" style="margin-bottom:6px">Size on the board and height, for 2 wires. Prices are DigiKey US, for one.</p>
+    <table><thead><tr><th>Block</th><th>mm</th><th>High</th><th>Amps</th><th>Price</th></tr></thead><tbody id="list"></tbody></table>
+  </section>
+</aside>
+<script type="module">
+import * as T from "/three.min.js";
+const $ = id => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const money = v => v == null ? "–" : "$" + v.toFixed(2), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let BOARD_X = 0;                   // where the board stands beside the comparison plate, in mm
+let S, block = {}, picked = "PT35", view = "all";
+
+/* ---------- 3D ---------- */
+const renderer = new T.WebGLRenderer({ canvas: $("view"), antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = T.NeutralToneMapping;
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(32, 1, 5, 3000), controls = new T.OrbitControls(camera, renderer.domElement);
+controls.maxPolarAngle = Math.PI * .96; controls.minDistance = 25; controls.maxDistance = 900; controls.zoomToCursor = true;
+const light = () => { scene.environment = new T.PMREMGenerator(renderer).fromScene(new T.RoomEnvironment(), .04).texture; };
+light();
+renderer.domElement.addEventListener("webglcontextrestored", () => { light(); draw(); });   // the graphics driver restarted
+scene.environmentIntensity = .55;
+const sun = new T.DirectionalLight(0xffffff, 1.5); sun.position.set(-120, 260, 160); scene.add(sun);
+const plate = new T.Group(), board = new T.Group(), chosen = new T.Group(), source = {};
+board.add(chosen); scene.add(plate, board);
+const slab = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: .9 }));
+const frame = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 1)), new T.LineBasicMaterial());
+plate.add(slab, frame);
+const edge = new T.LineBasicMaterial({ color: 0x0b1f14, transparent: true, opacity: .55 });
+
+let asked = false;
+const draw = () => { if (!asked) { asked = true; requestAnimationFrame(() => { asked = false; renderer.render(scene, camera); tagsMove(); }); } };
+controls.addEventListener("change", draw);
+function resize() {
+  const m = $("view").parentElement, w = m.clientWidth, h = m.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); draw();
+}
+new ResizeObserver(resize).observe($("view").parentElement);
+function paint() {
+  slab.material.color.set(css("--slab")); frame.material.color.set(css("--kapton")); draw();
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
+
+/* Move the camera so that a box, given by its corners, just fits. */
+let tween = 0;
+function aim(lo, hi, dir) {
+  const from = camera.position.clone(), at = controls.target.clone(), look = new T.Vector3(...dir).normalize(), to = new T.Vector3(...lo).add(new T.Vector3(...hi)).multiplyScalar(.5);
+  const right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), look).normalize(), up = new T.Vector3().crossVectors(look, right);
+  const tv = Math.tan(camera.fov * Math.PI / 360) * .92, th = tv * camera.aspect; let far = 0;
+  for (const x of [lo[0], hi[0]]) for (const y of [lo[1], hi[1]]) for (const z of [lo[2], hi[2]]) {
+    const v = new T.Vector3(x, y, z).sub(to), d = v.dot(look);
+    far = Math.max(far, Math.abs(v.dot(right)) / th + d, Math.abs(v.dot(up)) / tv + d);
+  }
+  const end = to.clone().addScaledVector(look, far), start = performance.now(), run = ++tween;
+  const step = () => {
+    if (run !== tween) return;
+    const k = calm ? 1 : Math.min(1, (performance.now() - start) / 450), e = 1 - (1 - k) ** 3;
+    camera.position.lerpVectors(from, end, e); controls.target.lerpVectors(at, to, e); controls.update(); draw();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  step();
+}
+controls.addEventListener("start", () => tween++);
+function show(name) {
+  view = name;
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === name);
+  const { w, h } = S.board, X = BOARD_X, narrow = camera.aspect < 1;
+  if (name === "all") aim([-16, 0, 0], [X + w, 14, S.deep], [0, 1.9, 1]);
+  if (name === "board") aim([X - 12, 0, h * .42], [X + w + 12, 10, h + 6], [-.42, .95, 1]);
+  if (name === "top") aim([X - 16, 0, -8], [X + w + 16, 9, h + 6], [0, 1, .0008]);
+  tagsMove();
+}
+
+/* ---------- labels ---------- */
+const tags = [];
+function tag(text, best, where, on, hang = "-50%") {
+  const e = el("span", { textContent: text, className: best ? "best" : "" }); $("tags").append(e);
+  tags.push({ e, where, on, hang, keep: best || hang === "-50%" });
+}
+const spot = new T.Vector3();
+function tagsMove() {
+  const m = $("view").parentElement, w = m.clientWidth, h = m.clientHeight;
+  for (const t of tags) {
+    const at = t.where(), room = w > 600 || t.on !== "all" || t.keep, seen = room && (t.on === "all") === (view === "all");
+    if (seen) spot.set(...at).project(camera);
+    t.e.classList.toggle("off", !seen || spot.z > 1);
+    if (seen) t.e.style.transform = `translate(${(spot.x + 1) / 2 * w}px, ${(1 - spot.y) / 2 * h}px) translate(${t.hang}, -50%)`;
+  }
+}
+
+/* ---------- blocks ---------- */
+const size = key => { const c = S.shapes[key]; return [c[2] - c[0] - 1, c[3] - c[1] - 1]; };
+const mm = v => v.toFixed(1).replace(/\.0$/, "");
+const title = b => `${b.name}, ${b.pitch} mm`;
+function standOnBoard() {
+  if (!source.blocks) return;
+  chosen.clear();
+  for (const r of S.roles) {
+    const p = S.places[r.id], from = source.blocks.getObjectByName(p.block); if (!from) continue;
+    const g = from.clone();
+    g.name = ""; g.position.set(p.x, 0, p.y); g.rotation.y = p.rot * Math.PI / 180; g.userData.role = r.id;
+    chosen.add(g);
+  }
+  draw();
+}
+function beside(id) {               // just off the board's edge, next to a chosen block, for its label
+  const p = S.places[id], c = S.shapes[p.block], tall = block[S.picks[id]].height / 2, mid = (c[0] + c[2]) / 2, { w, h } = S.board;
+  return p.rot === 270 ? [BOARD_X - 1.5, tall, p.y + mid] : p.rot === 90 ? [BOARD_X + w + 1.5, tall, p.y - mid] : [BOARD_X + p.x + mid, 0, h + 4];
+}
+function select(key, look) {
+  picked = key; const b = block[key], k = `${key}-2`, [x, y] = S.plate[k], c = S.shapes[k];
+  frame.position.set(x + (c[0] + c[2]) / 2, 1.6 + b.height / 2, y + (c[1] + c[3]) / 2); frame.scale.set(c[2] - c[0], b.height + .6, c[3] - c[1]);
+  for (const tr of document.querySelectorAll("#list tr[data-key]")) tr.classList.toggle("on", tr.dataset.key === key);
+  const two = size(k), eight = b.ways.includes(8) ? size(`${key}-8`) : null, card = $("card"), dl = el("dl");
+  const line = (a, z) => dl.append(el("dt", { textContent: a }), el("dd", { textContent: z }));
+  line("2 wires", `${mm(two[0])} × ${mm(two[1])} mm`);
+  line("8 wires", eight ? `${mm(eight[0])} × ${mm(eight[1])} mm` : "Not compared");
+  line("Height", `${mm(b.height)} mm above the board`);
+  line("Current", b.amps ? `${b.amps} A per wire` : "Not found");
+  line("Wire", b.awg ? `AWG ${b.awg}` : "Not found");
+  line("Order code", b.codes[0] ? b.codes[0] + (b.codes[1] ? `, 8-way ${b.codes[1]}` : "") : "Not looked up");
+  line("Price", b.price[0] == null ? "Not found in US dollars" : money(b.price[0]) + (b.price[1] ? `, 8-way ${money(b.price[1])}` : "") + (b.stock[0] ? `. ${b.stock[0].toLocaleString("en-US")} in stock` : ""));
+  const use = el("div", { className: "row" });
+  for (const r of S.roles) if (b.ways.includes(r.ways)) use.append(el("button", { textContent: r.name, onclick: () => pick(r.id, key, true) }));
+  card.replaceChildren(el("h2", { textContent: title(b) }), el("p", { className: "quiet", textContent: b.note }), dl, el("p", { textContent: "Use it for", style: "margin:10px 0 6px" }), use);
+  if (look) {
+    show("all"); const far = b.ways.includes(8) ? 27 + S.shapes[`${key}-8`][2] - S.shapes[`${key}-8`][0] : c[2] - c[0], left = x + c[0];
+    aim([left - 24, 0, y + c[1] - 8], [left + far + 6, b.height, y + c[3] + 8], [-.25, .9, 1]);
+  }
+  draw();
+}
+
+/* ---------- choices ---------- */
+const list = parts => parts.map(([r, v]) => `${r} (${S.names[r] || "mounting hole"}) ${v} mm`).join(", ");
+function fit(id) {
+  const p = S.places[id], b = block[S.picks[id]], role = S.roles.find(r => r.id === id), blocked = Object.entries(p.blocked), move = Object.entries(p.move);
+  if (b.amps && b.amps < role.need) return ["bad", `Too weak: ${b.amps} A`];
+  if (p.wide) return ["bad", `Doesn't fit: ${mm(p.wide)} mm long, and the board is ${S.board.w} mm wide`];
+  if (blocked.length) return ["bad", `Doesn't fit. In the way: ${list(blocked)}`];
+  if (move.length) return ["near", `Fits after moving ${list(move)}`];
+  return ["good", "Fits"];
+}
+const WORD = { yes: "", nudge: "small shift", no: "doesn't fit", weak: "too weak" };
+function fill() {
+  for (const r of S.roles) {
+    const s = $("p-" + r.id), [c, text] = fit(r.id), f = $("f-" + r.id);
+    for (const o of s.querySelectorAll("option")) {
+      const b = block[o.value]; const say = [S.best[r.id] === b.key ? "recommended" : "", WORD[b.key === S.picks[r.id] ? { good: "yes", near: "nudge", bad: "no" }[c] : S.options[r.id][b.key]]].filter(Boolean).join(", ");
+      o.textContent = title(b) + (say ? ` (${say})` : "");
+    }
+    s.value = S.picks[r.id];
+    f.className = "fit " + c; f.textContent = text;
+  }
+  const cost = S.roles.map(r => block[S.picks[r.id]].price[r.ways === 8 ? 1 : 0]), known = cost.filter(v => v != null);
+  $("sum").textContent = `${known.length < cost.length ? "At least " : ""}${money(known.reduce((a, v) => a + v, 0))} for all five${known.length < cost.length ? ", with some prices not found" : ""}.`;
+}
+async function ask(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), d = await r.json();
+  if (!r.ok) throw new Error(d.error); return d;
+}
+let turn = 0;
+async function arrange(picks) {
+  const mine = ++turn, before = S.picks; S.picks = picks;
+  try { const d = await ask("/terminals/arrange", { picks }); if (mine !== turn) return; Object.assign(S, d); fill(); standOnBoard(); say(""); }
+  catch (e) { S.picks = before; fill(); say(e.message, true); }
+}
+function pick(id, key, look) { if (look && view === "all") show("board"); return arrange({ ...S.picks, [id]: key }); }
+function say(text, bad) { $("said").textContent = text; $("said").className = bad ? "bad" : "good"; }
+
+/* ---------- start ---------- */
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => show(b.dataset.view));
+$("best").onclick = () => { if (view === "all") show("board"); arrange({ ...S.best }); };
+$("save").onclick = async () => {
+  try { await ask("/terminals/save", { picks: S.picks }); say("Saved. Tell Claude to put these on the board."); } catch (e) { say(e.message, true); }
+};
+let down;
+renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || !source.blocks) return;
+  const r = renderer.domElement.getBoundingClientRect(), ray = new T.Raycaster();
+  ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+  const hit = ray.intersectObjects([source.blocks, chosen], true)[0]; if (!hit) return;
+  for (let o = hit.object; o; o = o.parent) {
+    if (o.userData.role) { select(S.picks[o.userData.role]); $("p-" + o.userData.role).focus({ preventScroll: false }); return; }
+    if (S.plate[o.name]) return select(o.name.replace(/-\d+$/, ""));
+  }
+});
+
+/* KiCad exports every face as its own mesh. Join them by colour, or each frame takes thousands of draw calls. */
+function join(root, shift) {
+  const byColour = new Map(); root.updateMatrixWorld(true);
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry.index) return;
+    const m = o.material, key = [m.color.getHex(), m.metalness, m.roughness, m.opacity, m.transparent].join();
+    if (!byColour.has(key)) byColour.set(key, { m, list: [] });
+    const g = new T.BufferGeometry();
+    for (const n of ["position", "normal"]) g.setAttribute(n, o.geometry.attributes[n]); g.setIndex(o.geometry.index);
+    byColour.get(key).list.push(g.clone().applyMatrix4(shift.clone().multiply(o.matrixWorld)));
+  });
+  const out = new T.Group();
+  for (const { m, list } of byColour.values()) out.add(new T.Mesh(T.mergeGeometries(list), m));
+  return out;
+}
+async function load(name, into) {
+  const r = await fetch("/terminals/model?name=" + name); if (!r.ok) throw new Error((await r.json()).error);
+  const g = (await new T.GLTFLoader().parseAsync(await r.arrayBuffer(), "")).scene, mm = new T.Matrix4().makeScale(1000, 1000, 1000);
+  if (name !== "blocks") { source[name] = join(g, mm); into.add(source[name]); return draw(); }
+  source.blocks = new T.Group();
+  for (const key in S.plate) {       // each block around its own footprint origin, so it can stand anywhere
+    const one = g.getObjectByName(key); if (!one) throw new Error(`The model of ${key} is missing.`);
+    const [x, y] = S.plate[key], b = join(one, new T.Matrix4().makeTranslation(-x, 0, -y).multiply(mm));
+    for (const m of [...b.children]) m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry, 35), edge));
+    b.name = key; b.position.set(x, 0, y); source.blocks.add(b);
+  }
+  into.add(source.blocks); draw();
+}
+try {
+  const r = await fetch("/terminals/state"); S = await r.json(); if (!r.ok) throw new Error(S.error);
+  for (const b of S.blocks) block[b.key] = b;
+  S.deep = Math.max(S.board.h, ...Object.entries(S.plate).map(([k, p]) => p[1] + S.shapes[k][3])) + 6;
+  BOARD_X = S.wide + 18; board.position.x = BOARD_X;
+  slab.scale.set(S.wide, 1.6, S.deep); slab.position.set(S.wide / 2, .79, S.deep / 2);
+  for (const r of S.roles) {
+    const s = el("select", { id: "p-" + r.id, onchange: e => pick(r.id, e.target.value, true) });
+    for (const k in S.kinds) {
+      const g = el("optgroup", { label: S.kinds[k].split(":")[0] });
+      for (const b of S.blocks) if (b.kind === k && b.ways.includes(r.ways)) g.append(el("option", { value: b.key }));
+      s.append(g);
+    }
+    $("picks").append(el("div", { className: "pick" }, el("label", { htmlFor: s.id, textContent: `${r.name}, ${r.ways} wires` }), s,
+      el("p", { className: "quiet", textContent: r.about, style: "margin-top:4px" }), el("p", { id: "f-" + r.id, className: "fit" })));
+    tag(r.name, false, () => beside(r.id), "board", { left: "-100%", right: "0%", aft: "-50%" }[r.edge]);
+  }
+  for (const k in S.kinds) {
+    $("list").append(el("tr", { className: "kind" }, el("td", { colSpan: 5, textContent: S.kinds[k] })));
+    for (const b of S.blocks) if (b.kind === k) {
+      const [w, d] = size(`${b.key}-2`), tr = el("tr"), first = el("td", {}, el("button", { textContent: title(b), onclick: () => select(b.key, true) }));
+      if (b.key === "PT35") first.append(el("span", { className: "mark", textContent: "best" }));
+      tr.dataset.key = b.key; tr.append(first, ...[`${mm(w)} × ${mm(d)}`, mm(b.height), b.amps ?? "–", money(b.price[0])].map(t => el("td", { textContent: t }))); $("list").append(tr);
+      const k2 = `${b.key}-2`, [x, y] = S.plate[k2], c = S.shapes[k2];
+      tag(`${b.name.split(",").length > 2 || b.name.includes("45") ? b.name.split(", w")[0] : b.name}, ${b.pitch} mm`, b.key === "PT35", () => [x + c[0] - 1.5, 2, y + (c[1] + c[3]) / 2], "all", "-100%");
+    }
+  }
+  tag("Your board", false, () => [BOARD_X + S.board.w / 2, 2, S.board.h + 6], "all");
+  paint(); fill(); select(picked); resize(); show("all");
+  const left = new Set(["blocks", "board", "chips", "rest"]), wait = () => $("wait").textContent = left.size ? "KiCad is preparing the 3D models. The first time takes about half a minute." : "";
+  wait();
+  await Promise.all([["blocks", plate], ["board", board], ["chips", board], ["rest", board]].map(async ([n, into]) => { await load(n, into); left.delete(n); if (n === "blocks") standOnBoard(); wait(); }));
+} catch (e) { $("wait").textContent = `The 3D view could not be made. ${e.message}`; }
+</script>
+</body>
+</html>

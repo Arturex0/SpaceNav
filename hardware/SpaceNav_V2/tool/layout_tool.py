@@ -24,6 +24,7 @@ sys.path.insert(0, TOOL)
 sys.dont_write_bytecode = True
 import parts
 import placer
+import terminals
 
 APP = os.environ.get("KICAD_APP", "/Applications/KiCad/KiCad.app")
 CLI = APP + "/Contents/MacOS/kicad-cli"
@@ -35,6 +36,15 @@ VIEWS = {
     "back-angle": ["--side", "bottom", "--perspective", "--rotate", "-45,0,35", "--zoom", "0.85"],
 }
 kicad = threading.Lock()   # one KiCad job at a time
+VIEW = os.path.join(HERE, "view3d")
+# The 3D files for /terminals. Separate, so KiCad can make them at the same time.
+MODELS = {
+    "blocks": (terminals.PLATE, "0x0mm", ["--no-board-body"]),
+    "board": ("strip", "100x50mm", ["--no-components", "--include-silkscreen", "--include-soldermask", "--include-pads"]),
+    "chips": ("strip", "100x50mm", ["--no-board-body", "--component-filter", "U*"]),
+    "rest": ("strip", "100x50mm", ["--no-board-body", "--component-filter", "B*,C*,D*,J*,L*,Q*,R*,S*,Y*"]),
+}
+busy = {name: threading.Lock() for name in (*MODELS, "strip")}
 
 
 def kicad_python():
@@ -95,9 +105,52 @@ def board(job):
     return said.splitlines()[-1] if said else ""
 
 
+def newer(path, *sources):
+    return os.path.exists(path) and all(os.path.getmtime(path) >= os.path.getmtime(s) for s in sources)
+
+
+def model(name):
+    """A 3D file for the browser, made by KiCad when the board has changed since the last one."""
+    source, origin, options = MODELS[name]
+    if source == "strip":
+        source = os.path.join(VIEW, "board.kicad_pcb")
+        with busy["strip"]:
+            if not newer(source, BOARD, os.path.join(TOOL, "terminals.py")):
+                with kicad:
+                    board("strip")
+    out = os.path.join(VIEW, name + ".glb")
+    with busy[name]:
+        if not newer(out, source):
+            os.makedirs(VIEW, exist_ok=True)
+            made = os.path.join(VIEW, "." + name + ".glb")
+            run([CLI, "pcb", "export", "glb", "--force", *options, "--user-origin", origin,
+                 "-D", "KIPRJMOD=" + HERE, "-o", made, source])
+            os.replace(made, out)
+        with open(out, "rb") as f:
+            return f.read()
+
+
+def terminal_state(picks=None):
+    layout = load()
+    arranger = terminals.Arranger(layout)
+    picks = terminals.valid(picks) if picks else terminals.chosen(layout)
+    return {"picks": picks, "places": arranger.arrange(picks), "options": arranger.options(picks)}
+
+
 def post(path, data):
+    if path == "/terminals/arrange":
+        return terminal_state(data["picks"])
+    if path == "/terminals/save":
+        with kicad:
+            layout = load()
+            layout["terminals"] = terminals.valid(data["picks"])
+            save(layout)
+        return {"picks": layout["terminals"]}
     if path == "/save":
         with kicad:
+            data["layout"].setdefault("terminals", load().get("terminals"))   # chosen on the other page
+            if not data["layout"]["terminals"]:
+                del data["layout"]["terminals"]
             save(data["layout"])
             said = board("apply")
         return {"said": said, "open": open_in_kicad()}
@@ -148,6 +201,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             elif url.path == "/":
                 with open(os.path.join(TOOL, "layout_tool.html"), "rb") as f:
                     self.answer(200, f.read(), "text/html; charset=utf-8")
+            elif url.path in ("/terminals", "/three.min.js"):
+                name, kind = {"/terminals": ("terminals.html", "text/html"), "/three.min.js": ("three.min.js", "text/javascript")}[url.path]
+                with open(os.path.join(TOOL, name), "rb") as f:
+                    self.answer(200, f.read(), kind + "; charset=utf-8")
+            elif url.path == "/terminals/state":
+                shape = terminals.shapes()
+                self.answer(200, {**terminal_state(), "blocks": terminals.BLOCKS, "kinds": terminals.KINDS, "roles": terminals.ROLES,
+                                  "best": terminals.recommended(), "shapes": {k: v["court"] for k, v in shape.items()},
+                                  "plate": terminals.plate(shape), "wide": terminals.PLATE_W, "names": {r: t["name"] for r, t in placer.TABLE.items()},
+                                  "board": load()["board"], "saved": bool(load().get("terminals"))})
+            elif url.path == "/terminals/model":
+                self.answer(200, model(urllib.parse.parse_qs(url.query)["name"][0]), "model/gltf-binary")
             elif url.path == "/state":
                 self.answer(200, state())
             elif url.path == "/picture":

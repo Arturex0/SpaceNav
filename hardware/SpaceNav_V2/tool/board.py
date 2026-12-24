@@ -3,6 +3,7 @@
     board.py geometry   footprint outlines and pads  -> tool/geometry.json
     board.py apply      layout.json                  -> SpaceNav_V2.kicad_pcb
     board.py read       SpaceNav_V2.kicad_pcb        -> layout.json (positions only)
+    board.py strip      the board without its battery and e-match connectors -> view3d/board.kicad_pcb
 
 `apply` moves the parts that are already on the board and adds the missing ones. It leaves
 everything else in the file alone, so drawings, zones or tracks you add in KiCad survive.
@@ -193,6 +194,18 @@ def read():
     print(f"{len(changed)} parts moved in KiCad" + (": " + ", ".join(changed[:12]) if changed else ""))
 
 
+def strip():
+    """The /terminals page puts other connectors in their place."""
+    import terminals
+    board = pcbnew.LoadBoard(BOARD)
+    gone = [f for f in board.GetFootprints() if f.GetReference() in terminals.REPLACED]
+    gone += [t for t in board.GetDrawings() if isinstance(t, pcbnew.PCB_TEXT) and t.GetText() in ("MAIN BATTERY", "PYRO BATTERY")]
+    for item in gone:
+        board.Remove(item)
+    os.makedirs(os.path.join(HERE, "view3d"), exist_ok=True)
+    pcbnew.SaveBoard(os.path.join(HERE, "view3d", "board.kicad_pcb"), board)
+
+
 def dump(layout):
     """One part per line, so a git diff shows what moved."""
     head = {k: v for k, v in layout.items() if k != "parts"}
@@ -201,7 +214,7 @@ def dump(layout):
 
 
 if __name__ == "__main__":
-    {"geometry": geometry, "apply": apply, "read": read}[sys.argv[1]]()
+    {"geometry": geometry, "apply": apply, "read": read, "strip": strip}[sys.argv[1]]()
     # KiCad's module can crash while Python shuts down, after everything is written. Leave before that.
     sys.stdout.flush()
     os._exit(0)

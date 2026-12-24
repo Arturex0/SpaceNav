@@ -39,6 +39,7 @@ button:hover:not(:disabled) { border-color: var(--quiet); }
 button:disabled { opacity: .45; cursor: default; }
 #save { min-width: 122px; }
 button.main { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+a { color: inherit; margin-right: 8px; }
 :focus-visible { outline: 2px solid var(--kapton); outline-offset: 2px; }
 #desk:focus-visible { outline-offset: -3px; }
 #desk.mouse { outline: none; }
@@ -122,6 +123,7 @@ dialog .bar button[aria-pressed=true] { background: var(--ink); color: var(--pan
   <label class="tick"><input type="checkbox" id="through"> See the back through the front</label>
   <div class="set end">
     <button id="read" title="Take over positions you changed and saved in KiCad">Load from KiCad</button>
+    <a href="/terminals">Choose screw terminals</a>
     <button id="view">3D view</button>
     <button id="save" class="main" title="Cmd+S">Save</button>
   </div>

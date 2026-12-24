@@ -1,6 +1,8 @@
 # Other people's 3D models and downloads: see "Where the parts come from" in README.md
 3dmodels/
 downloads/
+# 3D files the /terminals page makes from the board
+view3d/
 # KiCad's own working files
 *.kicad_prl
 *.lck

@@ -19,6 +19,18 @@ Double-click **Layout tool.command**. A page opens in your browser with the fron
 
 The tool runs only on your computer, at http://127.0.0.1:8642. Close its Terminal window to stop it.
 
+## Choose the terminal blocks
+
+In the layout tool, press **Choose screw terminals** (or open http://127.0.0.1:8642/terminals). It compares 17 types of terminal block in 3D and shows any of them standing on this board, for five connectors: main battery, power switch, pyro battery, 5 V output and e-matches.
+
+- **All sizes** shows every type next to the board, each as a 2-way and an 8-way block. Click one for its size, current, wire range, order code and price.
+- **On your board** puts your choice in place. The text under each connector says whether it fits, or which part is in the way and by how many millimetres.
+- **Save my choice** writes the choice to `layout.json`. It doesn't change the KiCad board yet: the board still has the earlier plug-in connectors until the new footprints are added to `tool/parts.py`.
+
+The first time, and after each change to the board, KiCad needs about half a minute to make the 3D files. They go in `view3d/`, which isn't in this repository.
+
+`Terminal blocks.kicad_pcb` shows the same blocks in KiCad (View > 3D Viewer). All of them come from KiCad's own library.
+
 ## Open it in KiCad
 
 Open `SpaceNav_V2.kicad_pro`, then the PCB editor. View > 3D Viewer shows the board in 3D.
@@ -73,6 +85,9 @@ EasyEDA stops answering after about 20 parts in a row, so spread them out. The b
 | `tool/parts.py` | The list of parts: footprint, value, which chip each small part belongs to, and what should sit near what |
 | `tool/placer.py` | The starting layout and the checks. `python3 tool/placer.py --check` runs the checks. Without `--check` it replaces `layout.json` with the starting layout |
 | `tool/layout_tool.py`, `.html` | The layout tool |
+| `tool/terminals.py`, `.html`, `.json` | The terminal blocks: list, fit check, 3D page and measured outlines. Run `terminals.py` with KiCad's Python after changing the list |
+| `Terminal blocks.kicad_pcb`, `.kicad_pro` | The comparison board, made by `terminals.py` |
+| `tool/three.min.js` | three.js, the 3D library for that page (MIT licence) |
 | `tool/board.py` | Moves positions between `layout.json` and the KiCad board |
 | `tool/make_library.py` | Builds the footprint library from KiCad's library and `downloads/` |
 | `tool/install_library.py` | Adds the library to KiCad for all projects |
@@ -81,4 +96,4 @@ EasyEDA stops answering after about 20 parts in a row, so spread them out. The b
 
 - Schematic, traces, copper areas and the 6-layer stack-up details.
 - KiCad's design check still reports 8 errors, all on the USB-C connector, where two pads of the same net share one spot. They go away once a schematic names the nets. The remaining warnings are about printed lines near pads and edges.
-- The screw connectors are the upright ones from the parts list. Which way the plugs' screws face has not been checked against the maker's drawing.
+- The battery and e-match connectors on the board are the earlier plug-in ones, waiting for the choice of terminal blocks (see above). Don't order them: the parts list gives 1843606 and 1843664, which are the headers without screw flanges, so the listed plugs can't be screwed to them. The flanged ones are 1843224 and 1843282.
